@@ -338,6 +338,66 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, { audits: readJsonSafe(AUDITS_FILE, []) });
   }
 
+  // ====== LANDING PAGE PUBLIC PENTRU CLIENȚI (/cerere, /landing, /client) ======
+  if ((pathname === '/cerere' || pathname === '/landing' || pathname === '/client') && req.method === 'GET') {
+    const lpPublic = path.join(PUBLIC_DIR, 'landing.html');
+    const lpRoot = path.join(__dirname, 'landing.html');
+    return serveStaticFile(res, fs.existsSync(lpPublic) ? lpPublic : lpRoot);
+  }
+
+  if (pathname === '/api/client-lead' && req.method === 'POST') {
+    try {
+      const body = await readBody(req);
+      const nume = String(body.nume || '').trim();
+      const prenume = String(body.prenume || '').trim();
+      const telefon = String(body.telefon || '').trim();
+      const email = String(body.email || '').trim();
+      const numeFirma = String(body.numeFirma || '').trim();
+      const cui = String(body.cui || '').trim();
+
+      if (!nume || !prenume) {
+        return sendJson(res, 400, { success: false, error: 'Numele și prenumele sunt obligatorii.' });
+      }
+      if (telefon.replace(/\D/g, '').length < 9) {
+        return sendJson(res, 400, { success: false, error: 'Introduceți un număr de telefon valid.' });
+      }
+
+      const fullName = `${nume} ${prenume}`;
+      const displayFirma = numeFirma || fullName;
+      const detailsParts = [];
+      if (numeFirma) detailsParts.push(`Contact: ${fullName}`);
+      if (email) detailsParts.push(`Email: ${email}`);
+      if (cui) detailsParts.push(`CUI: ${cui}`);
+
+      const leads = readJsonSafe(LEADS_FILE, []);
+      const entry = {
+        id: 'client_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        judet: 'Cerere Online',
+        localitate: 'Landing Page',
+        numeFirma: displayFirma,
+        domeniu: cui ? `CUI ${cui}` : 'Cerere directă client',
+        telefon,
+        email,
+        cui,
+        persoanaContact: fullName,
+        adresa: detailsParts.join(' • ') || 'Trimis din Landing Page',
+        statusSite: 'Cerere nouă Landing Page',
+        temaRecomandata: 'Nordic Curat',
+        statusLead: 'Interesat',
+        note: detailsParts.join(' | '),
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      };
+
+      leads.unshift(entry);
+      writeJsonSafe(LEADS_FILE, leads);
+      scheduleGitHubBackup(`Cerere client Landing Page: ${displayFirma}`);
+      return sendJson(res, 200, { success: true, lead: entry });
+    } catch (err) {
+      return sendJson(res, 500, { success: false, error: err.message });
+    }
+  }
+
   // ====== LEAD-URI ZONA (VN, BZ, BR, GL, BC) ======
   if (pathname === '/api/leads' && req.method === 'GET') {
     return sendJson(res, 200, { leads: readJsonSafe(LEADS_FILE, []) });
@@ -446,13 +506,24 @@ const server = http.createServer(async (req, res) => {
     return serveStaticFile(res, targetFile);
   }
 
-  // ====== SERVIRE FIȘIERE STATICE (/public) ======
+  // ====== SERVIRE FIȘIERE STATICE (/public + fallback sigur în rădăcină) ======
   const relPublic = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
   const safePublic = path.normalize(relPublic).replace(/^(\.\.(\/|\\|$))+/, '');
-  const targetPublic = path.join(PUBLIC_DIR, safePublic);
+  let targetPublic = path.join(PUBLIC_DIR, safePublic);
   if (!targetPublic.startsWith(PUBLIC_DIR)) {
     res.writeHead(403);
     return res.end('Acces interzis');
+  }
+  if (!fs.existsSync(targetPublic)) {
+    const allowedRootAssets = new Set([
+      'index.html', 'landing.html', 'styles.css', 'app.js', 'generator.js', 'themes.js', 'sans-ai-map.js',
+      'sans-ai-regular.ttf', 'sans-ai-bold.ttf'
+    ]);
+    const baseName = path.basename(safePublic);
+    if (allowedRootAssets.has(baseName)) {
+      const rootCandidate = path.join(__dirname, baseName);
+      if (fs.existsSync(rootCandidate)) targetPublic = rootCandidate;
+    }
   }
   return serveStaticFile(res, targetPublic);
 });
