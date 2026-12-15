@@ -1,10 +1,16 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const githubSync = require('./github-sync');
 const complianceAuditor = require('./compliance-auditor');
 
 const PORT = process.env.PORT || 3051;
+const STUDIO_PASSWORD = (process.env.STUDIO_PASSWORD || 'atelier2026').trim();
+const SESSION_SECRET = process.env.STUDIO_SECRET || crypto.createHash('sha256').update('aw_secret_' + STUDIO_PASSWORD).digest('hex');
+const SESSION_COOKIE = 'aw_studio_session';
+const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 14; // 14 zile
+
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const FONTS_DIR = path.join(PUBLIC_DIR, 'fonts');
 const DATA_DIR = path.join(__dirname, 'data');
@@ -17,12 +23,8 @@ const AUDITS_FILE = path.join(DATA_DIR, 'audits.json');
 for (const dir of [PUBLIC_DIR, DATA_DIR, SITES_DIR]) {
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
 }
-if (!fs.existsSync(PROJECTS_FILE)) {
-  fs.writeFileSync(PROJECTS_FILE, JSON.stringify([], null, 2), 'utf8');
-}
-if (!fs.existsSync(AUDITS_FILE)) {
-  fs.writeFileSync(AUDITS_FILE, JSON.stringify([], null, 2), 'utf8');
-}
+if (!fs.existsSync(PROJECTS_FILE)) fs.writeFileSync(PROJECTS_FILE, '[]', 'utf8');
+if (!fs.existsSync(AUDITS_FILE)) fs.writeFileSync(AUDITS_FILE, '[]', 'utf8');
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -40,11 +42,132 @@ const MIME_TYPES = {
   '.woff2': 'font/woff2'
 };
 
+// ====== AUTENTIFICARE STUDIO ECHIPĂ (COOKIE SEMNAT HMAC) ======
+function parseCookies(req) {
+  const header = req.headers.cookie || '';
+  const map = {};
+  header.split(';').forEach(part => {
+    const idx = part.indexOf('=');
+    if (idx > 0) {
+      map[part.slice(0, idx).trim()] = decodeURIComponent(part.slice(idx + 1).trim());
+    }
+  });
+  return map;
+}
+
+function createSessionToken() {
+  const exp = Date.now() + SESSION_TTL_MS;
+  const payload = Buffer.from(JSON.stringify({ role: 'studio', exp })).toString('base64url');
+  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+function isStudioAuthenticated(req) {
+  const cookies = parseCookies(req);
+  const token = cookies[SESSION_COOKIE];
+  if (!token || !token.includes('.')) return false;
+  const [payload, sig] = token.split('.');
+  const expected = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return false;
+  try {
+    const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    return Boolean(data && data.role === 'studio' && data.exp && Date.now() < data.exp);
+  } catch {
+    return false;
+  }
+}
+
+function verifyPasswordSafe(input) {
+  const a = Buffer.from(String(input || '').trim());
+  const b = Buffer.from(STUDIO_PASSWORD);
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+function renderStudioLoginPage() {
+  return `<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Atelier Web — Acces Studio Echipă</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh; display: grid; place-items: center; padding: 24px;
+      background: #070b14; color: #f1f5f9;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    .card {
+      width: min(380px, 100%); background: #0f172a; border: 1px solid rgba(148,163,184,0.2);
+      border-radius: 14px; padding: 30px 26px; display: flex; flex-direction: column; gap: 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; }
+    .mark {
+      width: 30px; height: 30px; border-radius: 8px; background: #ffffff; color: #0f172a;
+      display: grid; place-items: center; font-size: 12px; font-weight: 800;
+    }
+    p { font-size: 13px; color: #94a3b8; }
+    input {
+      width: 100%; height: 42px; padding: 0 12px; border-radius: 8px;
+      border: 1px solid rgba(148,163,184,0.28); background: #070b14; color: #fff;
+      font-family: inherit; font-size: 14px; outline: none;
+    }
+    input:focus { border-color: #38bdf8; }
+    button {
+      height: 42px; border: none; border-radius: 8px; background: #ffffff; color: #0f172a;
+      font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+    }
+    button:hover { opacity: 0.92; }
+    .err { font-size: 12.5px; color: #fca5a5; min-height: 16px; }
+    .back { font-size: 12px; color: #64748b; text-decoration: none; text-align: center; }
+    .back:hover { color: #cbd5e1; }
+  </style>
+</head>
+<body>
+  <form class="card" id="loginForm">
+    <div class="brand"><span class="mark">AW</span><span>Atelier Web — Studio</span></div>
+    <p>Zonă privată pentru echipă (Constructor site-uri, Conformitate &amp; Lead-uri).</p>
+    <input type="password" id="pwd" required placeholder="Parolă acces echipă" autofocus />
+    <div class="err" id="err"></div>
+    <button type="submit">Intră în Studio</button>
+    <a class="back" href="/">← Înapoi la pagina principală</a>
+  </form>
+  <script>
+    document.getElementById('loginForm').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      var errEl = document.getElementById('err');
+      errEl.textContent = '';
+      var res = await fetch('/api/studio/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: document.getElementById('pwd').value })
+      });
+      var data = await res.json().catch(function () { return {}; });
+      if (res.ok && data.success) {
+        location.href = '/studio';
+      } else {
+        errEl.textContent = data.error || 'Parolă incorectă.';
+      }
+    });
+  </script>
+</body>
+</html>`;
+}
+
+// ====== FONT BUNDLE INLINE SANS AI ======
 let cachedSansAiFontCss = null;
 function getInlineSansAiFontCss() {
   if (cachedSansAiFontCss) return cachedSansAiFontCss;
-  const regPath = path.join(FONTS_DIR, 'sans-ai-regular.ttf');
-  const boldPath = path.join(FONTS_DIR, 'sans-ai-bold.ttf');
+  const regPath = fs.existsSync(path.join(FONTS_DIR, 'sans-ai-regular.ttf'))
+    ? path.join(FONTS_DIR, 'sans-ai-regular.ttf')
+    : path.join(__dirname, 'sans-ai-regular.ttf');
+  const boldPath = fs.existsSync(path.join(FONTS_DIR, 'sans-ai-bold.ttf'))
+    ? path.join(FONTS_DIR, 'sans-ai-bold.ttf')
+    : path.join(__dirname, 'sans-ai-bold.ttf');
   if (!fs.existsSync(regPath) || !fs.existsSync(boldPath)) return '';
   const regB64 = fs.readFileSync(regPath).toString('base64');
   const boldB64 = fs.readFileSync(boldPath).toString('base64');
@@ -54,7 +177,7 @@ function getInlineSansAiFontCss() {
   return cachedSansAiFontCss;
 }
 
-// ====== PARSER CSV SIMPLU PENTRU LEAD-URI ======
+// ====== PARSER CSV LEAD-URI ======
 function parseCsvLine(line) {
   const result = [];
   let cur = '';
@@ -62,12 +185,8 @@ function parseCsvLine(line) {
   for (let i = 0; i < line.length; i++) {
     const ch = line[i];
     if (ch === '"') {
-      if (inQuotes && line[i + 1] === '"') {
-        cur += '"';
-        i++;
-      } else {
-        inQuotes = !inQuotes;
-      }
+      if (inQuotes && line[i + 1] === '"') { cur += '"'; i++; }
+      else inQuotes = !inQuotes;
     } else if (ch === ',' && !inQuotes) {
       result.push(cur.trim());
       cur = '';
@@ -82,16 +201,13 @@ function parseCsvLine(line) {
 function seedLeadsFromCsvIfNeeded() {
   if (fs.existsSync(LEADS_FILE)) return;
   if (!fs.existsSync(LEADS_CSV_FILE)) {
-    fs.writeFileSync(LEADS_FILE, JSON.stringify([], null, 2), 'utf8');
+    fs.writeFileSync(LEADS_FILE, '[]', 'utf8');
     return;
   }
   try {
     const raw = fs.readFileSync(LEADS_CSV_FILE, 'utf8').replace(/^\uFEFF/, '');
     const lines = raw.split(/\r?\n/).filter(l => l.trim());
-    if (lines.length < 2) {
-      fs.writeFileSync(LEADS_FILE, JSON.stringify([], null, 2), 'utf8');
-      return;
-    }
+    if (lines.length < 2) { fs.writeFileSync(LEADS_FILE, '[]', 'utf8'); return; }
     const leads = lines.slice(1).map((line, idx) => {
       const cols = parseCsvLine(line);
       return {
@@ -112,7 +228,7 @@ function seedLeadsFromCsvIfNeeded() {
     fs.writeFileSync(LEADS_FILE, JSON.stringify(leads, null, 2), 'utf8');
   } catch (err) {
     console.error('[Leads] Eroare la inițializare din CSV:', err.message);
-    fs.writeFileSync(LEADS_FILE, JSON.stringify([], null, 2), 'utf8');
+    fs.writeFileSync(LEADS_FILE, '[]', 'utf8');
   }
 }
 
@@ -131,11 +247,12 @@ function writeJsonSafe(filePath, data) {
   fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf8');
 }
 
-function sendJson(res, status, data) {
+function sendJson(res, status, data, extraHeaders = {}) {
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-cache',
-    'X-Content-Type-Options': 'nosniff'
+    'X-Content-Type-Options': 'nosniff',
+    ...extraHeaders
   });
   res.end(JSON.stringify(data));
 }
@@ -151,11 +268,8 @@ function readBody(req) {
       }
     });
     req.on('end', () => {
-      try {
-        resolve(data ? JSON.parse(data) : {});
-      } catch {
-        reject(new Error('JSON invalid'));
-      }
+      try { resolve(data ? JSON.parse(data) : {}); }
+      catch { reject(new Error('JSON invalid')); }
     });
     req.on('error', reject);
   });
@@ -163,12 +277,8 @@ function readBody(req) {
 
 function slugify(str) {
   return String(str || 'site-nou')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 50) || 'site-nou';
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50) || 'site-nou';
 }
 
 function serveStaticFile(res, filePath) {
@@ -185,6 +295,12 @@ function serveStaticFile(res, filePath) {
     });
     res.end(content);
   });
+}
+
+function resolvePublicOrRoot(fileName) {
+  const pub = path.join(PUBLIC_DIR, fileName);
+  if (fs.existsSync(pub)) return pub;
+  return path.join(__dirname, fileName);
 }
 
 function buildStateSnapshot() {
@@ -206,143 +322,13 @@ const server = http.createServer(async (req, res) => {
   const parsedUrl = new URL(req.url, `http://localhost:${PORT}`);
   const pathname = decodeURIComponent(parsedUrl.pathname);
 
-  // Font bundle inline base64 pentru export HTML autonom cu Sans AI
-  if (pathname === '/api/sans-ai/font-bundle' && req.method === 'GET') {
-    const css = getInlineSansAiFontCss();
-    return sendJson(res, 200, { ok: Boolean(css), css });
+  // ====== 1. RUTE PUBLICE (PENTRU CLIENȚI) ======
+  if ((pathname === '/' || pathname === '/cerere' || pathname === '/landing' || pathname === '/client') && req.method === 'GET') {
+    return serveStaticFile(res, resolvePublicOrRoot('landing.html'));
   }
 
-  // Healthcheck (Render)
   if (pathname === '/health' && req.method === 'GET') {
-    return sendJson(res, 200, {
-      ok: true,
-      app: 'atelierul-web',
-      githubSync: githubSync.getStatus(),
-      counts: {
-        projects: readJsonSafe(PROJECTS_FILE, []).length,
-        leads: readJsonSafe(LEADS_FILE, []).length,
-        audits: readJsonSafe(AUDITS_FILE, []).length
-      }
-    });
-  }
-
-  // ====== PROIECTE SITE-URI ======
-  if (pathname === '/api/projects' && req.method === 'GET') {
-    return sendJson(res, 200, { projects: readJsonSafe(PROJECTS_FILE, []) });
-  }
-
-  if (pathname === '/api/projects' && req.method === 'POST') {
-    try {
-      const body = await readBody(req);
-      const { id, config, html } = body;
-      if (!config || !config.businessName) {
-        return sendJson(res, 400, { error: 'Numele afacerii este obligatoriu.' });
-      }
-
-      const projects = readJsonSafe(PROJECTS_FILE, []);
-      const now = new Date().toISOString();
-      const projectId = id || 'prj_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
-      const slug = slugify(config.businessName);
-
-      const existingIdx = projects.findIndex(p => p.id === projectId);
-      // Dacă s-a redenumit firma, curățăm vechiul director dacă nu e folosit de alt proiect
-      if (existingIdx >= 0 && projects[existingIdx].slug && projects[existingIdx].slug !== slug) {
-        const oldSlug = projects[existingIdx].slug;
-        const usedByOther = projects.some((p, i) => i !== existingIdx && p.slug === oldSlug);
-        if (!usedByOther) {
-          fs.rmSync(path.join(SITES_DIR, oldSlug), { recursive: true, force: true });
-        }
-      }
-
-      let publishedUrl = null;
-      if (typeof html === 'string' && html.trim()) {
-        const siteDir = path.join(SITES_DIR, slug);
-        if (!fs.existsSync(siteDir)) fs.mkdirSync(siteDir, { recursive: true });
-        fs.writeFileSync(path.join(siteDir, 'index.html'), html, 'utf8');
-        publishedUrl = `/sites/${slug}/index.html`;
-      }
-
-      const entry = {
-        id: projectId,
-        slug,
-        name: config.businessName,
-        themeId: config.themeId,
-        employeeName: config.employeeName || '',
-        publishedUrl,
-        updatedAt: now,
-        createdAt: existingIdx >= 0 ? projects[existingIdx].createdAt : now,
-        config
-      };
-
-      if (existingIdx >= 0) projects[existingIdx] = entry;
-      else projects.unshift(entry);
-
-      writeJsonSafe(PROJECTS_FILE, projects);
-      scheduleGitHubBackup(`Salvare proiect ${entry.name}`);
-      return sendJson(res, 200, { success: true, project: entry });
-    } catch (err) {
-      return sendJson(res, 500, { error: err.message });
-    }
-  }
-
-  if (pathname.startsWith('/api/projects/') && req.method === 'DELETE') {
-    const id = pathname.replace('/api/projects/', '');
-    const projects = readJsonSafe(PROJECTS_FILE, []);
-    const target = projects.find(p => p.id === id);
-    const filtered = projects.filter(p => p.id !== id);
-    writeJsonSafe(PROJECTS_FILE, filtered);
-
-    if (target && target.slug && !filtered.some(p => p.slug === target.slug)) {
-      fs.rmSync(path.join(SITES_DIR, target.slug), { recursive: true, force: true });
-    }
-
-    scheduleGitHubBackup(`Ștergere proiect ${target ? target.name : id}`);
-    return sendJson(res, 200, { success: true });
-  }
-
-  // ====== VERIFICATOR CONFORMITATE ======
-  if (pathname === '/api/audit-site' && req.method === 'POST') {
-    try {
-      const body = await readBody(req);
-      let report;
-      if (body.mode === 'html' && typeof body.html === 'string') {
-        report = complianceAuditor.runChecksOnHtml(body.html, {
-          target: body.targetName || 'Site curent (Constructor Atelierul Web)',
-          isLiveUrl: false,
-          isHttps: true
-        });
-      } else if (body.url) {
-        report = await complianceAuditor.auditLiveUrl(body.url);
-      } else {
-        return sendJson(res, 400, { error: 'Trimiteți un URL sau cod HTML pentru verificare.' });
-      }
-
-      const audits = readJsonSafe(AUDITS_FILE, []);
-      audits.unshift({
-        id: 'aud_' + Date.now(),
-        target: report.target,
-        score: report.score,
-        verdict: report.verdict,
-        failCount: report.summary.fail,
-        auditedAt: report.auditedAt
-      });
-      writeJsonSafe(AUDITS_FILE, audits.slice(0, 50));
-      scheduleGitHubBackup(`Audit conformitate ${report.target} (${report.score}%)`);
-      return sendJson(res, 200, { success: true, report });
-    } catch (err) {
-      return sendJson(res, 400, { success: false, error: err.message });
-    }
-  }
-
-  if (pathname === '/api/audits' && req.method === 'GET') {
-    return sendJson(res, 200, { audits: readJsonSafe(AUDITS_FILE, []) });
-  }
-
-  // ====== LANDING PAGE PUBLIC PENTRU CLIENȚI (/cerere, /landing, /client) ======
-  if ((pathname === '/cerere' || pathname === '/landing' || pathname === '/client') && req.method === 'GET') {
-    const lpPublic = path.join(PUBLIC_DIR, 'landing.html');
-    const lpRoot = path.join(__dirname, 'landing.html');
-    return serveStaticFile(res, fs.existsSync(lpPublic) ? lpPublic : lpRoot);
+    return sendJson(res, 200, { ok: true, app: 'atelierul-web' });
   }
 
   if (pathname === '/api/client-lead' && req.method === 'POST') {
@@ -392,13 +378,167 @@ const server = http.createServer(async (req, res) => {
       leads.unshift(entry);
       writeJsonSafe(LEADS_FILE, leads);
       scheduleGitHubBackup(`Cerere client Landing Page: ${displayFirma}`);
-      return sendJson(res, 200, { success: true, lead: entry });
+      return sendJson(res, 200, { success: true });
     } catch (err) {
       return sendJson(res, 500, { success: false, error: err.message });
     }
   }
 
-  // ====== LEAD-URI ZONA (VN, BZ, BR, GL, BC) ======
+  // Site-uri demo generate (/sites/<slug>/) — publice pentru a le trimite clienților pe WhatsApp
+  if (pathname.startsWith('/sites/')) {
+    const relPath = pathname.replace(/^\/sites\//, '');
+    const safePath = path.normalize(relPath).replace(/^(\.\.(\/|\\|$))+/, '');
+    let targetFile = path.join(SITES_DIR, safePath);
+    if (fs.existsSync(targetFile) && fs.statSync(targetFile).isDirectory()) {
+      targetFile = path.join(targetFile, 'index.html');
+    }
+    if (!targetFile.startsWith(SITES_DIR)) {
+      res.writeHead(403);
+      return res.end('Acces interzis');
+    }
+    return serveStaticFile(res, targetFile);
+  }
+
+  // ====== 2. AUTENTIFICARE STUDIO (/studio, /api/studio/login, /studio/logout) ======
+  if (pathname === '/api/studio/login' && req.method === 'POST') {
+    try {
+      const body = await readBody(req);
+      if (!verifyPasswordSafe(body.password)) {
+        return sendJson(res, 401, { success: false, error: 'Parolă incorectă.' });
+      }
+      const token = createSessionToken();
+      const maxAge = Math.floor(SESSION_TTL_MS / 1000);
+      const isHttps = req.headers['x-forwarded-proto'] === 'https';
+      const cookie = `${SESSION_COOKIE}=${encodeURIComponent(token)}; HttpOnly; Path=/; Max-Age=${maxAge}; SameSite=Lax${isHttps ? '; Secure' : ''}`;
+      return sendJson(res, 200, { success: true }, { 'Set-Cookie': cookie });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
+  if (pathname === '/studio/logout' || (pathname === '/api/studio/logout' && req.method === 'POST')) {
+    res.writeHead(302, {
+      'Set-Cookie': `${SESSION_COOKIE}=; HttpOnly; Path=/; Max-Age=0; SameSite=Lax`,
+      'Location': '/studio'
+    });
+    return res.end();
+  }
+
+  if (pathname === '/index.html') {
+    res.writeHead(302, { Location: '/studio' });
+    return res.end();
+  }
+
+  if ((pathname === '/studio' || pathname === '/studio/') && req.method === 'GET') {
+    if (!isStudioAuthenticated(req)) {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      return res.end(renderStudioLoginPage());
+    }
+    return serveStaticFile(res, resolvePublicOrRoot('index.html'));
+  }
+
+  // ====== 3. API-URI INTERNE PROTEJATE (DOAR ECHIPA AUTENTIFICATĂ) ======
+  const isProtectedApi = pathname.startsWith('/api/') || pathname === '/actualizeaza';
+  if (isProtectedApi && !isStudioAuthenticated(req)) {
+    return sendJson(res, 401, { success: false, error: 'Acces restricționat. Autentificați-vă în /studio.' });
+  }
+
+  if (pathname === '/api/sans-ai/font-bundle' && req.method === 'GET') {
+    const css = getInlineSansAiFontCss();
+    return sendJson(res, 200, { ok: Boolean(css), css });
+  }
+
+  if (pathname === '/api/projects' && req.method === 'GET') {
+    return sendJson(res, 200, { projects: readJsonSafe(PROJECTS_FILE, []) });
+  }
+
+  if (pathname === '/api/projects' && req.method === 'POST') {
+    try {
+      const body = await readBody(req);
+      const { id, config, html } = body;
+      if (!config || !config.businessName) return sendJson(res, 400, { error: 'Numele afacerii este obligatoriu.' });
+
+      const projects = readJsonSafe(PROJECTS_FILE, []);
+      const now = new Date().toISOString();
+      const projectId = id || 'prj_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+      const slug = slugify(config.businessName);
+      const existingIdx = projects.findIndex(p => p.id === projectId);
+
+      if (existingIdx >= 0 && projects[existingIdx].slug && projects[existingIdx].slug !== slug) {
+        const oldSlug = projects[existingIdx].slug;
+        if (!projects.some((p, i) => i !== existingIdx && p.slug === oldSlug)) {
+          fs.rmSync(path.join(SITES_DIR, oldSlug), { recursive: true, force: true });
+        }
+      }
+
+      let publishedUrl = null;
+      if (typeof html === 'string' && html.trim()) {
+        const siteDir = path.join(SITES_DIR, slug);
+        if (!fs.existsSync(siteDir)) fs.mkdirSync(siteDir, { recursive: true });
+        fs.writeFileSync(path.join(siteDir, 'index.html'), html, 'utf8');
+        publishedUrl = `/sites/${slug}/index.html`;
+      }
+
+      const entry = {
+        id: projectId, slug, name: config.businessName, themeId: config.themeId,
+        employeeName: config.employeeName || '', publishedUrl, updatedAt: now,
+        createdAt: existingIdx >= 0 ? projects[existingIdx].createdAt : now, config
+      };
+      if (existingIdx >= 0) projects[existingIdx] = entry;
+      else projects.unshift(entry);
+
+      writeJsonSafe(PROJECTS_FILE, projects);
+      scheduleGitHubBackup(`Salvare proiect ${entry.name}`);
+      return sendJson(res, 200, { success: true, project: entry });
+    } catch (err) {
+      return sendJson(res, 500, { error: err.message });
+    }
+  }
+
+  if (pathname.startsWith('/api/projects/') && req.method === 'DELETE') {
+    const id = pathname.replace('/api/projects/', '');
+    const projects = readJsonSafe(PROJECTS_FILE, []);
+    const target = projects.find(p => p.id === id);
+    const filtered = projects.filter(p => p.id !== id);
+    writeJsonSafe(PROJECTS_FILE, filtered);
+    if (target && target.slug && !filtered.some(p => p.slug === target.slug)) {
+      fs.rmSync(path.join(SITES_DIR, target.slug), { recursive: true, force: true });
+    }
+    scheduleGitHubBackup(`Ștergere proiect ${target ? target.name : id}`);
+    return sendJson(res, 200, { success: true });
+  }
+
+  if (pathname === '/api/audit-site' && req.method === 'POST') {
+    try {
+      const body = await readBody(req);
+      let report;
+      if (body.mode === 'html' && typeof body.html === 'string') {
+        report = complianceAuditor.runChecksOnHtml(body.html, {
+          target: body.targetName || 'Site curent (Constructor Atelierul Web)',
+          isLiveUrl: false, isHttps: true
+        });
+      } else if (body.url) {
+        report = await complianceAuditor.auditLiveUrl(body.url);
+      } else {
+        return sendJson(res, 400, { error: 'Trimiteți un URL sau cod HTML pentru verificare.' });
+      }
+      const audits = readJsonSafe(AUDITS_FILE, []);
+      audits.unshift({
+        id: 'aud_' + Date.now(), target: report.target, score: report.score,
+        verdict: report.verdict, failCount: report.summary.fail, auditedAt: report.auditedAt
+      });
+      writeJsonSafe(AUDITS_FILE, audits.slice(0, 50));
+      scheduleGitHubBackup(`Audit conformitate ${report.target} (${report.score}%)`);
+      return sendJson(res, 200, { success: true, report });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
+  if (pathname === '/api/audits' && req.method === 'GET') {
+    return sendJson(res, 200, { audits: readJsonSafe(AUDITS_FILE, []) });
+  }
+
   if (pathname === '/api/leads' && req.method === 'GET') {
     return sendJson(res, 200, { leads: readJsonSafe(LEADS_FILE, []) });
   }
@@ -406,9 +546,7 @@ const server = http.createServer(async (req, res) => {
   if (pathname === '/api/leads' && req.method === 'POST') {
     try {
       const body = await readBody(req);
-      if (!body.numeFirma || !String(body.numeFirma).trim()) {
-        return sendJson(res, 400, { error: 'Numele firmei este obligatoriu.' });
-      }
+      if (!body.numeFirma || !String(body.numeFirma).trim()) return sendJson(res, 400, { error: 'Numele firmei este obligatoriu.' });
       const leads = readJsonSafe(LEADS_FILE, []);
       const entry = {
         id: 'lead_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
@@ -440,9 +578,7 @@ const server = http.createServer(async (req, res) => {
       const leads = readJsonSafe(LEADS_FILE, []);
       const idx = leads.findIndex(l => l.id === id);
       if (idx < 0) return sendJson(res, 404, { error: 'Lead negăsit.' });
-
-      const allowed = ['statusLead', 'note', 'telefon', 'adresa', 'domeniu', 'statusSite', 'temaRecomandata'];
-      for (const k of allowed) {
+      for (const k of ['statusLead', 'note', 'telefon', 'adresa', 'domeniu', 'statusSite', 'temaRecomandata']) {
         if (body[k] !== undefined) leads[idx][k] = String(body[k]);
       }
       leads[idx].updatedAt = new Date().toISOString();
@@ -457,13 +593,11 @@ const server = http.createServer(async (req, res) => {
   if (pathname.startsWith('/api/leads/') && req.method === 'DELETE') {
     const id = pathname.replace('/api/leads/', '');
     const leads = readJsonSafe(LEADS_FILE, []);
-    const filtered = leads.filter(l => l.id !== id);
-    writeJsonSafe(LEADS_FILE, filtered);
+    writeJsonSafe(LEADS_FILE, leads.filter(l => l.id !== id));
     scheduleGitHubBackup(`Ștergere lead ${id}`);
     return sendJson(res, 200, { success: true });
   }
 
-  // ====== GITHUB SYNC & TRIGGER /actualizeaza (RENDER) ======
   if (pathname === '/api/github/status' && req.method === 'GET') {
     return sendJson(res, 200, githubSync.getStatus());
   }
@@ -476,38 +610,16 @@ const server = http.createServer(async (req, res) => {
       const msg = body.message || 'Update automat din Render (Atelierul Web)';
       const result = await githubSync.updateGithubFile(repoPath, payload, msg);
       if (result.success) {
-        return sendJson(res, 200, {
-          success: true,
-          message: 'Fișierul de pe GitHub a fost actualizat!',
-          ...result
-        });
+        return sendJson(res, 200, { success: true, message: 'Fișierul de pe GitHub a fost actualizat!', ...result });
       }
-      return sendJson(res, githubSync.isConfigured() ? 500 : 400, {
-        success: false,
-        error: result.error || 'Eroare la actualizarea pe GitHub.'
-      });
+      return sendJson(res, githubSync.isConfigured() ? 500 : 400, { success: false, error: result.error });
     } catch (err) {
       return sendJson(res, 500, { success: false, error: err.message });
     }
   }
 
-  // ====== SERVIRE SITE-URI GENERATE (/sites/) ======
-  if (pathname.startsWith('/sites/')) {
-    const relPath = pathname.replace(/^\/sites\//, '');
-    const safePath = path.normalize(relPath).replace(/^(\.\.(\/|\\|$))+/, '');
-    let targetFile = path.join(SITES_DIR, safePath);
-    if (fs.existsSync(targetFile) && fs.statSync(targetFile).isDirectory()) {
-      targetFile = path.join(targetFile, 'index.html');
-    }
-    if (!targetFile.startsWith(SITES_DIR)) {
-      res.writeHead(403);
-      return res.end('Acces interzis');
-    }
-    return serveStaticFile(res, targetFile);
-  }
-
-  // ====== SERVIRE FIȘIERE STATICE (/public + fallback sigur în rădăcină) ======
-  const relPublic = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
+  // ====== 4. FIȘIERE STATICE (/public + fallback sigur) ======
+  const relPublic = pathname.replace(/^\/+/, '');
   const safePublic = path.normalize(relPublic).replace(/^(\.\.(\/|\\|$))+/, '');
   let targetPublic = path.join(PUBLIC_DIR, safePublic);
   if (!targetPublic.startsWith(PUBLIC_DIR)) {
@@ -516,7 +628,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (!fs.existsSync(targetPublic)) {
     const allowedRootAssets = new Set([
-      'index.html', 'landing.html', 'styles.css', 'app.js', 'generator.js', 'themes.js', 'sans-ai-map.js',
+      'landing.html', 'styles.css', 'app.js', 'generator.js', 'themes.js', 'sans-ai-map.js',
       'sans-ai-regular.ttf', 'sans-ai-bold.ttf'
     ]);
     const baseName = path.basename(safePublic);
@@ -533,15 +645,9 @@ async function initFromGitHubOnStartup() {
   const repoPath = process.env.GITHUB_FILE_PATH || 'data/atelierul_state.json';
   const pulled = await githubSync.pullJsonFile(repoPath);
   if (pulled.success && pulled.data) {
-    if (Array.isArray(pulled.data.projects) && pulled.data.projects.length > 0) {
-      writeJsonSafe(PROJECTS_FILE, pulled.data.projects);
-    }
-    if (Array.isArray(pulled.data.leads) && pulled.data.leads.length > 0) {
-      writeJsonSafe(LEADS_FILE, pulled.data.leads);
-    }
-    if (Array.isArray(pulled.data.audits) && pulled.data.audits.length > 0) {
-      writeJsonSafe(AUDITS_FILE, pulled.data.audits);
-    }
+    if (Array.isArray(pulled.data.projects) && pulled.data.projects.length > 0) writeJsonSafe(PROJECTS_FILE, pulled.data.projects);
+    if (Array.isArray(pulled.data.leads) && pulled.data.leads.length > 0) writeJsonSafe(LEADS_FILE, pulled.data.leads);
+    if (Array.isArray(pulled.data.audits) && pulled.data.audits.length > 0) writeJsonSafe(AUDITS_FILE, pulled.data.audits);
     console.log('[AtelierGitHubSync] Stare restaurată din GitHub la pornire!');
   }
 }
@@ -549,10 +655,8 @@ async function initFromGitHubOnStartup() {
 server.listen(PORT, '0.0.0.0', async () => {
   await initFromGitHubOnStartup();
   console.log('====================================================');
-  console.log('  ATELIERUL WEB — Site-uri, Conformitate & Lead-uri');
-  console.log(`  Deschide în browser: http://localhost:${PORT}`);
-  if (githubSync.isConfigured()) {
-    console.log(`  GitHub Auto-Sync ACTIV: ${githubSync.owner}/${githubSync.repo}`);
-  }
+  console.log('  ATELIER WEB — Landing Public (/) & Studio (/studio)');
+  console.log(`  Landing Clienți: http://localhost:${PORT}/`);
+  console.log(`  Studio Echipă:   http://localhost:${PORT}/studio`);
   console.log('====================================================');
 });
