@@ -1,11 +1,12 @@
-const http = require('http');
+﻿const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const githubSync = require('./github-sync');
 const complianceAuditor = require('./compliance-auditor');
+const leadNotifier = require('./lead-notifier');
 
-const PORT = process.env.PORT || 3051;
+const PORT = process.env.PORT || 3050;
 const STUDIO_PASSWORD = (process.env.STUDIO_PASSWORD || 'atelier2026').trim();
 const SESSION_SECRET = process.env.STUDIO_SECRET || crypto.createHash('sha256').update('aw_secret_' + STUDIO_PASSWORD).digest('hex');
 const SESSION_COOKIE = 'aw_studio_session';
@@ -42,7 +43,7 @@ const MIME_TYPES = {
   '.woff2': 'font/woff2'
 };
 
-// ====== AUTENTIFICARE STUDIO ECHIPĂ (COOKIE SEMNAT HMAC) ======
+// ====== AUTENTIFICARE STUDIO ECHIPÄ‚ (COOKIE SEMNAT HMAC) ======
 function parseCookies(req) {
   const header = req.headers.cookie || '';
   const map = {};
@@ -92,7 +93,7 @@ function renderStudioLoginPage() {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Atelier Web — Acces Studio Echipă</title>
+  <title>Atelier Web â€” Acces Studio EchipÄƒ</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -129,12 +130,12 @@ function renderStudioLoginPage() {
 </head>
 <body>
   <form class="card" id="loginForm">
-    <div class="brand"><span class="mark">AW</span><span>Atelier Web — Studio</span></div>
-    <p>Zonă privată pentru echipă (Constructor site-uri, Conformitate &amp; Lead-uri).</p>
-    <input type="password" id="pwd" required placeholder="Parolă acces echipă" autofocus />
+    <div class="brand"><span class="mark">AW</span><span>Atelier Web â€” Studio</span></div>
+    <p>ZonÄƒ privatÄƒ pentru echipÄƒ (Constructor site-uri, Conformitate &amp; Lead-uri).</p>
+    <input type="password" id="pwd" required placeholder="ParolÄƒ acces echipÄƒ" autofocus />
     <div class="err" id="err"></div>
-    <button type="submit">Intră în Studio</button>
-    <a class="back" href="/">← Înapoi la pagina principală</a>
+    <button type="submit">IntrÄƒ Ã®n Studio</button>
+    <a class="back" href="/">â† ÃŽnapoi la pagina principalÄƒ</a>
   </form>
   <script>
     document.getElementById('loginForm').addEventListener('submit', async function (e) {
@@ -150,7 +151,7 @@ function renderStudioLoginPage() {
       if (res.ok && data.success) {
         location.href = '/studio';
       } else {
-        errEl.textContent = data.error || 'Parolă incorectă.';
+        errEl.textContent = data.error || 'ParolÄƒ incorectÄƒ.';
       }
     });
   </script>
@@ -218,7 +219,7 @@ function seedLeadsFromCsvIfNeeded() {
         domeniu: cols[3] || '',
         telefon: cols[4] || '',
         adresa: cols[5] || '',
-        statusSite: cols[6] || 'Fără site propriu',
+        statusSite: cols[6] || 'FÄƒrÄƒ site propriu',
         temaRecomandata: cols[7] || 'Nordic Curat',
         statusLead: 'De sunat',
         note: '',
@@ -227,7 +228,7 @@ function seedLeadsFromCsvIfNeeded() {
     }).filter(l => l.numeFirma);
     fs.writeFileSync(LEADS_FILE, JSON.stringify(leads, null, 2), 'utf8');
   } catch (err) {
-    console.error('[Leads] Eroare la inițializare din CSV:', err.message);
+    console.error('[Leads] Eroare la iniÈ›ializare din CSV:', err.message);
     fs.writeFileSync(LEADS_FILE, '[]', 'utf8');
   }
 }
@@ -285,7 +286,7 @@ function serveStaticFile(res, filePath) {
   fs.readFile(filePath, (err, content) => {
     if (err) {
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-      res.end('404 - Fișierul nu a fost găsit');
+      res.end('404 - FiÈ™ierul nu a fost gÄƒsit');
       return;
     }
     const ext = path.extname(filePath).toLowerCase();
@@ -322,13 +323,17 @@ const server = http.createServer(async (req, res) => {
   const parsedUrl = new URL(req.url, `http://localhost:${PORT}`);
   const pathname = decodeURIComponent(parsedUrl.pathname);
 
-  // ====== 1. RUTE PUBLICE (PENTRU CLIENȚI) ======
+  // ====== 1. RUTE PUBLICE (PENTRU CLIENÈšI) ======
   if ((pathname === '/' || pathname === '/cerere' || pathname === '/landing' || pathname === '/client') && req.method === 'GET') {
     return serveStaticFile(res, resolvePublicOrRoot('landing.html'));
   }
 
-  if (pathname === '/health' && req.method === 'GET') {
-    return sendJson(res, 200, { ok: true, app: 'atelierul-web' });
+  if (pathname === '/health' && (req.method === 'GET' || req.method === 'HEAD')) {
+    if (req.method === 'HEAD') {
+      res.writeHead(200, { 'Cache-Control': 'no-store' });
+      return res.end();
+    }
+    return sendJson(res, 200, { ok: true, app: 'atelierul-web', uptimeSec: Math.round(process.uptime()) });
   }
 
   if (pathname === '/api/client-lead' && req.method === 'POST') {
@@ -342,10 +347,10 @@ const server = http.createServer(async (req, res) => {
       const cui = String(body.cui || '').trim();
 
       if (!nume || !prenume) {
-        return sendJson(res, 400, { success: false, error: 'Numele și prenumele sunt obligatorii.' });
+        return sendJson(res, 400, { success: false, error: 'Numele È™i prenumele sunt obligatorii.' });
       }
       if (telefon.replace(/\D/g, '').length < 9) {
-        return sendJson(res, 400, { success: false, error: 'Introduceți un număr de telefon valid.' });
+        return sendJson(res, 400, { success: false, error: 'IntroduceÈ›i un numÄƒr de telefon valid.' });
       }
 
       const fullName = `${nume} ${prenume}`;
@@ -361,13 +366,13 @@ const server = http.createServer(async (req, res) => {
         judet: 'Cerere Online',
         localitate: 'Landing Page',
         numeFirma: displayFirma,
-        domeniu: cui ? `CUI ${cui}` : 'Cerere directă client',
+        domeniu: cui ? `CUI ${cui}` : 'Cerere directÄƒ client',
         telefon,
         email,
         cui,
         persoanaContact: fullName,
-        adresa: detailsParts.join(' • ') || 'Trimis din Landing Page',
-        statusSite: 'Cerere nouă Landing Page',
+        adresa: detailsParts.join(' â€¢ ') || 'Trimis din Landing Page',
+        statusSite: 'Cerere nouÄƒ Landing Page',
         temaRecomandata: 'Nordic Curat',
         statusLead: 'Interesat',
         note: detailsParts.join(' | '),
@@ -378,13 +383,15 @@ const server = http.createServer(async (req, res) => {
       leads.unshift(entry);
       writeJsonSafe(LEADS_FILE, leads);
       scheduleGitHubBackup(`Cerere client Landing Page: ${displayFirma}`);
-      return sendJson(res, 200, { success: true });
+      leadNotifier.notifyNewLead(entry).catch(err => console.error('[LeadNotifier]', err.message));
+      const whatsappUrl = leadNotifier.buildPublicClientWhatsappUrl(entry);
+      return sendJson(res, 200, { success: true, whatsappUrl });
     } catch (err) {
       return sendJson(res, 500, { success: false, error: err.message });
     }
   }
 
-  // Site-uri demo generate (/sites/<slug>/) — publice pentru a le trimite clienților pe WhatsApp
+  // Site-uri demo generate (/sites/<slug>/) â€” publice pentru a le trimite clienÈ›ilor pe WhatsApp
   if (pathname.startsWith('/sites/')) {
     const relPath = pathname.replace(/^\/sites\//, '');
     const safePath = path.normalize(relPath).replace(/^(\.\.(\/|\\|$))+/, '');
@@ -404,7 +411,7 @@ const server = http.createServer(async (req, res) => {
     try {
       const body = await readBody(req);
       if (!verifyPasswordSafe(body.password)) {
-        return sendJson(res, 401, { success: false, error: 'Parolă incorectă.' });
+        return sendJson(res, 401, { success: false, error: 'ParolÄƒ incorectÄƒ.' });
       }
       const token = createSessionToken();
       const maxAge = Math.floor(SESSION_TTL_MS / 1000);
@@ -437,10 +444,10 @@ const server = http.createServer(async (req, res) => {
     return serveStaticFile(res, resolvePublicOrRoot('index.html'));
   }
 
-  // ====== 3. API-URI INTERNE PROTEJATE (DOAR ECHIPA AUTENTIFICATĂ) ======
+  // ====== 3. API-URI INTERNE PROTEJATE (DOAR ECHIPA AUTENTIFICATÄ‚) ======
   const isProtectedApi = pathname.startsWith('/api/') || pathname === '/actualizeaza';
   if (isProtectedApi && !isStudioAuthenticated(req)) {
-    return sendJson(res, 401, { success: false, error: 'Acces restricționat. Autentificați-vă în /studio.' });
+    return sendJson(res, 401, { success: false, error: 'Acces restricÈ›ionat. AutentificaÈ›i-vÄƒ Ã®n /studio.' });
   }
 
   if (pathname === '/api/sans-ai/font-bundle' && req.method === 'GET') {
@@ -504,7 +511,7 @@ const server = http.createServer(async (req, res) => {
     if (target && target.slug && !filtered.some(p => p.slug === target.slug)) {
       fs.rmSync(path.join(SITES_DIR, target.slug), { recursive: true, force: true });
     }
-    scheduleGitHubBackup(`Ștergere proiect ${target ? target.name : id}`);
+    scheduleGitHubBackup(`È˜tergere proiect ${target ? target.name : id}`);
     return sendJson(res, 200, { success: true });
   }
 
@@ -520,7 +527,7 @@ const server = http.createServer(async (req, res) => {
       } else if (body.url) {
         report = await complianceAuditor.auditLiveUrl(body.url);
       } else {
-        return sendJson(res, 400, { error: 'Trimiteți un URL sau cod HTML pentru verificare.' });
+        return sendJson(res, 400, { error: 'TrimiteÈ›i un URL sau cod HTML pentru verificare.' });
       }
       const audits = readJsonSafe(AUDITS_FILE, []);
       audits.unshift({
@@ -556,7 +563,7 @@ const server = http.createServer(async (req, res) => {
         domeniu: String(body.domeniu || 'Servicii locale').trim(),
         telefon: String(body.telefon || '').trim(),
         adresa: String(body.adresa || '').trim(),
-        statusSite: String(body.statusSite || 'Fără site propriu').trim(),
+        statusSite: String(body.statusSite || 'FÄƒrÄƒ site propriu').trim(),
         temaRecomandata: String(body.temaRecomandata || 'Nordic Curat').trim(),
         statusLead: String(body.statusLead || 'De sunat').trim(),
         note: String(body.note || '').trim(),
@@ -577,7 +584,7 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req);
       const leads = readJsonSafe(LEADS_FILE, []);
       const idx = leads.findIndex(l => l.id === id);
-      if (idx < 0) return sendJson(res, 404, { error: 'Lead negăsit.' });
+      if (idx < 0) return sendJson(res, 404, { error: 'Lead negÄƒsit.' });
       for (const k of ['statusLead', 'note', 'telefon', 'adresa', 'domeniu', 'statusSite', 'temaRecomandata']) {
         if (body[k] !== undefined) leads[idx][k] = String(body[k]);
       }
@@ -594,12 +601,16 @@ const server = http.createServer(async (req, res) => {
     const id = pathname.replace('/api/leads/', '');
     const leads = readJsonSafe(LEADS_FILE, []);
     writeJsonSafe(LEADS_FILE, leads.filter(l => l.id !== id));
-    scheduleGitHubBackup(`Ștergere lead ${id}`);
+    scheduleGitHubBackup(`È˜tergere lead ${id}`);
     return sendJson(res, 200, { success: true });
   }
 
   if (pathname === '/api/github/status' && req.method === 'GET') {
     return sendJson(res, 200, githubSync.getStatus());
+  }
+
+  if (pathname === '/api/notify/status' && req.method === 'GET') {
+    return sendJson(res, 200, leadNotifier.getNotifierStatus());
   }
 
   if ((pathname === '/actualizeaza' || pathname === '/api/github/sync') && req.method === 'POST') {
@@ -610,7 +621,7 @@ const server = http.createServer(async (req, res) => {
       const msg = body.message || 'Update automat din Render (Atelierul Web)';
       const result = await githubSync.updateGithubFile(repoPath, payload, msg);
       if (result.success) {
-        return sendJson(res, 200, { success: true, message: 'Fișierul de pe GitHub a fost actualizat!', ...result });
+        return sendJson(res, 200, { success: true, message: 'FiÈ™ierul de pe GitHub a fost actualizat!', ...result });
       }
       return sendJson(res, githubSync.isConfigured() ? 500 : 400, { success: false, error: result.error });
     } catch (err) {
@@ -618,7 +629,7 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  // ====== 4. FIȘIERE STATICE (/public + fallback sigur) ======
+  // ====== 4. FIÈ˜IERE STATICE (/public + fallback sigur) ======
   const relPublic = pathname.replace(/^\/+/, '');
   const safePublic = path.normalize(relPublic).replace(/^(\.\.(\/|\\|$))+/, '');
   let targetPublic = path.join(PUBLIC_DIR, safePublic);
@@ -648,15 +659,40 @@ async function initFromGitHubOnStartup() {
     if (Array.isArray(pulled.data.projects) && pulled.data.projects.length > 0) writeJsonSafe(PROJECTS_FILE, pulled.data.projects);
     if (Array.isArray(pulled.data.leads) && pulled.data.leads.length > 0) writeJsonSafe(LEADS_FILE, pulled.data.leads);
     if (Array.isArray(pulled.data.audits) && pulled.data.audits.length > 0) writeJsonSafe(AUDITS_FILE, pulled.data.audits);
-    console.log('[AtelierGitHubSync] Stare restaurată din GitHub la pornire!');
+    console.log('[AtelierGitHubSync] Stare restauratÄƒ din GitHub la pornire!');
   }
+}
+
+function startRenderKeepAlive() {
+  const baseUrl = (process.env.KEEP_ALIVE_URL || process.env.RENDER_EXTERNAL_URL || '').trim().replace(/\/+$/, '');
+  if (!baseUrl) return;
+  const intervalMs = Math.max(60_000, Number(process.env.KEEP_ALIVE_INTERVAL_MS) || 10 * 60 * 1000);
+  const pingUrl = baseUrl.endsWith('/health') ? baseUrl : `${baseUrl}/health`;
+
+  const ping = async () => {
+    try {
+      const res = await fetch(pingUrl, {
+        method: 'GET',
+        headers: { 'User-Agent': 'AtelierulWeb-KeepAlive/1.0' },
+        signal: AbortSignal.timeout(10_000)
+      });
+      if (!res.ok) console.warn(`[KeepAlive] Ping ${pingUrl} -> HTTP ${res.status}`);
+    } catch (err) {
+      console.warn(`[KeepAlive] Eroare ping ${pingUrl}:`, err.message);
+    }
+  };
+
+  setInterval(ping, intervalMs).unref();
+  console.log(`[KeepAlive] Activ: ping la fiecare ${Math.round(intervalMs / 60000)} min -> ${pingUrl}`);
 }
 
 server.listen(PORT, '0.0.0.0', async () => {
   await initFromGitHubOnStartup();
+  startRenderKeepAlive();
   console.log('====================================================');
-  console.log('  ATELIER WEB — Landing Public (/) & Studio (/studio)');
-  console.log(`  Landing Clienți: http://localhost:${PORT}/`);
-  console.log(`  Studio Echipă:   http://localhost:${PORT}/studio`);
+  console.log('  ATELIER WEB â€” Landing Public (/) & Studio (/studio)');
+  console.log(`  Landing ClienÈ›i: http://localhost:${PORT}/`);
+  console.log(`  Studio EchipÄƒ:   http://localhost:${PORT}/studio`);
   console.log('====================================================');
 });
+

@@ -51,7 +51,6 @@
       padding: 0 24px;
     }
 
-    /* Header */
     header {
       border-bottom: 1px solid var(--border);
       background: rgba(250, 250, 250, 0.9);
@@ -97,7 +96,6 @@
       color: var(--ink-muted);
     }
 
-    /* Main split layout */
     main {
       flex: 1;
       display: flex;
@@ -173,7 +171,6 @@
       color: var(--ink-secondary);
     }
 
-    /* Form card */
     .form-card {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -324,7 +321,6 @@
       text-underline-offset: 2px;
     }
 
-    /* Success state */
     .success-state {
       text-align: center;
       padding: 24px 8px;
@@ -378,7 +374,6 @@
       border-color: var(--ink);
     }
 
-    /* Footer */
     footer {
       border-top: 1px solid var(--border);
       padding: 20px 0;
@@ -408,7 +403,6 @@
       color: var(--ink);
     }
 
-    /* Modal GDPR */
     .modal-bg {
       position: fixed;
       inset: 0;
@@ -583,6 +577,7 @@
               <div class="success-mark">✓</div>
               <h3>Mulțumim, <span id="successName"></span>!</h3>
               <p>Am primit datele tale. Echipa <strong>Atelier Web</strong> te va contacta în cel mai scurt timp pe numărul transmis.</p>
+              <a href="#" class="submit-btn" id="whatsappDirectBtn" target="_blank" rel="noopener" style="display:none;align-items:center;justify-content:center;text-decoration:none;max-width:300px;margin-top:8px;">Scrie-ne acum pe WhatsApp</a>
               <button type="button" class="btn-reset" id="resetBtn">Trimite o altă solicitare</button>
             </div>
           </section>
@@ -602,7 +597,6 @@
     </footer>
   </div>
 
-  <!-- Modal GDPR minimalist -->
   <div class="modal-bg" id="gdprModal" role="dialog" aria-modal="true" aria-labelledby="gdprTitle">
     <div class="modal-box">
       <div class="modal-top">
@@ -667,11 +661,19 @@
             throw new Error(data.error || 'Nu s-a putut salva solicitarea. Încearcă din nou.');
           }
           successName.textContent = payload.prenume;
+          const waBtn = document.getElementById('whatsappDirectBtn');
+          if (waBtn) {
+            if (data.whatsappUrl) {
+              waBtn.href = data.whatsappUrl;
+              waBtn.style.display = 'inline-flex';
+            } else {
+              waBtn.style.display = 'none';
+            }
+          }
           formContainer.style.display = 'none';
           successState.classList.add('visible');
           form.reset();
         } catch (err) {
-          // Fallback dacă pagina e deschisă direct fără server local (file://)
           if (location.protocol === 'file:') {
             successName.textContent = payload.prenume;
             formContainer.style.display = 'none';
@@ -692,7 +694,6 @@
         formError.textContent = '';
       });
 
-      // Modal GDPR
       const gdprModal = document.getElementById('gdprModal');
       const openModal = (e) => { e.preventDefault(); gdprModal.classList.add('open'); };
       document.getElementById('openGdpr').addEventListener('click', openModal);
