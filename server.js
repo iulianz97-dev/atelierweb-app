@@ -5,6 +5,10 @@ const crypto = require('crypto');
 const githubSync = require('./github-sync');
 const complianceAuditor = require('./compliance-auditor');
 const leadNotifier = require('./lead-notifier');
+const anaf = require('./lib/anaf');
+const obligations = require('./lib/obligations');
+const catalog = require('./lib/catalog');
+const sabloane = require('./lib/sabloane');
 
 const PORT = process.env.PORT || 3050;
 const STUDIO_PASSWORD = (process.env.STUDIO_PASSWORD || 'atelier2026').trim();
@@ -613,6 +617,120 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, leadNotifier.getNotifierStatus());
   }
 
+  // ====== MODULE SUITE IMM: ANAF, OBLIGAȚII RO, CATALOG, ACTE TIP, PROSPECTARE BATCH ======
+  if (pathname === '/api/anaf-lookup' && req.method === 'POST') {
+    try {
+      const body = await readBody(req);
+      const cuiRaw = String(body.cui || '').trim();
+      if (!cuiRaw) return sendJson(res, 400, { success: false, error: 'Introduceți un CUI.' });
+      const data = await anaf.lookup(cuiRaw);
+      if (!data) return sendJson(res, 404, { success: false, error: 'Firma nu a fost găsită în registrul ANAF.' });
+      return sendJson(res, 200, { success: true, company: data });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
+  if (pathname === '/api/obligations' && req.method === 'POST') {
+    try {
+      const body = await readBody(req);
+      const result = obligations.obligationsFor(
+        { website: body.website || '', profile: body.profile || {} },
+        body.checklist || {}
+      );
+      return sendJson(res, 200, { success: true, ...result });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
+  if (pathname === '/api/catalog' && req.method === 'GET') {
+    return sendJson(res, 200, { success: true, apps: catalog.APPS, commonGolive: catalog.COMMON_GOLIVE });
+  }
+
+  if (pathname === '/api/sabloane' && req.method === 'GET') {
+    return sendJson(res, 200, { success: true, version: sabloane.VERSION, sabloane: sabloane.SABLOANE });
+  }
+
+  if (pathname === '/api/render-doc' && req.method === 'POST') {
+    try {
+      const body = await readBody(req);
+      const tpl = sabloane.byKey(String(body.key || ''));
+      if (!tpl) return sendJson(res, 404, { success: false, error: 'Șablon negăsit.' });
+
+      const firma = body.firma || {};
+      const values = body.values || {};
+      const today = new Date().toLocaleDateString('ro-RO');
+      const docNr = String(body.nr || `AW-${new Date().getFullYear()}-${String(Date.now()).slice(-4)}`);
+      const localitate = String(body.localitate || firma.localitate || 'Focșani');
+
+      const missing = [];
+      const rendered = tpl.body.replace(/\{\{([^}]+)\}\}/g, (_, rawKey) => {
+        const k = String(rawKey).trim();
+        if (k === 'azi') return today;
+        if (k === 'nr') return docNr;
+        if (k === 'localitate') return localitate;
+        if (k.startsWith('firma.')) {
+          const fk = k.slice(6);
+          const v = String(firma[fk] || '').trim();
+          if (v) return v;
+          if (!missing.includes(k)) missing.push(k);
+          return '..............................';
+        }
+        const v = String(values[k] || '').trim();
+        if (v) return v;
+        if (!missing.includes(k)) missing.push(k);
+        return '..............................';
+      });
+
+      const sha256 = crypto.createHash('sha256').update(rendered, 'utf8').digest('hex');
+      return sendJson(res, 200, {
+        success: true,
+        key: tpl.key,
+        name: tpl.name,
+        category: tpl.category,
+        nr: docNr,
+        date: today,
+        sha256,
+        missing,
+        text: rendered
+      });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
+  if (pathname === '/api/batch-audit' && req.method === 'POST') {
+    try {
+      const body = await readBody(req);
+      const rawUrls = Array.isArray(body.urls) ? body.urls : String(body.urls || '').split(/\r?\n/);
+      const urls = rawUrls.map(u => String(u || '').trim()).filter(Boolean).slice(0, 10);
+      if (!urls.length) return sendJson(res, 400, { success: false, error: 'Introduceți cel puțin un URL (max. 10).' });
+
+      const results = [];
+      for (const u of urls) {
+        try {
+          const report = await complianceAuditor.auditLiveUrl(u);
+          results.push({
+            url: report.target || u,
+            ok: true,
+            score: report.score,
+            verdict: report.verdict,
+            failCount: report.summary ? report.summary.fail : 0,
+            warnCount: report.summary ? report.summary.warn : 0,
+            topIssues: (report.checks || []).filter(c => c.status === 'fail').slice(0, 3).map(c => c.title)
+          });
+        } catch (err) {
+          results.push({ url: u, ok: false, score: -1, error: err.message });
+        }
+      }
+      results.sort((a, b) => (a.ok === b.ok ? a.score - b.score : (a.ok ? -1 : 1)));
+      return sendJson(res, 200, { success: true, results });
+    } catch (err) {
+      return sendJson(res, 500, { success: false, error: err.message });
+    }
+  }
+
   if ((pathname === '/actualizeaza' || pathname === '/api/github/sync') && req.method === 'POST') {
     try {
       const body = await readBody(req);
@@ -639,7 +757,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (!fs.existsSync(targetPublic)) {
     const allowedRootAssets = new Set([
-      'landing.html', 'styles.css', 'app.js', 'generator.js', 'themes.js', 'sans-ai-map.js',
+      'landing.html', 'styles.css', 'app.js', 'suite-extras.js', 'generator.js', 'themes.js', 'sans-ai-map.js',
       'sans-ai-regular.ttf', 'sans-ai-bold.ttf'
     ]);
     const baseName = path.basename(safePublic);
