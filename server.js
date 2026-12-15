@@ -2,13 +2,46 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const githubSync = require('./github-sync');
+function requireOptional(candidates, fallback) {
+  for (const rel of candidates) {
+    try {
+      return require(rel);
+    } catch (e) {
+      if (e && e.code !== 'MODULE_NOT_FOUND') throw e;
+    }
+  }
+  console.warn('[AtelierulWeb] Modul lipsă (fallback activ):', candidates.join(' / '));
+  return fallback;
+}
+
+const githubSync = requireOptional(['./github-sync'], {
+  isConfigured: () => false,
+  getStatus: () => ({ isConfigured: false, lastSyncStatus: 'NECONFIGURAT' }),
+  pullJsonFile: async () => ({ success: false }),
+  scheduleSync: () => {},
+  updateGithubFile: async () => ({ success: false, error: 'github-sync lipsă' })
+});
 const complianceAuditor = require('./compliance-auditor');
-const leadNotifier = require('./lead-notifier');
-const anaf = require('./lib/anaf');
-const obligations = require('./lib/obligations');
-const catalog = require('./lib/catalog');
-const sabloane = require('./lib/sabloane');
+const leadNotifier = requireOptional(['./lead-notifier', './lib/lead-notifier'], {
+  notifyNewLead: async () => {},
+  buildPublicClientWhatsappUrl: () => null,
+  getNotifierStatus: () => ({ anyConfigured: false, channels: {} })
+});
+const anaf = requireOptional(['./lib/anaf', './anaf'], {
+  lookup: async () => { throw new Error('Modulul anaf.js nu a fost urcat pe server.'); }
+});
+const obligations = requireOptional(['./lib/obligations', './obligations'], {
+  obligationsFor: () => ({ profile: {}, list: [], score: 0, done: 0, total: 0 })
+});
+const catalog = requireOptional(['./lib/catalog', './catalog'], {
+  APPS: [],
+  COMMON_GOLIVE: []
+});
+const sabloane = requireOptional(['./lib/sabloane', './sabloane'], {
+  VERSION: '0',
+  SABLOANE: [],
+  byKey: () => null
+});
 
 const PORT = process.env.PORT || 3050;
 const STUDIO_PASSWORD = (process.env.STUDIO_PASSWORD || 'atelier2026').trim();
