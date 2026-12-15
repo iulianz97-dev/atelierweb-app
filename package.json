@@ -1,0 +1,12 @@
+{
+  "name": "atelierul-web",
+  "version": "1.0.0",
+  "description": "Atelierul Web — Constructor simplu de site-uri pentru angajați",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

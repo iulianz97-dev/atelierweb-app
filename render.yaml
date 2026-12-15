@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: atelierul-web
+    env: node
+    plan: free
+    buildCommand: echo "No external dependencies required"
+    startCommand: node server.js
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: GITHUB_BRANCH
+        value: main
