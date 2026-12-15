@@ -32,22 +32,31 @@
         </div>
         <div class="brand-text">
           <div class="brand-title">
-            Atelierul Web <span class="badge-ver">Sans AI Edition</span>
+            Atelierul Web <span class="badge-ver">Suite IMM</span>
           </div>
-          <div class="brand-sub">Tot conținutul protejat Anti-AI Scraper (PUA Font)</div>
+          <div class="brand-sub">Site-uri • Conformitate RO • Lead-uri</div>
         </div>
       </div>
 
       <!-- Navigator module principale -->
       <nav class="module-nav" role="tablist" aria-label="Module Atelierul Web">
         <button type="button" class="module-btn active" data-module="builder" role="tab" aria-selected="true">
-          🏗️ Constructor Site-uri
+          🏗️ Constructor
         </button>
         <button type="button" class="module-btn" data-module="compliance" role="tab" aria-selected="false">
-          🛡️ Verificare Conformitate
+          🛡️ Conformitate
         </button>
         <button type="button" class="module-btn" data-module="leads" role="tab" aria-selected="false">
-          🎯 Lead-uri Firme <span class="count-pill" id="leadsNavCount">0</span>
+          🎯 Lead-uri <span class="count-pill" id="leadsNavCount">0</span>
+        </button>
+        <button type="button" class="module-btn" data-module="anaf" role="tab" aria-selected="false">
+          🏛️ ANAF & Obligații
+        </button>
+        <button type="button" class="module-btn" data-module="docs" role="tab" aria-selected="false">
+          📄 Acte Tip
+        </button>
+        <button type="button" class="module-btn" data-module="catalog" role="tab" aria-selected="false">
+          📦 Catalog
         </button>
       </nav>
 
@@ -57,7 +66,6 @@
           <span class="project-name-display" id="topbarProjectName">Site nou</span>
           <span class="save-label" id="saveStatusText">Gata</span>
         </div>
-        <button type="button" class="btn btn-secondary" id="btnToggleXray" data-sansai-skip="1" title="Vezi exact ce citește un scraper AI vs. un om">👁️ Ce vede AI-ul</button>
         <button type="button" class="btn btn-ghost" id="btnProjects" title="Proiecte salvate">
           <span>Proiecte</span>
           <span class="count-pill" id="projectsCount">0</span>
@@ -104,6 +112,11 @@
               <div class="card-block">
                 <div class="block-head">
                   <h3>Identitate firmă</h3>
+                  <span class="hint">Auto-completare din ANAF</span>
+                </div>
+                <div class="anaf-inline-bar">
+                  <input type="text" id="builderAnafCui" placeholder="CUI firmă (ex: 12345678)" />
+                  <button type="button" class="btn btn-secondary btn-sm" id="btnBuilderAnafLookup">🔍 Caută ANAF</button>
                 </div>
                 <div class="field">
                   <label for="businessName">Numele afacerii / brandului</label>
@@ -431,6 +444,23 @@
             </div>
           </div>
         </div>
+
+        <!-- PROSPECTARE BATCH MULTI-SITE -->
+        <div class="card-block batch-prospect-card">
+          <div class="block-head">
+            <div>
+              <h3>⚡ Prospectare Rapidă (Scanare multi-site)</h3>
+              <p class="modal-sub">Lipește până la 10 site-uri (câte unul pe linie). Le scanăm, le ordonăm de la cel mai mic scor și le poți adăuga în Lead-uri cu un click.</p>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" id="btnRunBatchAudit">Scanează lista</button>
+          </div>
+          <div class="batch-grid">
+            <textarea id="batchUrlsInput" rows="4" placeholder="https://firma1.ro&#10;https://firma2.ro&#10;https://firma3.ro"></textarea>
+            <div id="batchAuditResults" class="batch-results-box">
+              <div class="empty-state"><p>Rezultatele sortate după scor vor apărea aici.</p></div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -490,6 +520,163 @@
       </div>
     </div>
 
+    <!-- ================================================================ -->
+    <!-- MODUL 4: ANAF LIVE & OBLIGAȚII LEGALE IMM (RO)                   -->
+    <!-- ================================================================ -->
+    <div class="module-view" id="view-anaf">
+      <div class="full-workspace">
+        <div class="compliance-hero-card">
+          <div>
+            <h2>🏛️ Verificare Firmă ANAF (LIVE) & Obligații Legale IMM</h2>
+            <p class="modal-sub">Interoghează direct registrul public ANAF v9 după CUI (TVA, RO e-Factura, stare activă, CAEN, adresă) și calculează obligațiile legale aplicabile firmei.</p>
+          </div>
+          <div class="audit-input-bar">
+            <input type="text" id="anafCuiInput" placeholder="Introdu CUI-ul firmei (ex: 12345678 sau RO12345678)" />
+            <button type="button" class="btn btn-primary" id="btnRunAnafLookup">🔍 Verifică la ANAF</button>
+          </div>
+        </div>
+
+        <div class="suite-two-col">
+          <!-- Stânga: Rezultat ANAF + acțiuni rapide -->
+          <div class="card-block">
+            <div class="block-head">
+              <h3>Fișă firmă ANAF</h3>
+              <div class="inline-actions hidden" id="anafQuickActions">
+                <button type="button" class="btn btn-secondary btn-sm" id="btnAnafToBuilder">🏗️ Trimite în Constructor</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btnAnafToLead">🎯 Adaugă ca Lead</button>
+              </div>
+            </div>
+            <div id="anafResultArea">
+              <div class="empty-state">
+                <p>Introdu orice CUI real din România mai sus și apasă <strong>„Verifică la ANAF”</strong> pentru a prelua datele oficiale.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Dreapta: Calculator 20 Obligații Legale RO -->
+          <div class="card-block">
+            <div class="block-head">
+              <div>
+                <h3>⚖️ Calculator Obligații Legale RO (2025–2026)</h3>
+                <p class="modal-sub">Bifează profilul firmei pentru a genera lista exactă de obligații aplicabile.</p>
+              </div>
+              <span class="checklist-score" id="obligationsCountBadge">0 obligații</span>
+            </div>
+            <div class="profile-toggles-grid" id="obligationsProfileGrid">
+              <label class="toggle-chip"><input type="checkbox" data-prof="website" checked /> Are site web</label>
+              <label class="toggle-chip"><input type="checkbox" data-prof="b2c" checked /> Vinde către persoane fizice (B2C)</label>
+              <label class="toggle-chip"><input type="checkbox" data-prof="tracking" checked /> Google Analytics / Meta Pixel</label>
+              <label class="toggle-chip"><input type="checkbox" data-prof="marketing" /> Email / SMS marketing</label>
+              <label class="toggle-chip"><input type="checkbox" data-prof="ecommerce" /> Magazin online (e-commerce)</label>
+              <label class="toggle-chip"><input type="checkbox" data-prof="cctv" /> Camere video (CCTV)</label>
+              <label class="toggle-chip"><input type="checkbox" data-prof="specialData" /> Date sensibile / medicale</label>
+              <label class="toggle-chip"><input type="checkbox" data-prof="aiChatbot" /> Chatbot / asistent AI</label>
+              <label class="toggle-chip"><input type="checkbox" data-prof="esign" /> Semnătură electronică</label>
+              <label class="toggle-chip"><input type="checkbox" data-prof="nis2Sector" /> Sector NIS2</label>
+              <label class="toggle-chip toggle-num">
+                Angajați: <input type="number" id="profEmployees" min="0" max="5000" value="5" />
+              </label>
+            </div>
+            <div class="obligations-list" id="obligationsList"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================================================================ -->
+    <!-- MODUL 5: GENERATOR ACTE & CONTRACTE TIP (10 MODELE + SHA-256)    -->
+    <!-- ================================================================ -->
+    <div class="module-view" id="view-docs">
+      <div class="full-workspace">
+        <div class="leads-header-card">
+          <div>
+            <h2>📄 Generator Acte Tip & Contracte (10 modele românești)</h2>
+            <p class="modal-sub">Contract prestări servicii, Proces-verbal, GDPR, Acord marketing, Ofertă, NDA, Împuternicire, Notificare plată, Retragere 14 zile — cu număr unic și amprentă SHA-256.</p>
+          </div>
+          <div class="leads-actions">
+            <button type="button" class="btn btn-secondary" id="btnDocPullFromBuilder">📥 Preia client din Constructor</button>
+            <button type="button" class="btn btn-primary" id="btnPrintGeneratedDoc">🖨️ Printează / Salvează PDF</button>
+          </div>
+        </div>
+
+        <div class="suite-two-col docs-layout">
+          <div class="card-block">
+            <div class="block-head">
+              <h3>1. Alege actul și completează câmpurile</h3>
+            </div>
+            <div class="field">
+              <label for="docTemplateSelect">Model document</label>
+              <select id="docTemplateSelect"></select>
+            </div>
+
+            <details class="agency-details" open>
+              <summary>Datele firmei tale (Prestator — se salvează local)</summary>
+              <div class="field-row" style="margin-top:10px">
+                <div class="field"><label>Denumire firmă</label><input type="text" id="agDenumire" placeholder="Atelierul Web SRL" /></div>
+                <div class="field"><label>CUI</label><input type="text" id="agCui" placeholder="RO12345678" /></div>
+              </div>
+              <div class="field-row">
+                <div class="field"><label>Nr. Reg. Com.</label><input type="text" id="agRegCom" placeholder="J39/100/2026" /></div>
+                <div class="field"><label>Reprezentant</label><input type="text" id="agRep" placeholder="Nume Prenume" /></div>
+              </div>
+              <div class="field-row">
+                <div class="field"><label>Sediu / Localitate</label><input type="text" id="agSediu" placeholder="Focșani, Vrancea" /></div>
+                <div class="field"><label>IBAN</label><input type="text" id="agIban" placeholder="RO00 BTRL ..." /></div>
+              </div>
+              <div class="field"><label>Email firmă</label><input type="text" id="agEmail" placeholder="contact@atelierulweb.ro" /></div>
+            </details>
+
+            <div class="block-head" style="margin-top:14px">
+              <h3>2. Date client & câmpuri specifice actului</h3>
+            </div>
+            <div id="docDynamicFields" class="doc-dynamic-fields"></div>
+            <div style="margin-top:12px;display:flex;gap:8px">
+              <button type="button" class="btn btn-primary" id="btnRenderDoc">Generează document</button>
+              <button type="button" class="btn btn-secondary" id="btnCopyDocText">📋 Copiază textul</button>
+            </div>
+          </div>
+
+          <div class="card-block doc-preview-card">
+            <div class="block-head">
+              <div>
+                <h3 id="docPreviewTitle">Previzualizare document</h3>
+                <span class="hint mono-text" id="docShaBadge"></span>
+              </div>
+            </div>
+            <div id="docPreviewPaper" class="doc-paper">
+              <p class="doc-paper-placeholder">Selectează un model din stânga și apasă <strong>„Generează document”</strong>.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================================================================ -->
+    <!-- MODUL 6: CATALOG APLICAȚII, AUTOMATIZĂRI & LICENȚE IMM           -->
+    <!-- ================================================================ -->
+    <div class="module-view" id="view-catalog">
+      <div class="full-workspace">
+        <div class="leads-header-card">
+          <div>
+            <h2>📦 Catalog Aplicații, Automatizări & Reguli de Licențiere (20 soluții IMM)</h2>
+            <p class="modal-sub"><strong>Regula de aur:</strong> aplicațiile cu licență restrictivă (n8n, NocoDB, Invoice Ninja, Dify) se instalează pe serverul/contul clientului, pentru uzul lui intern.</p>
+          </div>
+          <div class="catalog-filters">
+            <input type="text" id="catalogSearchInput" placeholder="Caută aplicație, lege sau cuvânt cheie..." />
+            <select id="catalogPillarFilter">
+              <option value="">Toți pilonii</option>
+              <option value="Marketing">Marketing</option>
+              <option value="Conformitate">Conformitate</option>
+              <option value="Automatizari">Automatizări</option>
+              <option value="AI">AI</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="catalogGrid" class="catalog-grid"></div>
+      </div>
+    </div>
+
     <!-- Bară de stare stil software -->
     <footer class="app-statusbar">
       <div class="status-left">
@@ -502,11 +689,15 @@
         <button type="button" class="status-sync-btn" id="btnTriggerGithubSync" title="Trimite acum backup către GitHub (POST /actualizeaza)">
           ☁️ <span id="githubStatusLabel">GitHub Sync: local</span>
         </button>
+        <span class="status-sep">|</span>
+        <span class="status-item" id="notifyStatusLabel">🔔 Notificări: ...</span>
       </div>
       <div class="status-right">
         <span class="status-item">Dimensiune site: <strong id="statusHtmlSize">0 KB</strong></span>
         <span class="status-sep">|</span>
-        <span class="status-item">Atelierul Web v2.0</span>
+        <span class="status-item">Atelierul Web v3.0 · Suite IMM</span>
+        <span class="status-sep">|</span>
+        <a href="/studio/logout" class="status-sync-btn" style="text-decoration:none" title="Ieșire din Studio">Deconectare</a>
       </div>
     </footer>
   </div>
@@ -600,9 +791,9 @@
   <!-- Notificări Toast -->
   <div class="toast-container" id="toastContainer"></div>
 
-  <script src="sans-ai-map.js"></script>
   <script src="themes.js"></script>
   <script src="generator.js"></script>
   <script src="app.js"></script>
+  <script src="suite-extras.js"></script>
 </body>
 </html>
