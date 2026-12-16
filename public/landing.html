@@ -51,6 +51,7 @@
       padding: 0 24px;
     }
 
+    /* Header */
     header {
       border-bottom: 1px solid var(--border);
       background: rgba(250, 250, 250, 0.9);
@@ -96,6 +97,7 @@
       color: var(--ink-muted);
     }
 
+    /* Main split layout */
     main {
       flex: 1;
       display: flex;
@@ -171,6 +173,7 @@
       color: var(--ink-secondary);
     }
 
+    /* Form card */
     .form-card {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -321,6 +324,7 @@
       text-underline-offset: 2px;
     }
 
+    /* Success state */
     .success-state {
       text-align: center;
       padding: 24px 8px;
@@ -374,6 +378,7 @@
       border-color: var(--ink);
     }
 
+    /* Footer */
     footer {
       border-top: 1px solid var(--border);
       padding: 20px 0;
@@ -403,6 +408,7 @@
       color: var(--ink);
     }
 
+    /* Modal GDPR */
     .modal-bg {
       position: fixed;
       inset: 0;
@@ -453,198 +459,91 @@
       margin-bottom: 10px;
     }
 
-    /* ====== POP-UP SERVICII (STIL MINIMALIST ATELIER WEB) ====== */
-    .header-right {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-    }
-
-    .nav-services-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 8px 14px;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--border);
+    /* Catalog minimalist exemple automatizări */
+    .examples-section {
+      border-top: 1px solid var(--border);
       background: var(--surface);
-      color: var(--ink);
-      font-family: inherit;
-      font-size: 13px;
-      font-weight: 500;
-      cursor: pointer;
-      transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+      padding: 64px 0;
     }
 
-    .nav-services-btn:hover {
-      border-color: var(--ink);
-      transform: translateY(-1px);
+    .examples-head {
+      max-width: 620px;
+      margin-bottom: 34px;
     }
 
-    .hero-services-link {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      margin-top: 26px;
-      padding: 10px 16px;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--ink);
-      font-family: inherit;
-      font-size: 13.5px;
-      font-weight: 500;
-      cursor: pointer;
-      transition: border-color 0.15s ease, transform 0.15s ease;
-    }
-
-    .hero-services-link:hover {
-      border-color: var(--ink);
-      transform: translateY(-1px);
-    }
-
-    .modal-bg.services-modal-bg {
-      backdrop-filter: blur(4px);
-    }
-
-    .services-modal-box {
-      width: min(820px, 100%);
-      max-height: 90vh;
-      overflow-y: auto;
-      padding: 0;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.16);
-    }
-
-    .services-modal-head {
-      position: sticky;
-      top: 0;
-      z-index: 2;
-      background: rgba(255, 255, 255, 0.96);
-      backdrop-filter: blur(6px);
-      border-bottom: 1px solid var(--border);
-      padding: 24px 28px 18px;
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 16px;
-    }
-
-    .services-modal-head .eyebrow {
-      margin-bottom: 6px;
-    }
-
-    .services-modal-head h3 {
-      font-size: 22px;
+    .examples-head h2 {
+      font-size: clamp(22px, 3vw, 28px);
       font-weight: 700;
       letter-spacing: -0.025em;
-      color: var(--ink);
-      margin-bottom: 4px;
+      margin-bottom: 8px;
     }
 
-    .services-modal-head p {
-      font-size: 13.5px;
-      color: var(--ink-muted);
-      margin: 0;
-    }
-
-    .services-modal-body {
-      padding: 24px 28px;
-    }
-
-    .services-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 16px;
-    }
-
-    .service-card {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 20px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .service-card-head {
-      display: flex;
-      align-items: baseline;
-      gap: 10px;
-    }
-
-    .service-num {
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--ink-muted);
-      font-variant-numeric: tabular-nums;
-    }
-
-    .service-card h4 {
-      font-size: 15.5px;
-      font-weight: 600;
-      letter-spacing: -0.015em;
-      color: var(--ink);
-    }
-
-    .service-card ul {
-      list-style: none;
-      display: flex;
-      flex-direction: column;
-      gap: 7px;
-    }
-
-    .service-card li {
-      position: relative;
-      padding-left: 16px;
-      font-size: 13px;
-      line-height: 1.5;
+    .examples-head p {
+      font-size: 14.5px;
       color: var(--ink-secondary);
     }
 
-    .service-card li::before {
-      content: "—";
-      position: absolute;
-      left: 0;
-      color: var(--ink-muted);
+    .examples-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
     }
 
-    .services-modal-foot {
-      border-top: 1px solid var(--border);
+    .ex-card {
       background: var(--bg);
-      padding: 18px 28px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .ex-top {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
-      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 11.5px;
+      color: var(--ink-muted);
+      font-weight: 500;
     }
 
-    .services-modal-foot span {
-      font-size: 13px;
-      color: var(--ink-secondary);
-    }
-
-    .services-cta-btn {
-      height: 42px;
-      padding: 0 20px;
-      border: none;
-      border-radius: var(--radius-sm);
-      background: var(--ink);
-      color: #ffffff;
-      font-family: inherit;
-      font-size: 13.5px;
+    .ex-time {
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--ink);
+      padding: 2px 8px;
+      border-radius: 999px;
       font-weight: 600;
-      cursor: pointer;
-      transition: opacity 0.15s ease, transform 0.15s ease;
     }
 
-    .services-cta-btn:hover {
-      opacity: 0.9;
-      transform: translateY(-1px);
+    .ex-card h3 {
+      font-size: 15px;
+      font-weight: 600;
+      line-height: 1.35;
+      letter-spacing: -0.01em;
+    }
+
+    .ex-card p {
+      font-size: 13.5px;
+      color: var(--ink-secondary);
+      line-height: 1.5;
+    }
+
+    .ex-keep {
+      margin-top: auto;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      font-size: 12.5px;
+      color: var(--ink);
+      font-weight: 500;
     }
 
     @media (max-width: 860px) {
+      .examples-grid {
+        grid-template-columns: 1fr;
+      }
       main {
         padding: 36px 0 48px;
       }
@@ -655,18 +554,8 @@
       .form-card {
         padding: 26px 20px;
       }
-      .row-2,
-      .services-grid {
+      .row-2 {
         grid-template-columns: 1fr;
-      }
-      .services-modal-head,
-      .services-modal-body,
-      .services-modal-foot {
-        padding-left: 20px;
-        padding-right: 20px;
-      }
-      .services-cta-btn {
-        width: 100%;
       }
       .header-note {
         display: none;
@@ -682,10 +571,7 @@
           <span class="brand-mark">AW</span>
           <span>Atelier Web</span>
         </a>
-        <div class="header-right">
-          <span class="header-note">Site-uri web &amp; conformitate pentru afaceri</span>
-          <button type="button" class="nav-services-btn" id="openServicesHeader">Servicii</button>
-        </div>
+        <span class="header-note">Site-uri web &amp; conformitate pentru afaceri</span>
       </div>
     </header>
 
@@ -722,10 +608,6 @@
                 </div>
               </div>
             </div>
-
-            <button type="button" class="hero-services-link" id="openServicesHero">
-              Vezi toate serviciile noastre <span aria-hidden="true">→</span>
-            </button>
           </section>
 
           <section class="form-card" aria-label="Formular solicitare client">
@@ -793,6 +675,61 @@
       </div>
     </main>
 
+    <!-- Catalog minimalist exemple concrete de automatizări -->
+    <section class="examples-section" aria-label="Exemple de automatizări">
+      <div class="container">
+        <div class="examples-head">
+          <span class="eyebrow">Catalog Exemple</span>
+          <h2>Automatizări concrete care elimină munca repetitivă</h2>
+          <p>Fără promisiuni vagi. Iată câteva dintre sistemele simple pe care le configurăm pentru firme ca să economisească timp zilnic și să nu mai piardă nicio informație:</p>
+        </div>
+
+        <div class="examples-grid">
+          <article class="ex-card">
+            <div class="ex-top"><span>Lead-uri &amp; Clienți</span><span class="ex-time">−45 min / zi</span></div>
+            <h3>Cereri din site și reclame direct într-un tabel + alertă WhatsApp</h3>
+            <p>Orice client care lasă datele intră automat într-o listă ordonată, primește confirmare pe loc, iar tu ești anunțat instant pe telefon.</p>
+            <div class="ex-keep">Zero numere de telefon sau cereri uitate.</div>
+          </article>
+
+          <article class="ex-card">
+            <div class="ex-top"><span>Programări</span><span class="ex-time">−1–2 ore / zi</span></div>
+            <h3>Reminder automat programări pe WhatsApp / SMS</h3>
+            <p>Cu 24h și 2h înainte, clientul primește singur ora și adresa pe Google Maps — nu mai suni manual zeci de persoane zilnic.</p>
+            <div class="ex-keep">Scade neprezentările și păstrează istoricul complet.</div>
+          </article>
+
+          <article class="ex-card">
+            <div class="ex-top"><span>Facturi &amp; Acte</span><span class="ex-time">−30–60 min / zi</span></div>
+            <h3>Completare automată firmă după CUI + oferte și contracte PDF</h3>
+            <p>Introduci doar CUI-ul și 3 detalii — sistemul preia datele din ANAF, generează documentul curat și îl arhivează pe client.</p>
+            <div class="ex-keep">Zero greșeli de copiere și arhivă ordonată automat.</div>
+          </article>
+
+          <article class="ex-card">
+            <div class="ex-top"><span>Termene</span><span class="ex-time">−3 ore / săpt.</span></div>
+            <h3>Alerte automate pentru scadențe, ITP, RCA, revizii sau contracte</h3>
+            <p>Sistemul urmărește singur datele de expirare și trimite memento politicos clientului și un rezumat echipei tale înainte de termen.</p>
+            <div class="ex-keep">Nu mai scapă nicio factură sau reînnoire.</div>
+          </article>
+
+          <article class="ex-card">
+            <div class="ex-top"><span>Organizare</span><span class="ex-time">−1 oră / zi</span></div>
+            <h3>Fișă unică de client &amp; raport automat la final de zi</h3>
+            <p>Toate notițele, pozele din teren și promisiunile stau pe fișa clientului, iar la ora 18:00 primești rezumatul zilei pe telefon.</p>
+            <div class="ex-keep">Informația rămâne în firmă, nu în telefoane personale.</div>
+          </article>
+
+          <article class="ex-card">
+            <div class="ex-top"><span>Reputație</span><span class="ex-time">Non-stop 24/7</span></div>
+            <h3>Răspuns automat în afara programului + recenzii Google</h3>
+            <p>Preia automat cererile de seară/weekend, iar după finalizarea lucrării trimite clientului link direct (1 click) pentru recenzie Google.</p>
+            <div class="ex-keep">Captezi clienții noi chiar și când biroul e închis.</div>
+          </article>
+        </div>
+      </div>
+    </section>
+
     <footer>
       <div class="container footer-inner">
         <span>© <span id="yearNow">2026</span> Atelier Web</span>
@@ -805,76 +742,7 @@
     </footer>
   </div>
 
-  <div class="modal-bg services-modal-bg" id="servicesModal" role="dialog" aria-modal="true" aria-labelledby="servicesTitle">
-    <div class="modal-box services-modal-box">
-      <div class="services-modal-head">
-        <div>
-          <span class="eyebrow">Atelier Web</span>
-          <h3 id="servicesTitle">Servicii și soluții pentru afacerea ta</h3>
-          <p>Soluții digitale clare, construite simplu, transparent și conform legislației din România.</p>
-        </div>
-        <button type="button" class="modal-close" id="closeServices" aria-label="Închide">&times;</button>
-      </div>
-
-      <div class="services-modal-body">
-        <div class="services-grid">
-          <article class="service-card">
-            <div class="service-card-head">
-              <span class="service-num">01</span>
-              <h4>Site-uri web &amp; imagine online</h4>
-            </div>
-            <ul>
-              <li>Site de prezentare sau magazin online cu design curat, optimizat pe telefon și desktop.</li>
-              <li>Structură orientată spre contact rapid: WhatsApp, apel, formular, hartă și programări.</li>
-              <li>Domeniul și găzduirea rămân pe numele și în proprietatea firmei tale.</li>
-            </ul>
-          </article>
-
-          <article class="service-card">
-            <div class="service-card-head">
-              <span class="service-num">02</span>
-              <h4>Promovare &amp; reclame profesioniste</h4>
-            </div>
-            <ul>
-              <li>Campanii Google Ads și Meta Ads (Facebook / Instagram) configurate pe conturile firmei tale.</li>
-              <li>Reclame video și materiale de prezentare care pun în valoare produsele și serviciile tale.</li>
-              <li>Optimizare Google Business Profile (Maps) și raportare lunară pe înțelesul tuturor.</li>
-            </ul>
-          </article>
-
-          <article class="service-card">
-            <div class="service-card-head">
-              <span class="service-num">03</span>
-              <h4>Conformitate digitală (România)</h4>
-            </div>
-            <ul>
-              <li>Date obligatorii de identificare pe site (Legea 365/2002), Politică GDPR și Termeni &amp; Condiții.</li>
-              <li>Banner de consimțământ cookie și Google Consent Mode v2 (scripturi activate doar după acord).</li>
-              <li>Linkuri obligatorii ANPC SAL, verificare tehnică de conformitate și modele orientative de acte.</li>
-            </ul>
-          </article>
-
-          <article class="service-card">
-            <div class="service-card-head">
-              <span class="service-num">04</span>
-              <h4>Digitalizare &amp; automatizări interne</h4>
-            </div>
-            <ul>
-              <li>Organizarea cererilor, comenzilor și clienților într-un singur sistem simplu, fără foi împrăștiate.</li>
-              <li>Notificări instant pe telefon (Telegram / WhatsApp / Email) și reducerea muncii repetitive.</li>
-              <li>Instrumente configurate pe conturile și pentru uzul intern al afacerii tale.</li>
-            </ul>
-          </article>
-        </div>
-      </div>
-
-      <div class="services-modal-foot">
-        <span>Vrei o propunere concretă adaptată firmei tale?</span>
-        <button type="button" class="services-cta-btn" id="servicesGoFormBtn">Solicită o propunere →</button>
-      </div>
-    </div>
-  </div>
-
+  <!-- Modal GDPR minimalist -->
   <div class="modal-bg" id="gdprModal" role="dialog" aria-modal="true" aria-labelledby="gdprTitle">
     <div class="modal-box">
       <div class="modal-top">
@@ -952,6 +820,7 @@
           successState.classList.add('visible');
           form.reset();
         } catch (err) {
+          // Fallback dacă pagina e deschisă direct fără server local (file://)
           if (location.protocol === 'file:') {
             successName.textContent = payload.prenume;
             formContainer.style.display = 'none';
@@ -972,34 +841,13 @@
         formError.textContent = '';
       });
 
+      // Modal GDPR
       const gdprModal = document.getElementById('gdprModal');
       const openModal = (e) => { e.preventDefault(); gdprModal.classList.add('open'); };
       document.getElementById('openGdpr').addEventListener('click', openModal);
       document.getElementById('footerGdpr').addEventListener('click', openModal);
       document.getElementById('closeGdpr').addEventListener('click', () => gdprModal.classList.remove('open'));
       gdprModal.addEventListener('click', (e) => { if (e.target === gdprModal) gdprModal.classList.remove('open'); });
-
-      const servicesModal = document.getElementById('servicesModal');
-      const openServices = (e) => { if (e) e.preventDefault(); servicesModal.classList.add('open'); };
-      const closeServices = () => servicesModal.classList.remove('open');
-      document.getElementById('openServicesHeader').addEventListener('click', openServices);
-      document.getElementById('openServicesHero').addEventListener('click', openServices);
-      document.getElementById('closeServices').addEventListener('click', closeServices);
-      servicesModal.addEventListener('click', (e) => { if (e.target === servicesModal) closeServices(); });
-      document.getElementById('servicesGoFormBtn').addEventListener('click', () => {
-        closeServices();
-        const numeInput = document.getElementById('nume');
-        if (numeInput) {
-          numeInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          setTimeout(() => numeInput.focus(), 250);
-        }
-      });
-      document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') {
-          closeServices();
-          gdprModal.classList.remove('open');
-        }
-      });
     })();
   </script>
 </body>

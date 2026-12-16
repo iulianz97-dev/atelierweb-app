@@ -13,6 +13,20 @@ document.addEventListener('DOMContentLoaded', () => {
   let lastGeneratedHtml = '';
   let lastAuditReport = null;
   let previewTimer = null;
+  let xrayMode = false;
+  let inlineSansAiFontCss = '';
+
+  async function ensureInlineFontCss() {
+    if (inlineSansAiFontCss) return inlineSansAiFontCss;
+    try {
+      const res = await fetch('/api/sans-ai/font-bundle');
+      const data = await res.json();
+      if (data && data.ok && data.css) {
+        inlineSansAiFontCss = data.css;
+      }
+    } catch {}
+    return inlineSansAiFontCss;
+  }
 
   const IMM_COMPLIANCE_ITEMS = [
     { id: 'c_gdpr_doc', text: 'Documentație GDPR internă & informare clienți / angajați' },
@@ -254,6 +268,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     els.industryPresets.querySelectorAll('.preset-chip').forEach(btn => {
       btn.addEventListener('click', () => {
+        const presetObj = window.ATELIER_PRESETS.find(p => p.id === btn.dataset.preset);
         const fresh = createDefaultConfig(btn.dataset.preset);
         fresh.employeeName = state.employeeName;
         state = fresh;
@@ -261,7 +276,7 @@ document.addEventListener('DOMContentLoaded', () => {
         currentPublishedUrl = null;
         syncFormFromState();
         markDirty();
-        showToast(`Șablon „${btn.textContent.trim()}” aplicat!`);
+        showToast(`Șablon „${presetObj ? presetObj.label : btn.dataset.preset}” aplicat!`);
       });
     });
   }
@@ -528,7 +543,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function updatePreview() {
-    lastGeneratedHtml = window.generateSiteHtml(state);
+    lastGeneratedHtml = window.generateSiteHtml(state, { xrayMode });
     els.previewFrame.srcdoc = lastGeneratedHtml;
 
     const theme = window.ATELIER_THEMES.find(t => t.id === state.themeId) || window.ATELIER_THEMES[0];
@@ -585,13 +600,14 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
     updatePreview();
+    const cleanPublishHtml = window.generateSiteHtml(state, { xrayMode: false });
 
     if (serverAvailable) {
       try {
         const res = await fetch('/api/projects', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ id: currentProjectId, config: state, html: lastGeneratedHtml })
+          body: JSON.stringify({ id: currentProjectId, config: state, html: cleanPublishHtml })
         });
         const data = await res.json();
         if (!res.ok || !data.success) throw new Error(data.error || 'Eroare la salvare');
@@ -1134,22 +1150,26 @@ document.addEventListener('DOMContentLoaded', () => {
     els.projectsModal.classList.remove('hidden');
   });
 
-  document.getElementById('btnOpenSite').addEventListener('click', () => {
+  document.getElementById('btnOpenSite').addEventListener('click', async () => {
     updatePreview();
     if (serverAvailable && currentPublishedUrl && !els.saveStatusDot.classList.contains('dirty')) {
       window.open(currentPublishedUrl, '_blank', 'noopener');
       return;
     }
-    const blob = new Blob([lastGeneratedHtml], { type: 'text/html;charset=utf-8' });
+    const fontCss = await ensureInlineFontCss();
+    const standaloneHtml = window.generateSiteHtml(state, { inlineFontCss: fontCss });
+    const blob = new Blob([standaloneHtml], { type: 'text/html;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     window.open(url, '_blank', 'noopener');
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   });
 
-  document.getElementById('btnExportHtml').addEventListener('click', () => {
+  document.getElementById('btnExportHtml').addEventListener('click', async () => {
     updatePreview();
-    const fileName = `${slugify(state.businessName)}.html`;
-    const blob = new Blob([lastGeneratedHtml], { type: 'text/html;charset=utf-8' });
+    const fontCss = await ensureInlineFontCss();
+    const standaloneHtml = window.generateSiteHtml(state, { inlineFontCss: fontCss });
+    const fileName = `${slugify(state.businessName)}-sans-ai.html`;
+    const blob = new Blob([standaloneHtml], { type: 'text/html;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -1158,18 +1178,32 @@ document.addEventListener('DOMContentLoaded', () => {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 15000);
-    showToast(`Site descărcat: ${fileName}`, 'success');
+    showToast(`Site autonom Sans AI descărcat: ${fileName}`, 'success');
   });
 
-  // Compliance actions
+  // Mod X-Ray: arată instant ce vede un scraper AI (caractere PUA ilizibile) vs un om
+  const xrayBtn = document.getElementById('btnToggleXray');
+  if (xrayBtn) {
+    xrayBtn.addEventListener('click', () => {
+      xrayMode = !xrayMode;
+      document.body.classList.toggle('sans-ai-xray', xrayMode);
+      xrayBtn.textContent = xrayMode ? '👤 Vezi ca om' : '👁️ Ce vede AI-ul';
+      updatePreview();
+      showToast(xrayMode ? 'Mod AI Scraper activ: vezi caracterele PUA pe care le citesc boții!' : 'Mod normal activ: text lizibil prin fontul Sans AI.');
+    });
+  }
+
+  // Compliance actions (folosim mereu HTML curat, fără xrayMode)
   document.getElementById('btnAuditCurrentSite').addEventListener('click', () => {
     updatePreview();
+    const cleanHtml = window.generateSiteHtml(state, { xrayMode: false });
     switchModule('compliance');
-    runSiteAudit({ mode: 'html', html: lastGeneratedHtml, targetName: `${state.businessName} (Site generat)` });
+    runSiteAudit({ mode: 'html', html: cleanHtml, targetName: `${state.businessName} (Site generat Sans AI)` });
   });
   document.getElementById('btnRunBuilderAudit').addEventListener('click', () => {
     updatePreview();
-    runSiteAudit({ mode: 'html', html: lastGeneratedHtml, targetName: `${state.businessName} (Site generat)` });
+    const cleanHtml = window.generateSiteHtml(state, { xrayMode: false });
+    runSiteAudit({ mode: 'html', html: cleanHtml, targetName: `${state.businessName} (Site generat Sans AI)` });
   });
   document.getElementById('btnRunUrlAudit').addEventListener('click', () => {
     const url = els.auditUrlInput.value.trim();
@@ -1237,16 +1271,16 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // Cod HTML modal
+  // Cod HTML modal (afișează HTML-ul real protejat Sans AI, fără xrayMode)
   document.getElementById('btnViewCode').addEventListener('click', () => {
     updatePreview();
-    els.codeViewer.textContent = lastGeneratedHtml;
+    els.codeViewer.textContent = window.generateSiteHtml(state, { xrayMode: false });
     els.codeModal.classList.remove('hidden');
   });
   document.getElementById('btnCopyCode').addEventListener('click', async () => {
     try {
-      await navigator.clipboard.writeText(lastGeneratedHtml);
-      showToast('Codul HTML a fost copiat!', 'success');
+      await navigator.clipboard.writeText(window.generateSiteHtml(state, { xrayMode: false }));
+      showToast('Codul HTML protejat Sans AI a fost copiat!', 'success');
     } catch {
       showToast('Selectează manual codul și apasă Ctrl+C.');
     }
@@ -1264,9 +1298,114 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // Inițializare completă
+  // ====== MODUL 4: CATALOG AUTOMATIZĂRI (EXEMPLE CONCRETE) ======
+  let activeAutoCategory = '';
+
+  function renderAutosCatalog() {
+    const grid = document.getElementById('autosCatalogGrid');
+    const navCount = document.getElementById('autosNavCount');
+    const list = window.ATELIER_AUTOMATIONS || [];
+    if (navCount) navCount.textContent = String(list.length);
+    if (!grid) return;
+
+    const q = (document.getElementById('autoSearchInput')?.value || '').trim().toLowerCase();
+    const filtered = list.filter(ex => {
+      if (activeAutoCategory && ex.category !== activeAutoCategory) return false;
+      if (!q) return true;
+      const hay = `${ex.title} ${ex.categoryLabel} ${ex.before} ${ex.after} ${ex.neverLost} ${ex.idealFor}`.toLowerCase();
+      return hay.includes(q);
+    });
+
+    if (!filtered.length) {
+      grid.innerHTML = '<div class="empty-state"><p>Niciun exemplu de automatizare nu corespunde filtrului.</p></div>';
+      return;
+    }
+
+    grid.innerHTML = filtered.map(ex => `
+      <article class="auto-example-card">
+        <div class="catalog-card-top">
+          <span class="audit-badge pass">${escapeAttr(ex.categoryLabel)}</span>
+          <span class="audit-badge warn">⏱️ ${escapeAttr(ex.timeSaved)}</span>
+        </div>
+        <h4>${escapeAttr(ex.title)}</h4>
+        <div class="auto-compare">
+          <div class="auto-before"><strong>Înainte (manual):</strong> ${escapeAttr(ex.before)}</div>
+          <div class="auto-after"><strong>După (automat):</strong> ${escapeAttr(ex.after)}</div>
+          <div class="auto-safe"><strong>✓ Nu mai pierzi info:</strong> ${escapeAttr(ex.neverLost)}</div>
+        </div>
+        <div class="auto-meta-line">
+          <span><strong>Ideal pt:</strong> ${escapeAttr(ex.idealFor)}</span>
+          <span>${escapeAttr(ex.priceHint)}</span>
+        </div>
+        <div class="auto-card-actions">
+          <button type="button" class="btn btn-primary btn-sm" data-add-auto-site="${escapeAttr(ex.id)}">+ Adaugă în Site</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-copy-auto-ex="${escapeAttr(ex.id)}">📋 Copiază pt. client</button>
+        </div>
+      </article>
+    `).join('');
+
+    grid.querySelectorAll('[data-add-auto-site]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const ex = list.find(x => x.id === btn.dataset.addAutoSite);
+        if (!ex) return;
+        state.services = state.services || [];
+        state.services.push({ title: ex.title, price: ex.priceHint, desc: ex.serviceDesc || ex.after });
+        state.apps.servicii = true;
+        renderServicesEditor();
+        renderAppsList();
+        markDirty();
+        showToast(`Adăugat în site: „${ex.title.slice(0, 40)}...”`, 'success');
+      });
+    });
+
+    grid.querySelectorAll('[data-copy-auto-ex]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const ex = list.find(x => x.id === btn.dataset.copyAutoEx);
+        if (!ex) return;
+        const msg = `⚡ Exemplu automatizare: ${ex.title}\n• Înainte: ${ex.before}\n• După (automat): ${ex.after}\n• Ce nu mai pierzi: ${ex.neverLost}\n• Timp economisit: ${ex.timeSaved} (${ex.priceHint})`;
+        try {
+          await navigator.clipboard.writeText(msg);
+          showToast('Exemplul a fost copiat pentru client (WhatsApp/Email)!', 'success');
+        } catch {
+          showToast('Nu s-a putut copia automat.');
+        }
+      });
+    });
+  }
+
+  document.getElementById('autoSearchInput')?.addEventListener('input', renderAutosCatalog);
+  document.getElementById('autoCategoryFilters')?.querySelectorAll('[data-auto-cat]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      activeAutoCategory = btn.dataset.autoCat || '';
+      document.querySelectorAll('#autoCategoryFilters [data-auto-cat]').forEach(b => b.classList.toggle('active', b === btn));
+      renderAutosCatalog();
+    });
+  });
+  document.getElementById('btnAddAllAutosToSite')?.addEventListener('click', () => {
+    const top3 = (window.ATELIER_AUTOMATIONS || []).slice(0, 3);
+    if (!top3.length) return;
+    state.services = top3.map(ex => ({ title: ex.title, price: ex.priceHint, desc: ex.serviceDesc || ex.after }));
+    state.apps.servicii = true;
+    renderServicesEditor();
+    renderAppsList();
+    markDirty();
+    switchModule('builder');
+    showToast('Top 3 exemple de automatizări au fost adăugate în site!', 'success');
+  });
+
+  // Inițializare completă + protecție Sans AI pe întregul DOM al aplicației
   syncFormFromState();
   renderImmChecklist();
+  renderAutosCatalog();
+  if (typeof window.SANS_AI_PROTECT_DOM === 'function') {
+    window.SANS_AI_PROTECT_DOM(document.body);
+    let moTimer = null;
+    const observer = new MutationObserver(() => {
+      clearTimeout(moTimer);
+      moTimer = setTimeout(() => window.SANS_AI_PROTECT_DOM(document.body), 40);
+    });
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+  }
   loadServerStatusAndProjects().then(() => {
     loadLeads();
     loadRecentAudits();

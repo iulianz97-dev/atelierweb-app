@@ -1,0 +1,135 @@
+// Catalog de exemple concrete de automatizări pentru IMM-uri (Atelier Web)
+// Focus: eliminare muncă repetitivă, economie reală de timp, zero informații pierdute
+
+window.ATELIER_AUTOMATIONS = [
+  {
+    id: 'auto-lead-capture',
+    category: 'leaduri',
+    categoryLabel: 'Lead-uri & Clienți',
+    title: 'Preluare automată cereri din Site / Reclame → Tabel + Alertă WhatsApp',
+    timeSaved: '45 min / zi',
+    priceHint: 'de la 950 LEI',
+    before: 'Clienții scriu pe Facebook, WhatsApp, email și prin apeluri; datele se notează pe foi și multe cereri rămân fără răspuns.',
+    after: 'Orice formular completat intră automat într-un singur tabel, clientul primește confirmare instant, iar echipa primește notificare imediată pe telefon.',
+    neverLost: 'Niciun număr de telefon, nume sau cerere de ofertă nu se mai pierde între mesaje.',
+    idealFor: 'Orice firmă de servicii, construcții, clinici, imobiliare, auto',
+    serviceDesc: 'Conectăm formularele din site și reclame direct într-o bază centralizată cu alerte instant pe telefon.'
+  },
+  {
+    id: 'auto-programari-reminder',
+    category: 'programari',
+    categoryLabel: 'Programări & Clienți',
+    title: 'Reminder automat programări (cu 24h și 2h înainte pe WhatsApp / SMS)',
+    timeSaved: '1–2 ore / zi',
+    priceHint: 'de la 1.100 LEI',
+    before: 'Recepția sună manual zeci de clienți zilnic pentru confirmare, iar mulți uită și lasă locuri goale.',
+    after: 'Sistemul trimite singur mesaj politicos cu data, ora și locația Google Maps, iar clientul confirmă sau reprogramează dintr-un mesaj.',
+    neverLost: 'Istoricul programărilor și confirmările rămân salvate automat pe fiecare client.',
+    idealFor: 'Cabinete stomatologice, clinici, saloane de înfrumusețare, service auto / ITP',
+    serviceDesc: 'Trimitere automată de reamintiri pe WhatsApp/SMS înainte de programare — reduce neprezentările cu până la 70%.'
+  },
+  {
+    id: 'auto-facturi-cui',
+    category: 'acte',
+    categoryLabel: 'Facturi & Acte',
+    title: 'Completare automată firmă după CUI + Emitere & trimitere factură',
+    timeSaved: '30–60 min / zi',
+    priceHint: 'de la 1.200 LEI',
+    before: 'Cauți manual pe internet datele firmei clientului, le transcrii în factură, salvezi PDF și îl trimiți manual pe email.',
+    after: 'Introduci doar CUI-ul — sistemul preia automat denumirea, adresa și Reg. Com., generează factura și o trimite automat clientului.',
+    neverLost: 'Zero cifre greșite la CUI/IBAN și toate facturile arhivate automat pe lună și client.',
+    idealFor: 'Firme B2B, contabilitate, distribuție, ateliere, prestatori servicii',
+    serviceDesc: 'Auto-completare date fiscale după CUI, generare automată documente și expediere cu 1 click.'
+  },
+  {
+    id: 'auto-scadente-alerte',
+    category: 'acte',
+    categoryLabel: 'Facturi & Acte',
+    title: 'Alerte automate scadențe: facturi neîncasate, ITP, RCA, revizii, contracte',
+    timeSaved: '3–4 ore / săptămână',
+    priceHint: 'de la 1.000 LEI',
+    before: 'Verifici manual tabele Excel ca să vezi cine are de plătit sau cui îi expiră ITP-ul / contractul săptămâna asta.',
+    after: 'Sistemul verifică zilnic termenele și trimite singur notificări discrete clientului (și o listă rezumat ție) înainte de expirare.',
+    neverLost: 'Nu mai scapi nicio factură restantă, niciun contract expirat și aduci clienții înapoi la timp.',
+    idealFor: 'Service auto / ITP, brokeri asigurări, firme cu abonamente, chirii, B2B',
+    serviceDesc: 'Monitorizare automată de termene și notificări programate către clienți și echipă.'
+  },
+  {
+    id: 'auto-oferte-contracte',
+    category: 'acte',
+    categoryLabel: 'Facturi & Acte',
+    title: 'Generare automată Oferte, Devize și Contracte PDF din 4 câmpuri',
+    timeSaved: '20 min / ofertă',
+    priceHint: 'de la 950 LEI',
+    before: 'Modifici vechi fișiere Word cu Copy-Paste și riști să rămână numele sau prețul altui client în contract.',
+    after: 'Completezi 4–5 câmpuri simple într-un formular intern → sistemul generează instant PDF-ul curat cu antet, preț calculat și număr unic.',
+    neverLost: 'Fiecare ofertă și contract are număr de înregistrare și rămâne arhivat automat în folderul clientului.',
+    idealFor: 'Construcții, mobilă la comandă, tâmplărie PVC, instalații, agenții',
+    serviceDesc: 'Generator intern de oferte, devize și contracte PDF fără erori de copiere.'
+  },
+  {
+    id: 'auto-raspuns-nonstop',
+    category: 'leaduri',
+    categoryLabel: 'Lead-uri & Clienți',
+    title: 'Răspuns instant în afara programului + preluare automată solicitări',
+    timeSaved: 'Non-stop 24/7',
+    priceHint: 'de la 850 LEI',
+    before: 'Un client scrie la 20:30 sau în weekend, nu primește niciun semn și până luni cumpără de la concurență.',
+    after: 'Primește instant un mesaj politicos cu lista de servicii/prețuri orientative și un mini-formular de contact; dimineața ai deja cererea ordonată.',
+    neverLost: 'Captezi clienții de seară și weekend fără să stai cu telefonul în mână.',
+    idealFor: 'Saloane, pensiuni, restaurante, meșteri, clinici, magazine locale',
+    serviceDesc: 'Răspuns automat politicos 24/7 și colectare structurată a datelor clientului.'
+  },
+  {
+    id: 'auto-istoric-client',
+    category: 'organizare',
+    categoryLabel: 'Rapoarte & Organizare',
+    title: 'Fișă unică de client & istoric comun pentru toată echipa',
+    timeSaved: '1 oră / zi / angajat',
+    priceHint: 'de la 1.400 LEI',
+    before: 'Un coleg a vorbit la telefon, altul pe WhatsApp, prețul e pe o agendă — dacă lipsește un om, nu știe nimeni ce s-a promis.',
+    after: 'Toate notițele, promisiunile, documentele și statusul lucrării stau pe fișa clientului, accesibile de pe telefon sau PC în 3 secunde.',
+    neverLost: 'Informația rămâne în firmă, nu în telefonul personal al unui angajat.',
+    idealFor: 'Echipe de vânzări, birouri servicii, clinici, service auto, amenajări',
+    serviceDesc: 'Mini-CRM simplu în română cu fișă client, notițe, status lucrări și istoric complet.'
+  },
+  {
+    id: 'auto-raport-zilnic',
+    category: 'organizare',
+    categoryLabel: 'Rapoarte & Organizare',
+    title: 'Raport automat zilnic / săptămânal pe telefon pentru administrator',
+    timeSaved: '2–3 ore / săptămână',
+    priceHint: 'de la 900 LEI',
+    before: 'La final de zi sau de săptămână aduni cifre din 3 tabele și dai telefoane colegilor ca să afli cum a mers activitatea.',
+    after: 'Primești automat la ora 18:00 un rezumat scurt: cereri noi intrate, oferte trimise, programări mâine și încasări ale zilei.',
+    neverLost: 'Ai control clar al firmei în 30 de secunde, fără să alergi după rapoarte manuale.',
+    idealFor: 'Administratori și manageri de IMM-uri cu 2–30 de angajați',
+    serviceDesc: 'Raportare automată zilnică/săptămânală pe WhatsApp sau Email cu indicatorii cheie.'
+  },
+  {
+    id: 'auto-comenzi-excel',
+    category: 'organizare',
+    categoryLabel: 'Rapoarte & Organizare',
+    title: 'Sincronizare automată comenzi / formulare → Google Sheets / Excel',
+    timeSaved: '40 min / zi',
+    priceHint: 'de la 850 LEI',
+    before: 'Copiezi de mână comenzile din site, email sau mesaje într-un Excel pentru livrări și contabilitate.',
+    after: 'Fiecare comandă sau cerere nouă adaugă automat un rând ordonat în Google Sheets/Excel cu dată, sumă, telefon și status.',
+    neverLost: 'Elimină 100% greșelile de transcriere și păstrează automat backup în cloud.',
+    idealFor: 'Magazine online mici, catering, florării, producători locali, distribuție',
+    serviceDesc: 'Conectare automată între site/formulare și tabelele Google Sheets sau Excel ale firmei.'
+  },
+  {
+    id: 'auto-recenzii-google',
+    category: 'programari',
+    categoryLabel: 'Programări & Clienți',
+    title: 'Solicitare automată de recenzie Google după finalizarea serviciului',
+    timeSaved: 'Creștere organică continuă',
+    priceHint: 'de la 750 LEI',
+    before: 'Clienții mulțumiți pleacă și uită să lase recenzie; pe Google Maps apar rar păreri noi și pierzi poziții locale.',
+    after: 'La 2 ore după finalizare, clientul primește un mesaj scurt de mulțumire cu link direct (1 click) către pagina ta de recenzii Google.',
+    neverLost: 'Transformă fiecare client mulțumit într-o recomandare publică vizibilă pe Google.',
+    idealFor: 'Restaurante, cabinete, saloane, service auto, hoteluri/pensiuni, magazine',
+    serviceDesc: 'Sistem automat de follow-up care crește constant numărul de recenzii reale pe Google Maps.'
+  }
+];

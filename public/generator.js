@@ -1,4 +1,4 @@
-// Generator de site HTML complet autonom (responsive, SEO, GDPR/ANPC conform RO, module interactive)
+// Generator de site HTML complet autonom cu protecție SANS AI (font PUA anti-AI scraper)
 
 (function () {
   function esc(str) {
@@ -8,6 +8,13 @@
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
+  }
+
+  // Codifică textul vizibil în caractere PUA (lizibil pentru oameni prin fontul SansAI, ilizibil pt AI scrapers)
+  function s(str) {
+    const raw = String(str == null ? '' : str);
+    const encoded = typeof window.SANS_AI_ENCODE === 'function' ? window.SANS_AI_ENCODE(raw) : raw;
+    return esc(encoded);
   }
 
   function sanitizeUrl(url) {
@@ -29,42 +36,17 @@
     return (parts[0][0] + parts[1][0]).toUpperCase();
   }
 
-  function getFontsConfig(fontStyle) {
-    if (fontStyle === 'editorial') {
-      return {
-        importUrl: 'https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Playfair+Display:wght@600;700&display=swap',
-        heading: "'Playfair Display', Georgia, serif",
-        body: "'DM Sans', system-ui, -apple-system, sans-serif"
-      };
-    }
-    if (fontStyle === 'tehnic') {
-      return {
-        importUrl: 'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap',
-        heading: "'Space Grotesk', system-ui, sans-serif",
-        body: "'Space Grotesk', system-ui, sans-serif"
-      };
-    }
-    return {
-      importUrl: 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap',
-      heading: "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif",
-      body: "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif"
-    };
-  }
-
   function getRadiusConfig(radiusStyle) {
     if (radiusStyle === 'drept') return { card: '4px', btn: '4px', pill: '6px' };
     if (radiusStyle === 'moale') return { card: '24px', btn: '999px', pill: '999px' };
     return { card: '14px', btn: '10px', pill: '999px' };
   }
 
-  function generateSiteHtml(config) {
+  function generateSiteHtml(config, options = {}) {
     const theme = (window.ATELIER_THEMES || []).find(t => t.id === config.themeId) || window.ATELIER_THEMES[0];
     const colors = { ...theme.colors };
-    if (config.accentColor) {
-      colors.accent = config.accentColor;
-    }
+    if (config.accentColor) colors.accent = config.accentColor;
 
-    const fonts = getFontsConfig(config.fontStyle || theme.defaultFont || 'modern');
     const radius = getRadiusConfig(config.radiusStyle || 'rotunjit');
     const apps = config.apps || {};
 
@@ -80,7 +62,7 @@
     const safeFb = sanitizeUrl(config.facebookUrl);
     const safeIg = sanitizeUrl(config.instagramUrl);
 
-    const services = Array.isArray(config.services) ? config.services.filter(s => s && (s.title || s.desc)) : [];
+    const services = Array.isArray(config.services) ? config.services.filter(sv => sv && (sv.title || sv.desc)) : [];
     const stats = Array.isArray(config.stats) ? config.stats : [];
     const reviews = Array.isArray(config.reviews) ? config.reviews.filter(r => r && (r.author || r.text)) : [];
     const faqs = Array.isArray(config.faqs) ? config.faqs.filter(f => f && (f.q || f.a)) : [];
@@ -99,7 +81,7 @@
 
     const logoHtml = config.logoDataUrl
       ? `<img src="${esc(config.logoDataUrl)}" alt="${esc(bizName)}" class="site-logo-img" />`
-      : `<span class="site-logo-badge">${esc(getInitials(bizName))}</span>`;
+      : `<span class="site-logo-badge">${s(getInitials(bizName))}</span>`;
 
     const heroLayout = config.heroLayout || 'impartit';
     const heroIsDark = theme.isDark || Boolean(colors.heroDarkText);
@@ -108,28 +90,42 @@
     const heroCardBg = heroIsDark ? 'rgba(255,255,255,0.07)' : colors.surface;
     const heroCardBorder = heroIsDark ? 'rgba(255,255,255,0.14)' : colors.border;
 
+    const fontFaceCss = options.inlineFontCss
+      ? options.inlineFontCss
+      : `@font-face{font-family:'SansAI';src:url('/fonts/sans-ai-regular.ttf') format('truetype');font-weight:400 500;font-style:normal;font-display:swap;}
+         @font-face{font-family:'SansAI';src:url('/fonts/sans-ai-bold.ttf') format('truetype');font-weight:600 800;font-style:normal;font-display:swap;}`;
+
+    const activeFontStack = options.xrayMode
+      ? "ui-monospace, Consolas, monospace"
+      : "'SansAI', system-ui, -apple-system, sans-serif";
+
+    const fontStyle = config.fontStyle || 'modern';
+    const headingTracking = fontStyle === 'tehnic' ? '0.02em' : (fontStyle === 'editorial' ? '-0.01em' : '-0.02em');
+    const headingTransform = fontStyle === 'tehnic' ? 'uppercase' : 'none';
+    const bodyLineHeight = fontStyle === 'editorial' ? '1.75' : '1.6';
+
     const heroAsideHtml = heroLayout === 'impartit'
       ? `
         <div class="hero-card">
-          <div class="hero-card-badge">Informații rapide</div>
-          <h3>${esc(bizName)}</h3>
+          <div class="hero-card-badge">${s('Informații rapide')}</div>
+          <h3>${s(bizName)}</h3>
           <ul class="hero-info-list">
-            ${config.address ? `<li><span>📍</span><div><strong>Adresă</strong><small>${esc(config.address)}</small></div></li>` : ''}
-            ${config.schedule ? `<li><span>🕒</span><div><strong>Program</strong><small>${esc(config.schedule)}</small></div></li>` : ''}
-            ${config.phone ? `<li><span>📞</span><div><strong>Telefon</strong><small>${esc(config.phone)}</small></div></li>` : ''}
+            ${config.address ? `<li><span>📍</span><div><strong>${s('Adresă')}</strong><small>${s(config.address)}</small></div></li>` : ''}
+            ${config.schedule ? `<li><span>🕒</span><div><strong>${s('Program')}</strong><small>${s(config.schedule)}</small></div></li>` : ''}
+            ${config.phone ? `<li><span>📞</span><div><strong>${s('Telefon')}</strong><small>${s(config.phone)}</small></div></li>` : ''}
           </ul>
-          ${services.length ? `<div class="hero-card-footer"><span>${services.length} servicii disponibile</span><a href="#servicii">Vezi lista →</a></div>` : ''}
+          ${services.length ? `<div class="hero-card-footer"><span>${s(`${services.length} servicii disponibile`)}</span><a href="#servicii">${s('Vezi lista →')}</a></div>` : ''}
         </div>`
       : '';
 
-    const statsHtml = apps.statistici && stats.some(s => s.val || s.label)
+    const statsHtml = apps.statistici && stats.some(st => st.val || st.label)
       ? `
       <section class="stats-strip">
         <div class="container stats-grid">
-          ${stats.map(s => `
+          ${stats.map(st => `
             <div class="stat-item">
-              <div class="stat-val">${esc(s.val)}</div>
-              <div class="stat-label">${esc(s.label)}</div>
+              <div class="stat-val">${s(st.val)}</div>
+              <div class="stat-label">${s(st.label)}</div>
             </div>
           `).join('')}
         </div>
@@ -141,19 +137,19 @@
       <section id="servicii" class="section">
         <div class="container">
           <div class="section-head">
-            <span class="eyebrow">Servicii & Tarife</span>
-            <h2>Ce oferim clienților noștri</h2>
-            <p>Soluții clare, transparente și adaptate nevoilor tale.</p>
+            <span class="eyebrow">${s('Servicii & Tarife')}</span>
+            <h2>${s('Ce oferim clienților noștri')}</h2>
+            <p>${s('Soluții clare, transparente și adaptate nevoilor tale.')}</p>
           </div>
           <div class="cards-grid">
-            ${services.map(s => `
+            ${services.map(sv => `
               <article class="card service-card">
                 <div class="service-top">
-                  <h3>${esc(s.title)}</h3>
-                  ${s.price ? `<span class="price-tag">${esc(s.price)}</span>` : ''}
+                  <h3>${s(sv.title)}</h3>
+                  ${sv.price ? `<span class="price-tag">${s(sv.price)}</span>` : ''}
                 </div>
-                <p>${esc(s.desc)}</p>
-                <a href="${ctaTarget}" class="card-link">Solicită acest serviciu →</a>
+                <p>${s(sv.desc)}</p>
+                <a href="${ctaTarget}" class="card-link">${s('Solicită acest serviciu →')}</a>
               </article>
             `).join('')}
           </div>
@@ -165,18 +161,18 @@
       <section id="despre" class="section section-alt">
         <div class="container about-grid">
           <div>
-            <span class="eyebrow">Despre noi</span>
-            <h2>De ce să alegi ${esc(bizName)}</h2>
-            <p class="about-lead">${esc(config.aboutText || config.subtitle || '')}</p>
+            <span class="eyebrow">${s('Despre noi')}</span>
+            <h2>${s(`De ce să alegi ${bizName}`)}</h2>
+            <p class="about-lead">${s(config.aboutText || config.subtitle || '')}</p>
             <div class="about-badges">
-              <span>✓ Comunicare directă</span>
-              <span>✓ Seriozitate & transparență</span>
-              <span>✓ Atenție la detalii</span>
+              <span>${s('✓ Comunicare directă')}</span>
+              <span>${s('✓ Seriozitate & transparență')}</span>
+              <span>${s('✓ Atenție la detalii')}</span>
             </div>
           </div>
           <div class="about-highlight-card">
-            <div class="about-quote">„Fiecare client merită o experiență simplă, clară și un rezultat de care să fie mândru.”</div>
-            <div class="about-sign">— Echipa ${esc(bizName)}</div>
+            <div class="about-quote">${s('„Fiecare client merită o experiență simplă, clară și un rezultat de care să fie mândru.”')}</div>
+            <div class="about-sign">${s(`— Echipa ${bizName}`)}</div>
           </div>
         </div>
       </section>`;
@@ -191,9 +187,9 @@
       : defaultGalleryLabels.map((lbl, idx) => `
           <div class="gallery-card placeholder g-${(idx % 4) + 1}">
             <div class="gallery-ph-inner">
-              <span class="gallery-ph-num">0${idx + 1}</span>
-              <strong>${esc(lbl)}</strong>
-              <small>${esc(bizName)}</small>
+              <span class="gallery-ph-num">${s(`0${idx + 1}`)}</span>
+              <strong>${s(lbl)}</strong>
+              <small>${s(bizName)}</small>
             </div>
           </div>
         `).join('');
@@ -203,9 +199,9 @@
       <section id="galerie" class="section">
         <div class="container">
           <div class="section-head">
-            <span class="eyebrow">Portofoliu & Imagini</span>
-            <h2>Galerie</h2>
-            <p>O privire rapidă asupra atmosferei și rezultatelor noastre.</p>
+            <span class="eyebrow">${s('Portofoliu & Imagini')}</span>
+            <h2>${s('Galerie')}</h2>
+            <p>${s('O privire rapidă asupra atmosferei și rezultatelor noastre.')}</p>
           </div>
           <div class="gallery-grid">${galleryItemsHtml}</div>
         </div>
@@ -217,37 +213,37 @@
       <section id="programari" class="section section-alt">
         <div class="container booking-wrap">
           <div class="booking-copy">
-            <span class="eyebrow">Programări Online</span>
-            <h2>Rezervă un loc în mai puțin de 1 minut</h2>
-            <p>Alege serviciul dorit, data și ora potrivită pentru tine. Confirmăm programarea rapid prin telefon sau WhatsApp.</p>
+            <span class="eyebrow">${s('Programări Online')}</span>
+            <h2>${s('Rezervă un loc în mai puțin de 1 minut')}</h2>
+            <p>${s('Alege serviciul dorit, data și ora potrivită pentru tine. Confirmăm programarea rapid prin telefon sau WhatsApp.')}</p>
             <ul class="booking-perks">
-              <li>✓ Fără timp pierdut la telefon</li>
-              <li>✓ Confirmare rapidă din partea echipei</li>
-              <li>✓ Posibilitate simplă de reprogramare</li>
+              <li>${s('✓ Fără timp pierdut la telefon')}</li>
+              <li>${s('✓ Confirmare rapidă din partea echipei')}</li>
+              <li>${s('✓ Posibilitate simplă de reprogramare')}</li>
             </ul>
           </div>
           <form class="card interactive-form" id="bookingForm">
-            <h3>Solicită programare</h3>
+            <h3>${s('Solicită programare')}</h3>
             <div class="form-row">
-              <label>Numele tău
+              <label><span>${s('Numele tău')}</span>
                 <input type="text" name="nume" required placeholder="Ex: Maria Ionescu" />
               </label>
-              <label>Telefon
+              <label><span>${s('Telefon')}</span>
                 <input type="tel" name="telefon" required placeholder="07xx xxx xxx" />
               </label>
             </div>
-            <label>Serviciul dorit
+            <label><span>${s('Serviciul dorit')}</span>
               <select name="serviciu">
                 ${services.length
-                  ? services.map(s => `<option value="${esc(s.title)}">${esc(s.title)}${s.price ? ` (${esc(s.price)})` : ''}</option>`).join('')
+                  ? services.map(sv => `<option value="${esc(sv.title)}">${esc(sv.title)}${sv.price ? ` (${esc(sv.price)})` : ''}</option>`).join('')
                   : '<option value="Consultanță generală">Consultanță generală</option>'}
               </select>
             </label>
             <div class="form-row">
-              <label>Data dorită
+              <label><span>${s('Data dorită')}</span>
                 <input type="date" name="data" id="bookingDateInput" required />
               </label>
-              <label>Interval orar
+              <label><span>${s('Interval orar')}</span>
                 <select name="ora">
                   <option>09:00 – 11:00</option>
                   <option>11:00 – 13:00</option>
@@ -256,8 +252,8 @@
                 </select>
               </label>
             </div>
-            <button type="submit" class="btn-main btn-full">Trimite cererea de programare</button>
-            <div class="form-feedback" aria-live="polite"></div>
+            <button type="submit" class="btn-main btn-full">${s('Trimite cererea de programare')}</button>
+            <div class="form-feedback plain-ui" aria-live="polite"></div>
           </form>
         </div>
       </section>`
@@ -268,17 +264,17 @@
       <section id="recenzii" class="section">
         <div class="container">
           <div class="section-head">
-            <span class="eyebrow">Păreri reale</span>
-            <h2>Ce spun clienții noștri</h2>
+            <span class="eyebrow">${s('Păreri reale')}</span>
+            <h2>${s('Ce spun clienții noștri')}</h2>
           </div>
           <div class="cards-grid">
             ${reviews.map(r => `
               <article class="card review-card">
-                <div class="stars" aria-label="5 din 5 stele">★★★★★</div>
-                <p class="review-text">„${esc(r.text)}”</p>
+                <div class="stars" aria-label="5 din 5 stele">${s('★★★★★')}</div>
+                <p class="review-text">${s(`„${r.text}”`)}</p>
                 <div class="review-author">
-                  <strong>${esc(r.author)}</strong>
-                  <span>${esc(r.role || 'Client verificat')}</span>
+                  <strong>${s(r.author)}</strong>
+                  <span>${s(r.role || 'Client verificat')}</span>
                 </div>
               </article>
             `).join('')}
@@ -292,14 +288,14 @@
       <section id="faq" class="section section-alt">
         <div class="container faq-container">
           <div class="section-head">
-            <span class="eyebrow">Informații utile</span>
-            <h2>Întrebări frecvente</h2>
+            <span class="eyebrow">${s('Informații utile')}</span>
+            <h2>${s('Întrebări frecvente')}</h2>
           </div>
           <div class="faq-list">
             ${faqs.map((f, idx) => `
               <details class="faq-item"${idx === 0 ? ' open' : ''}>
-                <summary>${esc(f.q)}</summary>
-                <p>${esc(f.a)}</p>
+                <summary>${s(f.q)}</summary>
+                <p>${s(f.a)}</p>
               </details>
             `).join('')}
           </div>
@@ -312,32 +308,32 @@
       <section id="contact" class="section">
         <div class="container">
           <div class="section-head">
-            <span class="eyebrow">Contact</span>
-            <h2>Suntem aici să te ajutăm</h2>
-            <p>Scrie-ne un mesaj sau contactează-ne direct prin telefon.</p>
+            <span class="eyebrow">${s('Contact')}</span>
+            <h2>${s('Suntem aici să te ajutăm')}</h2>
+            <p>${s('Scrie-ne un mesaj sau contactează-ne direct prin telefon.')}</p>
           </div>
           <div class="contact-grid ${apps.formularContact && apps.hartaProgram ? 'two-col' : 'one-col'}">
             ${apps.hartaProgram ? `
               <div class="card contact-info-card">
-                <h3>Date de contact & Program</h3>
+                <h3>${s('Date de contact & Program')}</h3>
                 <ul class="contact-list">
-                  ${config.phone ? `<li><strong>Telefon:</strong> <a href="tel:${esc(telHref)}">${esc(config.phone)}</a></li>` : ''}
-                  ${config.email ? `<li><strong>Email:</strong> <a href="mailto:${esc(config.email)}">${esc(config.email)}</a></li>` : ''}
-                  ${config.address ? `<li><strong>Adresă:</strong> ${esc(config.address)}</li>` : ''}
-                  ${config.schedule ? `<li><strong>Program:</strong> ${esc(config.schedule)}</li>` : ''}
+                  ${config.phone ? `<li><strong>${s('Telefon:')}</strong> <a href="tel:${esc(telHref)}">${s(config.phone)}</a></li>` : ''}
+                  ${config.email ? `<li><strong>${s('Email:')}</strong> <a href="mailto:${esc(config.email)}">${s(config.email)}</a></li>` : ''}
+                  ${config.address ? `<li><strong>${s('Adresă:')}</strong> ${s(config.address)}</li>` : ''}
+                  ${config.schedule ? `<li><strong>${s('Program:')}</strong> ${s(config.schedule)}</li>` : ''}
                 </ul>
                 <div class="map-box">
                   <div class="map-pin">📍</div>
                   <div>
-                    <strong>${esc(config.address || bizName)}</strong>
-                    <p>Deschide traseul direct pe telefon sau computer.</p>
+                    <strong>${s(config.address || bizName)}</strong>
+                    <p>${s('Deschide traseul direct pe telefon sau computer.')}</p>
                   </div>
-                  <a class="btn-outline" href="https://www.google.com/maps/search/?api=1&query=${mapsQuery}" target="_blank" rel="noopener">Deschide în Google Maps</a>
+                  <a class="btn-outline" href="https://www.google.com/maps/search/?api=1&query=${mapsQuery}" target="_blank" rel="noopener">${s('Deschide în Google Maps')}</a>
                 </div>
                 ${(safeFb || safeIg) ? `
                   <div class="social-links">
-                    ${safeFb ? `<a href="${esc(safeFb)}" target="_blank" rel="noopener">Facebook</a>` : ''}
-                    ${safeIg ? `<a href="${esc(safeIg)}" target="_blank" rel="noopener">Instagram</a>` : ''}
+                    ${safeFb ? `<a href="${esc(safeFb)}" target="_blank" rel="noopener">${s('Facebook')}</a>` : ''}
+                    ${safeIg ? `<a href="${esc(safeIg)}" target="_blank" rel="noopener">${s('Instagram')}</a>` : ''}
                   </div>
                 ` : ''}
               </div>
@@ -345,20 +341,20 @@
 
             ${apps.formularContact ? `
               <form class="card interactive-form" id="contactForm">
-                <h3>Trimite un mesaj</h3>
+                <h3>${s('Trimite un mesaj')}</h3>
                 <div class="form-row">
-                  <label>Nume
+                  <label><span>${s('Nume')}</span>
                     <input type="text" name="nume" required placeholder="Numele tău" />
                   </label>
-                  <label>Telefon sau Email
+                  <label><span>${s('Telefon sau Email')}</span>
                     <input type="text" name="contact" required placeholder="Cum te putem contacta?" />
                   </label>
                 </div>
-                <label>Mesajul tău
+                <label><span>${s('Mesajul tău')}</span>
                   <textarea name="mesaj" rows="4" required placeholder="Spune-ne cu ce te putem ajuta..."></textarea>
                 </label>
-                <button type="submit" class="btn-main btn-full">Trimite mesajul</button>
-                <div class="form-feedback" aria-live="polite"></div>
+                <button type="submit" class="btn-main btn-full">${s('Trimite mesajul')}</button>
+                <div class="form-feedback plain-ui" aria-live="polite"></div>
               </form>
             ` : ''}
           </div>
@@ -367,34 +363,34 @@
       : '';
 
     const waFloatHtml = apps.whatsapp && waNumber
-      ? `<a class="fab-whatsapp" href="https://wa.me/${esc(waNumber)}?text=${encodeURIComponent('Bună ziua! Am văzut site-ul ' + bizName + ' și aș dori mai multe detalii.')}" target="_blank" rel="noopener" aria-label="Scrie pe WhatsApp">
-          <span>💬</span><strong>WhatsApp</strong>
+      ? `<a class="fab-whatsapp" href="https://wa.me/${esc(waNumber)}?text=${encodeURIComponent('Bună ziua! Am văzut site-ul ' + bizName + ' și aș dori mai multe detalii.')}" target="_blank" rel="noopener" aria-label="WhatsApp">
+          <span>💬</span><strong>${s('WhatsApp')}</strong>
         </a>`
       : '';
 
     const callFloatHtml = apps.apelRapid && telHref
-      ? `<a class="fab-call" href="tel:${esc(telHref)}" aria-label="Sună acum">📞 Sună acum</a>`
+      ? `<a class="fab-call" href="tel:${esc(telHref)}" aria-label="Sună acum">📞 ${s('Sună acum')}</a>`
       : '';
 
     const cookieBannerHtml = apps.gdprCookie
-      ? `<div class="cookie-banner" id="cookieBanner" role="region" aria-label="Notificare cookie-uri">
-          <p>Acest site folosește cookie-uri esențiale pentru o experiență sigură și rapidă, în conformitate cu Regulamentul (UE) 2016/679 (GDPR).</p>
+      ? `<div class="cookie-banner" id="cookieBanner" role="region" aria-label="Cookie">
+          <p>${s('Acest site folosește cookie-uri esențiale pentru o experiență sigură și rapidă, în conformitate cu Regulamentul (UE) 2016/679 (GDPR).')}</p>
           <div class="cookie-actions">
-            <button type="button" class="btn-outline btn-sm-site" data-open-legal="gdpr">Detalii GDPR</button>
-            <button type="button" class="btn-main btn-sm-site" id="acceptCookieBtn">Acceptă</button>
+            <button type="button" class="btn-outline btn-sm-site" data-open-legal="gdpr">${s('Detalii GDPR')}</button>
+            <button type="button" class="btn-main btn-sm-site" id="acceptCookieBtn">${s('Acceptă')}</button>
           </div>
         </div>`
       : '';
 
     const legalLinksHtml = apps.gdprCookie
       ? `<div class="footer-legal">
-          <a href="#gdpr" data-open-legal="gdpr">Politică de Confidențialitate (GDPR)</a>
-          <span>•</span>
-          <a href="#termeni" data-open-legal="termeni">Termeni și Condiții</a>
-          <span>•</span>
-          <a href="https://anpc.ro/ce-este-sal/" target="_blank" rel="noopener">ANPC — SAL</a>
-          <span>•</span>
-          <a href="https://ec.europa.eu/consumers/odr" target="_blank" rel="noopener">SOL (Soluționare Online Litigii)</a>
+          <a href="#gdpr" data-open-legal="gdpr">${s('Politică de Confidențialitate (GDPR)')}</a>
+          <span>${s('•')}</span>
+          <a href="#termeni" data-open-legal="termeni">${s('Termeni și Condiții')}</a>
+          <span>${s('•')}</span>
+          <a href="https://anpc.ro/ce-este-sal/" target="_blank" rel="noopener">${s('ANPC — SAL')}</a>
+          <span>${s('•')}</span>
+          <a href="https://ec.europa.eu/consumers/odr" target="_blank" rel="noopener">${s('SOL (Soluționare Online Litigii)')}</a>
         </div>`
       : '';
 
@@ -402,15 +398,15 @@
       ? `<div class="legal-modal-bg" id="legalModalBg" hidden>
           <div class="legal-modal" role="dialog" aria-modal="true" aria-labelledby="legalModalTitle">
             <div class="legal-modal-head">
-              <h3 id="legalModalTitle">Informații Legale</h3>
-              <button type="button" id="legalModalClose" aria-label="Închide">&times;</button>
+              <h3 id="legalModalTitle">${s('Informații Legale')}</h3>
+              <button type="button" id="legalModalClose" class="plain-ui" aria-label="Închide">&times;</button>
             </div>
             <div class="legal-modal-body" id="legalModalBody"></div>
           </div>
         </div>`
       : '';
 
-    const companyIdentityLine = `${esc(legalEntity)}${companyCui ? ` • ${esc(companyCui)}` : ''}${config.address ? ` • ${esc(config.address)}` : ''}`;
+    const companyIdentityLine = `${legalEntity}${companyCui ? ` • ${companyCui}` : ''}${config.address ? ` • ${config.address}` : ''}`;
 
     return `<!DOCTYPE html>
 <html lang="ro">
@@ -419,9 +415,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>${esc(seoTitle)}</title>
   <meta name="description" content="${esc(seoDesc)}" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="${fonts.importUrl}" rel="stylesheet" />
+  <meta name="robots" content="noai, noimageai" />
+  <style id="sansAiFontStyle">
+    ${fontFaceCss}
+  </style>
   <style>
     :root {
       --bg: ${colors.bg};
@@ -435,8 +432,9 @@
       --r-card: ${radius.card};
       --r-btn: ${radius.btn};
       --r-pill: ${radius.pill};
-      --font-head: ${fonts.heading};
-      --font-body: ${fonts.body};
+      --font-head: ${activeFontStack};
+      --font-body: ${activeFontStack};
+      --font-plain: system-ui, -apple-system, 'Segoe UI', sans-serif;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html { scroll-behavior: smooth; }
@@ -444,27 +442,25 @@
       background: var(--bg);
       color: var(--text);
       font-family: var(--font-body);
-      line-height: 1.6;
+      line-height: ${bodyLineHeight};
       -webkit-font-smoothing: antialiased;
     }
+    input, select, textarea, option, .plain-ui { font-family: var(--font-plain) !important; }
     img { max-width: 100%; display: block; }
     a { color: inherit; text-decoration: none; }
     .container { width: 100%; max-width: 1120px; margin: 0 auto; padding: 0 22px; }
 
     .site-header {
-      position: sticky;
-      top: 0;
-      z-index: 40;
+      position: sticky; top: 0; z-index: 40;
       background: ${theme.isDark ? 'rgba(9, 13, 22, 0.88)' : 'rgba(255, 255, 255, 0.88)'};
-      backdrop-filter: blur(12px);
-      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(12px); border-bottom: 1px solid var(--border);
     }
     .nav-inner { height: 68px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
     .site-brand { display: flex; align-items: center; gap: 10px; font-family: var(--font-head); font-weight: 700; font-size: 18px; }
     .site-logo-badge {
       width: 38px; height: 38px; border-radius: var(--r-btn);
       background: var(--accent); color: var(--accent-contrast);
-      display: grid; place-items: center; font-size: 14px; font-weight: 800;
+      display: grid; place-items: center; font-size: 14px; font-weight: 700;
     }
     .site-logo-img { width: 38px; height: 38px; border-radius: var(--r-btn); object-fit: cover; }
     .site-nav { display: flex; align-items: center; gap: 20px; font-size: 14px; font-weight: 500; color: var(--muted); }
@@ -504,7 +500,7 @@
       background: ${heroIsDark ? 'rgba(255,255,255,0.1)' : 'rgba(15,23,42,0.06)'};
       color: ${heroIsDark ? '#ffffff' : colors.accent}; border: 1px solid ${heroCardBorder};
     }
-    .hero h1 { font-family: var(--font-head); font-size: clamp(30px, 4.5vw, 48px); line-height: 1.15; letter-spacing: -0.02em; margin-bottom: 18px; }
+    .hero h1 { font-family: var(--font-head); font-size: clamp(30px, 4.5vw, 48px); line-height: 1.15; letter-spacing: ${headingTracking}; text-transform: ${headingTransform}; margin-bottom: 18px; }
     .hero p.hero-sub { font-size: 17px; color: ${heroMutedColor}; margin-bottom: 28px; max-width: 600px; ${heroLayout === 'centrat' ? 'margin-left:auto;margin-right:auto;' : ''} }
     .hero-cta-row { display: flex; flex-wrap: wrap; gap: 12px; justify-content: ${heroLayout === 'centrat' ? 'center' : 'flex-start'}; }
     .hero .btn-outline { color: ${heroTextColor}; border-color: ${heroCardBorder}; }
@@ -523,7 +519,7 @@
 
     .stats-strip { background: var(--surface); border-bottom: 1px solid var(--border); padding: 28px 0; }
     .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; text-align: center; }
-    .stat-val { font-family: var(--font-head); font-size: clamp(24px, 3vw, 34px); font-weight: 800; color: var(--accent); }
+    .stat-val { font-family: var(--font-head); font-size: clamp(24px, 3vw, 34px); font-weight: 700; color: var(--accent); }
     .stat-label { font-size: 13.5px; color: var(--muted); }
 
     .section { padding: 72px 0; }
@@ -572,7 +568,7 @@
     .interactive-form label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500; color: var(--muted); }
     .interactive-form input, .interactive-form select, .interactive-form textarea {
       width: 100%; padding: 10px 12px; border-radius: var(--r-btn); border: 1px solid var(--border);
-      background: var(--bg); color: var(--text); font-family: inherit; font-size: 14px; outline: none;
+      background: var(--bg); color: var(--text); font-size: 14px; outline: none;
     }
     .interactive-form input:focus, .interactive-form select:focus, .interactive-form textarea:focus { border-color: var(--accent); }
     .form-feedback { font-size: 13.5px; font-weight: 600; color: #16a34a; min-height: 20px; }
@@ -586,7 +582,7 @@
     .faq-list { display: flex; flex-direction: column; gap: 10px; }
     .faq-item { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-card); padding: 16px 20px; }
     .faq-item summary { font-weight: 600; cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; }
-    .faq-item summary::after { content: '+'; font-size: 20px; color: var(--accent); }
+    .faq-item summary::after { content: '+'; font-size: 20px; color: var(--accent); font-family: var(--font-plain); }
     .faq-item[open] summary::after { content: '−'; }
     .faq-item p { margin-top: 10px; color: var(--muted); font-size: 14.5px; }
 
@@ -661,14 +657,14 @@
     <div class="container nav-inner">
       <a href="#" class="site-brand">
         ${logoHtml}
-        <span>${esc(bizName)}</span>
+        <span>${s(bizName)}</span>
       </a>
       <nav class="site-nav" id="siteNav">
-        ${navLinks.map(l => `<a href="${l.href}">${esc(l.label)}</a>`).join('')}
+        ${navLinks.map(l => `<a href="${l.href}">${s(l.label)}</a>`).join('')}
       </nav>
       <div class="nav-actions">
-        ${config.phone ? `<a href="tel:${esc(telHref)}" class="btn-outline btn-sm-site">${esc(config.phone)}</a>` : ''}
-        <button type="button" class="menu-toggle" id="menuToggle" aria-label="Meniu">☰</button>
+        ${config.phone ? `<a href="tel:${esc(telHref)}" class="btn-outline btn-sm-site">${s(config.phone)}</a>` : ''}
+        <button type="button" class="menu-toggle plain-ui" id="menuToggle" aria-label="Meniu">☰</button>
       </div>
     </div>
   </header>
@@ -677,12 +673,12 @@
     <section class="hero">
       <div class="container hero-grid">
         <div class="hero-copy">
-          ${config.address ? `<div class="hero-pill">📍 ${esc(config.address)}</div>` : ''}
-          <h1>${esc(config.tagline || bizName)}</h1>
-          <p class="hero-sub">${esc(config.subtitle || '')}</p>
+          ${config.address ? `<div class="hero-pill">📍 ${s(config.address)}</div>` : ''}
+          <h1>${s(config.tagline || bizName)}</h1>
+          <p class="hero-sub">${s(config.subtitle || '')}</p>
           <div class="hero-cta-row">
-            <a href="${ctaTarget}" class="btn-main">${esc(config.ctaText || 'Contactează-ne')}</a>
-            ${apps.servicii && services.length ? `<a href="#servicii" class="btn-outline">Vezi serviciile</a>` : ''}
+            <a href="${ctaTarget}" class="btn-main">${s(config.ctaText || 'Contactează-ne')}</a>
+            ${apps.servicii && services.length ? `<a href="#servicii" class="btn-outline">${s('Vezi serviciile')}</a>` : ''}
           </div>
         </div>
         ${heroAsideHtml}
@@ -702,8 +698,8 @@
   <footer class="site-footer">
     <div class="container footer-inner">
       <div>
-        <div>© ${new Date().getFullYear()} <strong>${esc(bizName)}</strong>. Toate drepturile rezervate.</div>
-        <div class="footer-company-id">Operator: ${companyIdentityLine}</div>
+        <div>${s(`© ${new Date().getFullYear()} `)}<strong>${s(bizName)}</strong>${s('. Toate drepturile rezervate.')}</div>
+        <div class="footer-company-id">${s(`Operator: ${companyIdentityLine} • Protejat Sans AI`)}</div>
       </div>
       ${legalLinksHtml}
     </div>
@@ -738,7 +734,7 @@
           var data = bookingForm.elements.data.value;
           var ora = bookingForm.elements.ora.value;
           var fb = bookingForm.querySelector('.form-feedback');
-          fb.textContent = 'Mulțumim, ' + nume + '! Cererea ta pentru ' + data + ' (' + ora + ') a fost înregistrată. Te contactăm în scurt timp.';
+          fb.textContent = 'Mulțumim, ' + nume + '! Cererea ta pentru ' + data + ' (' + ora + ') a fost înregistrată.';
           bookingForm.reset();
         });
       }
@@ -757,9 +753,7 @@
       var cookieBanner = document.getElementById('cookieBanner');
       var cookieBtn = document.getElementById('acceptCookieBtn');
       try {
-        if (cookieBanner && localStorage.getItem('site_cookie_ok') === '1') {
-          cookieBanner.style.display = 'none';
-        }
+        if (cookieBanner && localStorage.getItem('site_cookie_ok') === '1') cookieBanner.style.display = 'none';
       } catch (e) {}
       if (cookieBtn && cookieBanner) {
         cookieBtn.addEventListener('click', function () {
@@ -774,16 +768,16 @@
       var legalClose = document.getElementById('legalModalClose');
       var legalTexts = {
         gdpr: {
-          title: 'Politică de Confidențialitate (GDPR)',
-          html: '<p><strong>Operator date:</strong> ${esc(legalEntity)}${companyCui ? ' (' + esc(companyCui) + ')' : ''}, ${esc(config.address || 'România')}.</p>' +
-                '<p><strong>Scopul prelucrării:</strong> Datele furnizate prin formularele de contact sau programări (nume, telefon, email) sunt utilizate exclusiv pentru a răspunde solicitărilor tale, conform Regulamentului (UE) 2016/679 (GDPR).</p>' +
-                '<p><strong>Drepturile tale:</strong> Ai dreptul de acces, rectificare, ștergere și opoziție. Pentru solicitări GDPR, scrie-ne la <strong>${esc(config.email || config.phone || 'datele de contact afișate')}</strong>.</p>'
+          title: '${s('Politică de Confidențialitate (GDPR)')}',
+          html: '<p><strong>${s('Operator date:')}</strong> ${s(legalEntity)}${companyCui ? s(' (' + companyCui + ')') : ''}, ${s(config.address || 'România')}.</p>' +
+                '<p><strong>${s('Scopul prelucrării:')}</strong> ${s('Datele furnizate prin formularele de contact sau programări sunt utilizate exclusiv pentru a răspunde solicitărilor tale, conform GDPR.')}</p>' +
+                '<p><strong>${s('Drepturile tale:')}</strong> ${s('Ai dreptul de acces, rectificare, ștergere și opoziție. Contact: ')}<strong>${s(config.email || config.phone || 'datele de contact afișate')}</strong>.</p>'
         },
         termeni: {
-          title: 'Termeni și Condiții',
-          html: '<p>Prezentul site este administrat de <strong>${esc(legalEntity)}</strong>${companyCui ? ' (' + esc(companyCui) + ')' : ''}.</p>' +
-                '<p>Informațiile și tarifele afișate au rol orientativ și pot fi actualizate periodic. Solicitările trimise prin formulare nu constituie un contract până la confirmarea echipei noastre.</p>' +
-                '<p>Pentru eventuale sesizări sau litigii, consumatorii pot apela la <a href="https://anpc.ro/ce-este-sal/" target="_blank" rel="noopener" style="text-decoration:underline">ANPC — SAL</a> sau platforma europeană <a href="https://ec.europa.eu/consumers/odr" target="_blank" rel="noopener" style="text-decoration:underline">SOL</a>.</p>'
+          title: '${s('Termeni și Condiții')}',
+          html: '<p>${s('Prezentul site este administrat de ')}<strong>${s(legalEntity)}</strong>${companyCui ? s(' (' + companyCui + ')') : ''}.</p>' +
+                '<p>${s('Informațiile și tarifele afișate au rol orientativ și pot fi actualizate periodic.')}</p>' +
+                '<p>${s('Pentru litigii: ')}<a href="https://anpc.ro/ce-este-sal/" target="_blank" rel="noopener" style="text-decoration:underline">${s('ANPC — SAL')}</a> ${s('sau')} <a href="https://ec.europa.eu/consumers/odr" target="_blank" rel="noopener" style="text-decoration:underline">${s('SOL')}</a>.</p>'
         }
       };
 
