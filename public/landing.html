@@ -3,8 +3,23 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Atelier Web — Solicită un site pentru afacerea ta</title>
-  <meta name="description" content="Lasă-ne datele tale și echipa Atelier Web revine rapid cu o propunere clară de site web și conformitate pentru afacerea ta." />
+  <title>Atelier Web — Site-uri Web, Automatizări, SEO &amp; Cybersecurity pentru Afaceri</title>
+  <meta name="description" content="Creăm site-uri curate, rapide și sigure (Cybersecurity 10/10, SEO local, conformitate GDPR/ANPC și automatizări care economisesc timp) pentru firme din Vrancea, Buzău, Brăila, Galați, Bacău și toată România." />
+  <meta name="keywords" content="creare site web focsani, atelier web, automatizari firme, seo local vrancea, cybersecurity imm, conformitate gdpr anpc, site prezentare" />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <meta name="theme-color" content="#111111" />
+  <link rel="canonical" href="https://atelierweb-app.onrender.com/" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.ico" />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="ro_RO" />
+  <meta property="og:site_name" content="Atelier Web" />
+  <meta property="og:title" content="Atelier Web — Site-uri, Automatizări, SEO &amp; Cybersecurity 10/10" />
+  <meta property="og:description" content="Lasă-ne datele tale și revenim cu o propunere clară pentru firma ta: site rapid, conformitate GDPR/ANPC, SEO local și automatizări practice." />
+  <meta property="og:url" content="https://atelierweb-app.onrender.com/" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Atelier Web — Site-uri, Automatizări, SEO &amp; Cybersecurity" />
+  <meta name="twitter:description" content="Site-uri curate, automatizări care elimină munca repetitivă, SEO local și securitate 10/10." />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"ProfessionalService","name":"Atelier Web","description":"Creare site-uri web, automatizări IMM, conformitate GDPR/ANPC, SEO local și cybersecurity 10/10.","url":"https://atelierweb-app.onrender.com/","areaServed":["Vrancea","Buzău","Brăila","Galați","Bacău","România"],"serviceType":["Creare site web","Automatizări procese IMM","SEO Local","Cybersecurity Web","Audit conformitate ANPC și GDPR"]}</script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -603,8 +618,15 @@
               <div class="pillar">
                 <span class="pillar-num">03</span>
                 <div>
-                  <strong>Contact rapid cu clienții</strong>
-                  <span>Integrare directă cu WhatsApp, apel rapid, hartă și programări online.</span>
+                  <strong>Cybersecurity 10/10 &amp; SEO Local</strong>
+                  <span>HTTPS/HSTS, antete OWASP, protecție anti-spam, Schema.org și indexare Google curată.</span>
+                </div>
+              </div>
+              <div class="pillar">
+                <span class="pillar-num">04</span>
+                <div>
+                  <strong>Automatizări care economisesc timp</strong>
+                  <span>Lead-uri direct pe WhatsApp, reminder programări, completare CUI și zero informații pierdute.</span>
                 </div>
               </div>
             </div>
@@ -618,6 +640,10 @@
               </div>
 
               <form class="form-body" id="clientLeadForm" novalidate>
+                <div style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden" aria-hidden="true">
+                  <label for="website_url">Website</label>
+                  <input type="text" id="website_url" name="website_url" tabindex="-1" autocomplete="off" />
+                </div>
                 <div class="row-2">
                   <div class="field">
                     <label for="nume">Nume <span class="req-star">*</span></label>
@@ -726,6 +752,20 @@
             <p>Preia automat cererile de seară/weekend, iar după finalizarea lucrării trimite clientului link direct (1 click) pentru recenzie Google.</p>
             <div class="ex-keep">Captezi clienții noi chiar și când biroul e închis.</div>
           </article>
+
+          <article class="ex-card">
+            <div class="ex-top"><span>Cybersecurity 10/10</span><span class="ex-time">Protecție 24/7</span></div>
+            <h3>Securizare OWASP A+, Email Firmă (SPF/DKIM/DMARC) &amp; Backup 3-2-1</h3>
+            <p>Antete de securitate HSTS/CSP, protecție anti-brute-force, 2FA, monitorizare uptime și backup automat criptat zilnic.</p>
+            <div class="ex-keep">Zero breșe banale, zero emailuri în Spam, recuperare rapidă.</div>
+          </article>
+
+          <article class="ex-card">
+            <div class="ex-top"><span>SEO Local 10/10</span><span class="ex-time">Trafic organic</span></div>
+            <h3>Date structurate Schema.org, Google Search Console &amp; Viteză Mobil</h3>
+            <p>Canonical, Open Graph pentru share curat pe WhatsApp/Facebook, sitemap automat, robots.txt și optimizare pe telefon.</p>
+            <div class="ex-keep">Te găsesc clienții locali pe Google fără să plătești fiecare click.</div>
+          </article>
         </div>
       </div>
     </section>
@@ -776,7 +816,8 @@
           telefon: form.telefon.value.trim(),
           email: form.email.value.trim(),
           numeFirma: form.numeFirma.value.trim(),
-          cui: form.cui.value.trim()
+          cui: form.cui.value.trim(),
+          website_url: form.website_url ? form.website_url.value : ''
         };
 
         if (!payload.nume || !payload.prenume) {

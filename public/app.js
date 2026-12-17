@@ -73,6 +73,11 @@ document.addEventListener('DOMContentLoaded', () => {
       domainName: preset.data.domainName,
       seoTitle: '',
       seoDescription: '',
+      seoKeywords: '',
+      ogImageUrl: '',
+      ga4Id: '',
+      metaPixelId: '',
+      gscVerification: '',
       apps: {
         servicii: true,
         programari: true,
@@ -145,7 +150,7 @@ document.addEventListener('DOMContentLoaded', () => {
     'businessName', 'legalName', 'companyCui', 'tagline', 'subtitle', 'ctaText', 'employeeName',
     'phone', 'whatsapp', 'email', 'schedule', 'address',
     'facebookUrl', 'instagramUrl', 'aboutText', 'domainName',
-    'seoTitle', 'seoDescription'
+    'seoTitle', 'seoDescription', 'seoKeywords', 'ogImageUrl', 'ga4Id', 'metaPixelId', 'gscVerification'
   ];
 
   // ====== UTILITARE ======

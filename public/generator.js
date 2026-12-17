@@ -408,6 +408,42 @@
 
     const companyIdentityLine = `${legalEntity}${companyCui ? ` • ${companyCui}` : ''}${config.address ? ` • ${config.address}` : ''}`;
 
+    const cleanDomain = String(config.domainName || 'www.afacereamea.ro').replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+    const canonicalUrl = `https://${cleanDomain}/`;
+    const safeOgImg = sanitizeUrl(config.ogImageUrl);
+    const seoKeywords = String(config.seoKeywords || '').trim();
+    const gscCode = String(config.gscVerification || '').trim();
+    const ga4Clean = /^[A-Z0-9-]{4,24}$/i.test(String(config.ga4Id || '').trim()) ? String(config.ga4Id).trim() : '';
+    const pixelClean = /^\d{6,20}$/.test(String(config.metaPixelId || '').trim()) ? String(config.metaPixelId).trim() : '';
+    const faviconSvg = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="${colors.accent}"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="${colors.accentContrast}" font-family="Arial,sans-serif" font-weight="700" font-size="26">${getInitials(bizName)}</text></svg>`)}`;
+
+    const ldBusiness = {
+      '@context': 'https://schema.org',
+      '@type': 'LocalBusiness',
+      name: bizName,
+      legalName: legalEntity,
+      description: seoDesc,
+      url: canonicalUrl,
+      telephone: config.phone || undefined,
+      email: config.email || undefined,
+      address: config.address ? { '@type': 'PostalAddress', streetAddress: config.address, addressCountry: 'RO' } : undefined,
+      openingHours: config.schedule || undefined,
+      sameAs: [safeFb, safeIg].filter(Boolean)
+    };
+    const ldGraph = [ldBusiness];
+    if (apps.faq && faqs.length) {
+      ldGraph.push({
+        '@context': 'https://schema.org',
+        '@type': 'FAQPage',
+        mainEntity: faqs.map(f => ({
+          '@type': 'Question',
+          name: f.q,
+          acceptedAnswer: { '@type': 'Answer', text: f.a }
+        }))
+      });
+    }
+    const jsonLdStr = JSON.stringify(ldGraph.length === 1 ? ldGraph[0] : ldGraph).replace(/<\//g, '<\\/');
+
     return `<!DOCTYPE html>
 <html lang="ro">
 <head>
@@ -415,7 +451,23 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>${esc(seoTitle)}</title>
   <meta name="description" content="${esc(seoDesc)}" />
+  ${seoKeywords ? `<meta name="keywords" content="${esc(seoKeywords)}" />` : ''}
   <meta name="robots" content="noai, noimageai" />
+  <meta name="theme-color" content="${esc(colors.accent)}" />
+  <link rel="canonical" href="${esc(canonicalUrl)}" />
+  <link rel="icon" type="image/svg+xml" href="${esc(faviconSvg)}" />
+  ${gscCode ? `<meta name="google-site-verification" content="${esc(gscCode)}" />` : ''}
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="ro_RO" />
+  <meta property="og:site_name" content="${esc(bizName)}" />
+  <meta property="og:title" content="${esc(seoTitle)}" />
+  <meta property="og:description" content="${esc(seoDesc)}" />
+  <meta property="og:url" content="${esc(canonicalUrl)}" />
+  ${safeOgImg ? `<meta property="og:image" content="${esc(safeOgImg)}" />` : ''}
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="${esc(seoTitle)}" />
+  <meta name="twitter:description" content="${esc(seoDesc)}" />
+  <script type="application/ld+json">${jsonLdStr}</script>
   <style id="sansAiFontStyle">
     ${fontFaceCss}
   </style>
@@ -750,15 +802,41 @@
         });
       }
 
+      function loadConsentedTrackers() {
+        var gaId = '${esc(ga4Clean)}';
+        var pxId = '${esc(pixelClean)}';
+        if (gaId && !window.__awGaLoaded) {
+          window.__awGaLoaded = true;
+          var s1 = document.createElement('script');
+          s1.async = true;
+          s1.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(gaId);
+          document.head.appendChild(s1);
+          window.dataLayer = window.dataLayer || [];
+          function gtag(){window.dataLayer.push(arguments);}
+          gtag('js', new Date());
+          gtag('config', gaId, { anonymize_ip: true });
+        }
+        if (pxId && !window.__awPxLoaded) {
+          window.__awPxLoaded = true;
+          !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+          window.fbq('init', pxId);
+          window.fbq('track', 'PageView');
+        }
+      }
+
       var cookieBanner = document.getElementById('cookieBanner');
       var cookieBtn = document.getElementById('acceptCookieBtn');
       try {
-        if (cookieBanner && localStorage.getItem('site_cookie_ok') === '1') cookieBanner.style.display = 'none';
+        if (localStorage.getItem('site_cookie_ok') === '1') {
+          if (cookieBanner) cookieBanner.style.display = 'none';
+          loadConsentedTrackers();
+        }
       } catch (e) {}
       if (cookieBtn && cookieBanner) {
         cookieBtn.addEventListener('click', function () {
           cookieBanner.style.display = 'none';
           try { localStorage.setItem('site_cookie_ok', '1'); } catch (e) {}
+          loadConsentedTrackers();
         });
       }
 

@@ -118,13 +118,23 @@ function runChecksOnHtml(html, meta = {}) {
     || /(\+?40|0)\s*7\d{2}[\s.-]*\d{3}[\s.-]*\d{3}|02\d{2}[\s.-]*\d{3}[\s.-]*\d{3}/i.test(visibleText)
     || /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i.test(visibleText);
 
-  // Antete securitate (doar la audit live URL)
+  // Verificări SEO Avansat (Canonical, Open Graph, Schema.org JSON-LD, Favicon)
+  const hasCanonical = /<link[^>]+rel=["']canonical["']/i.test(sourceHtml);
+  const hasOpenGraph = /<meta[^>]+property=["']og:title["']/i.test(sourceHtml) && /<meta[^>]+property=["']og:description["']/i.test(sourceHtml);
+  const hasJsonLd = /<script[^>]+type=["']application\/ld\+json["']/i.test(sourceHtml);
+  const hasFavicon = /<link[^>]+rel=["'][^"']*icon[^"']*["']/i.test(sourceHtml);
+  const advSeoHits = [hasCanonical, hasOpenGraph, hasJsonLd, hasFavicon].filter(Boolean).length;
+
+  // Antete securitate (OWASP 10/10 la audit live URL)
   const secHeadersPresent = [];
   if (headers['strict-transport-security']) secHeadersPresent.push('HSTS');
+  if (headers['content-security-policy']) secHeadersPresent.push('CSP');
   if (headers['x-content-type-options']) secHeadersPresent.push('X-Content-Type-Options');
   if (headers['x-frame-options'] || (headers['content-security-policy'] && headers['content-security-policy'].includes('frame-ancestors'))) {
     secHeadersPresent.push('Clickjacking');
   }
+  if (headers['referrer-policy']) secHeadersPresent.push('Referrer-Policy');
+  if (headers['permissions-policy']) secHeadersPresent.push('Permissions-Policy');
 
   const checks = [
     {
@@ -247,17 +257,26 @@ function runChecksOnHtml(html, meta = {}) {
       fix: 'Folosiți exact un titlu principal <h1> și setați <html lang="ro">.'
     },
     {
+      id: 'seo_advanced',
+      category: 'SEO 10/10',
+      title: 'SEO Tehnic (Canonical, Open Graph, Schema.org JSON-LD, Favicon)',
+      weight: 6,
+      status: advSeoHits >= 3 ? 'pass' : (advSeoHits >= 1 ? 'warn' : 'fail'),
+      detail: `Canonical: ${hasCanonical ? 'Da' : 'Nu'} • Open Graph: ${hasOpenGraph ? 'Da' : 'Nu'} • Schema.org JSON-LD: ${hasJsonLd ? 'Da' : 'Nu'} • Favicon: ${hasFavicon ? 'Da' : 'Nu'}.`,
+      fix: 'Adăugați link canonical, meta tag-uri Open Graph (pentru WhatsApp/Facebook), date structurate LocalBusiness JSON-LD și favicon.'
+    },
+    {
       id: 'perf_sec',
-      category: 'Tehnic',
-      title: meta.isLiveUrl ? 'Performanță & Antete Securitate HTTP' : 'Greutate pagină HTML',
-      weight: 5,
+      category: 'Cybersecurity 10/10',
+      title: meta.isLiveUrl ? 'Antete Securitate OWASP & Performanță HTTP' : 'Greutate pagină HTML & Igienă cod',
+      weight: 6,
       status: meta.isLiveUrl
-        ? (secHeadersPresent.length >= 1 && (responseMs || 0) < 3000 ? 'pass' : 'warn')
+        ? (secHeadersPresent.length >= 4 && (responseMs || 0) < 3000 ? 'pass' : (secHeadersPresent.length >= 2 ? 'warn' : 'fail'))
         : (sizeKb < 1800 ? 'pass' : 'warn'),
       detail: meta.isLiveUrl
-        ? `Timp răspuns: ${responseMs} ms • Dimensiune HTML: ${sizeKb} KB • Antete securitate: ${secHeadersPresent.length ? secHeadersPresent.join(', ') : 'Niciunul detectat'}.`
-        : `Dimensiune fișier generat: ${sizeKb} KB (încărcare rapidă).`,
-      fix: 'Optimizați imaginile și activați antetele HSTS / X-Content-Type-Options pe server.'
+        ? `Timp răspuns: ${responseMs} ms • HTML: ${sizeKb} KB • Antete OWASP (${secHeadersPresent.length}/6): ${secHeadersPresent.length ? secHeadersPresent.join(', ') : 'Niciunul detectat'}.`
+        : `Dimensiune fișier generat: ${sizeKb} KB (încărcare rapidă, fără scripturi terțe nesolicitate).`,
+      fix: 'Activați antetele OWASP (HSTS, CSP, X-Content-Type-Options, X-Frame-Options, Referrer-Policy, Permissions-Policy).'
     },
     {
       id: 'sans_ai',

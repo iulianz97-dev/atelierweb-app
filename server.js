@@ -4,6 +4,7 @@ const path = require('path');
 const crypto = require('crypto');
 const githubSync = require('./github-sync');
 const complianceAuditor = require('./compliance-auditor');
+const security = require('./security');
 const leadNotifier = require('./lead-notifier');
 
 const PORT = process.env.PORT || 3051;
@@ -248,11 +249,12 @@ function writeJsonSafe(filePath, data) {
   fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf8');
 }
 
-function sendJson(res, status, data, extraHeaders = {}) {
+function sendJson(res, status, data, extraHeaders = {}, req = null) {
+  const sec = req ? security.getSecurityHeaders(req) : { 'X-Content-Type-Options': 'nosniff' };
   res.writeHead(status, {
+    ...sec,
     'Content-Type': 'application/json; charset=utf-8',
-    'Cache-Control': 'no-cache',
-    'X-Content-Type-Options': 'nosniff',
+    'Cache-Control': 'no-store',
     ...extraHeaders
   });
   res.end(JSON.stringify(data));
@@ -282,17 +284,18 @@ function slugify(str) {
     .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50) || 'site-nou';
 }
 
-function serveStaticFile(res, filePath) {
+function serveStaticFile(res, filePath, req = null, secOpts = {}) {
   fs.readFile(filePath, (err, content) => {
     if (err) {
-      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'X-Content-Type-Options': 'nosniff' });
       res.end('404 - Fișierul nu a fost găsit');
       return;
     }
     const ext = path.extname(filePath).toLowerCase();
+    const sec = req ? security.getSecurityHeaders(req, secOpts) : { 'X-Content-Type-Options': 'nosniff' };
     res.writeHead(200, {
-      'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
-      'X-Content-Type-Options': 'nosniff'
+      ...sec,
+      'Content-Type': MIME_TYPES[ext] || 'application/octet-stream'
     });
     res.end(content);
   });
@@ -322,29 +325,75 @@ function scheduleGitHubBackup(reason) {
 const server = http.createServer(async (req, res) => {
   const parsedUrl = new URL(req.url, `http://localhost:${PORT}`);
   const pathname = decodeURIComponent(parsedUrl.pathname);
+  const clientIp = security.getClientIp(req);
+
+  // Protecție globală împotriva fișierelor sensibile / dotfiles / traversal
+  const lowerPath = pathname.toLowerCase();
+  if (lowerPath.includes('..') || lowerPath.includes('/.env') || lowerPath.includes('/.git') || lowerPath.startsWith('/data/')) {
+    return sendJson(res, 404, { error: 'Not Found' }, {}, req);
+  }
+
+  // Protecție CSRF Same-Origin pe cereri de modificare
+  if (!security.verifySameOrigin(req)) {
+    return sendJson(res, 403, { success: false, error: 'Cerere respinsă (protecție CSRF Same-Origin).' }, {}, req);
+  }
+
+  // Rate limit global pe API (120 req / minut / IP)
+  if (pathname.startsWith('/api/') || pathname === '/actualizeaza') {
+    const rl = security.checkRateLimit('api', clientIp, 120, 60 * 1000);
+    if (!rl.allowed) {
+      return sendJson(res, 429, { success: false, error: 'Prea multe cereri. Încearcă din nou în câteva secunde.' }, { 'Retry-After': String(rl.retryAfterSec) }, req);
+    }
+  }
+
+  // ====== 0. RUTE SEO & CYBERSECURITY (robots.txt, sitemap.xml, security.txt, favicon) ======
+  if (pathname === '/robots.txt' && req.method === 'GET') {
+    res.writeHead(200, { ...security.getSecurityHeaders(req), 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' });
+    return res.end(security.renderRobotsTxt(req));
+  }
+  if (pathname === '/sitemap.xml' && req.method === 'GET') {
+    res.writeHead(200, { ...security.getSecurityHeaders(req), 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' });
+    return res.end(security.renderSitemapXml(req));
+  }
+  if (pathname === '/.well-known/security.txt' && req.method === 'GET') {
+    res.writeHead(200, { ...security.getSecurityHeaders(req), 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=86400' });
+    return res.end(security.renderSecurityTxt(req));
+  }
+  if (pathname === '/favicon.ico' && req.method === 'GET') {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#111"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#fff" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="26">AW</text></svg>';
+    res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=604800', 'X-Content-Type-Options': 'nosniff' });
+    return res.end(svg);
+  }
 
   // ====== 1. RUTE PUBLICE (PENTRU CLIENȚI) ======
   if ((pathname === '/' || pathname === '/cerere' || pathname === '/landing' || pathname === '/client') && req.method === 'GET') {
-    return serveStaticFile(res, resolvePublicOrRoot('landing.html'));
+    return serveStaticFile(res, resolvePublicOrRoot('landing.html'), req);
   }
 
   if (pathname === '/health' && (req.method === 'GET' || req.method === 'HEAD')) {
     if (req.method === 'HEAD') {
-      res.writeHead(200, { 'Cache-Control': 'no-store' });
+      res.writeHead(200, { ...security.getSecurityHeaders(req), 'Cache-Control': 'no-store' });
       return res.end();
     }
-    return sendJson(res, 200, { ok: true, app: 'atelierul-web', uptimeSec: Math.round(process.uptime()) });
+    return sendJson(res, 200, { ok: true, app: 'atelierul-web', security: 'hardened', uptimeSec: Math.round(process.uptime()) }, {}, req);
   }
 
   if (pathname === '/api/client-lead' && req.method === 'POST') {
+    const leadRl = security.checkRateLimit('client_lead', clientIp, 8, 15 * 60 * 1000);
+    if (!leadRl.allowed) {
+      return sendJson(res, 429, { success: false, error: 'Ai trimis prea multe solicitări recent. Te rugăm să revii în câteva minute.' }, { 'Retry-After': String(leadRl.retryAfterSec) }, req);
+    }
     try {
       const body = await readBody(req);
-      const nume = String(body.nume || '').trim();
-      const prenume = String(body.prenume || '').trim();
-      const telefon = String(body.telefon || '').trim();
-      const email = String(body.email || '').trim();
-      const numeFirma = String(body.numeFirma || '').trim();
-      const cui = String(body.cui || '').trim();
+      if (body.website_url && String(body.website_url).trim().length > 0) {
+        return sendJson(res, 200, { success: true }, {}, req);
+      }
+      const nume = String(body.nume || '').trim().slice(0, 80);
+      const prenume = String(body.prenume || '').trim().slice(0, 80);
+      const telefon = String(body.telefon || '').trim().slice(0, 30);
+      const email = String(body.email || '').trim().slice(0, 120);
+      const numeFirma = String(body.numeFirma || '').trim().slice(0, 120);
+      const cui = String(body.cui || '').trim().slice(0, 32);
 
       if (!nume || !prenume) {
         return sendJson(res, 400, { success: false, error: 'Numele și prenumele sunt obligatorii.' });
@@ -408,23 +457,31 @@ const server = http.createServer(async (req, res) => {
 
   // ====== 2. AUTENTIFICARE STUDIO (/studio, /api/studio/login, /studio/logout) ======
   if (pathname === '/api/studio/login' && req.method === 'POST') {
+    const loginRl = security.checkRateLimit('studio_login', clientIp, 5, 15 * 60 * 1000);
+    if (!loginRl.allowed) {
+      return sendJson(res, 429, {
+        success: false,
+        error: `Prea multe încercări de autentificare. Încearcă din nou peste ${Math.ceil(loginRl.retryAfterSec / 60)} min.`
+      }, { 'Retry-After': String(loginRl.retryAfterSec) }, req);
+    }
     try {
       const body = await readBody(req);
       if (!verifyPasswordSafe(body.password)) {
-        return sendJson(res, 401, { success: false, error: 'Parolă incorectă.' });
+        return sendJson(res, 401, { success: false, error: 'Parolă incorectă.' }, {}, req);
       }
       const token = createSessionToken();
       const maxAge = Math.floor(SESSION_TTL_MS / 1000);
       const isHttps = req.headers['x-forwarded-proto'] === 'https';
       const cookie = `${SESSION_COOKIE}=${encodeURIComponent(token)}; HttpOnly; Path=/; Max-Age=${maxAge}; SameSite=Lax${isHttps ? '; Secure' : ''}`;
-      return sendJson(res, 200, { success: true }, { 'Set-Cookie': cookie });
+      return sendJson(res, 200, { success: true }, { 'Set-Cookie': cookie }, req);
     } catch (err) {
-      return sendJson(res, 400, { success: false, error: err.message });
+      return sendJson(res, 400, { success: false, error: err.message }, {}, req);
     }
   }
 
   if (pathname === '/studio/logout' || (pathname === '/api/studio/logout' && req.method === 'POST')) {
     res.writeHead(302, {
+      ...security.getSecurityHeaders(req),
       'Set-Cookie': `${SESSION_COOKIE}=; HttpOnly; Path=/; Max-Age=0; SameSite=Lax`,
       'Location': '/studio'
     });
@@ -432,16 +489,16 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/index.html') {
-    res.writeHead(302, { Location: '/studio' });
+    res.writeHead(302, { ...security.getSecurityHeaders(req), Location: '/studio' });
     return res.end();
   }
 
   if ((pathname === '/studio' || pathname === '/studio/') && req.method === 'GET') {
     if (!isStudioAuthenticated(req)) {
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.writeHead(200, { ...security.getSecurityHeaders(req), 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
       return res.end(renderStudioLoginPage());
     }
-    return serveStaticFile(res, resolvePublicOrRoot('index.html'));
+    return serveStaticFile(res, resolvePublicOrRoot('index.html'), req, { allowSameOriginFrame: true });
   }
 
   // ====== 3. API-URI INTERNE PROTEJATE (DOAR ECHIPA AUTENTIFICATĂ) ======

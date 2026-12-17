@@ -131,5 +131,44 @@ window.ATELIER_AUTOMATIONS = [
     neverLost: 'Transformă fiecare client mulțumit într-o recomandare publică vizibilă pe Google.',
     idealFor: 'Restaurante, cabinete, saloane, service auto, hoteluri/pensiuni, magazine',
     serviceDesc: 'Sistem automat de follow-up care crește constant numărul de recenzii reale pe Google Maps.'
+  },
+  {
+    id: 'auto-cybersecurity-10',
+    category: 'securitate',
+    categoryLabel: 'Cybersecurity & SEO',
+    title: 'Securizare Cybersecurity 10/10: Site, Email Firmă (SPF/DKIM/DMARC) & Backup 3-2-1',
+    timeSaved: 'Protecție 24/7 (0 blocaje)',
+    priceHint: 'de la 1.100 LEI',
+    before: 'Site-ul nu are antete OWASP, parolele sunt slabe, emailurile firmei ajung în Spam și nu există backup testat în caz de atac.',
+    after: 'Configurăm HTTPS/HSTS, CSP, anti-brute-force, CSRF, SPF/DKIM/DMARC pe domeniu, 2FA pentru echipă și backup automat criptat zilnic.',
+    neverLost: 'Datele firmei și ale clienților rămân protejate și recuperabile în 5 minute în orice incident.',
+    idealFor: 'Orice IMM, cabinet medical, contabilitate, magazin online, firmă B2B',
+    serviceDesc: 'Hardening complet OWASP A+, securizare email domeniu (SPF/DKIM/DMARC), 2FA și backup automat 3-2-1.'
+  },
+  {
+    id: 'auto-seo-local-10',
+    category: 'securitate',
+    categoryLabel: 'Cybersecurity & SEO',
+    title: 'SEO Local 10/10: Schema.org JSON-LD, Google Search Console, Sitemap & Viteză Mobil',
+    timeSaved: 'Clienți organici lunar',
+    priceHint: 'de la 950 LEI',
+    before: 'Site-ul nu apare pe Google când cineva caută serviciul + orașul tău, iar linkurile pe WhatsApp arată gol și neprofesionist.',
+    after: 'Setăm Canonical, Open Graph, Schema.org LocalBusiness + FAQ, robots.txt, sitemap.xml, Search Console și optimizare viteză mobilă.',
+    neverLost: 'Fiecare pagină este indexată corect și îți aduce trafic organic gratuit lună de lună.',
+    idealFor: 'Afaceri locale din Vrancea, Buzău, Brăila, Galați, Bacău și național',
+    serviceDesc: 'Optimizare SEO tehnică completă + date structurate Schema.org + Google Business Profile.'
+  },
+  {
+    id: 'auto-uptime-monitor',
+    category: 'securitate',
+    categoryLabel: 'Cybersecurity & SEO',
+    title: 'Monitorizare automată Uptime 24/7 + Alerte expirare SSL / Domeniu pe telefon',
+    timeSaved: 'Zero zile cu site picat',
+    priceHint: 'de la 450 LEI',
+    before: 'Afli de la un client după 3 zile că site-ul nu merge sau că a expirat certificatul SSL ori domeniul .ro.',
+    after: 'Sistemul verifică site-ul din 5 în 5 minute și îți trimite instant alertă pe WhatsApp/Telegram dacă apare o eroare sau expiră SSL-ul.',
+    neverLost: 'Nu pierzi niciun client din reclame plătite trimiși către un site nefuncțional.',
+    idealFor: 'Firme care rulează reclame Google/Facebook, magazine online, cabinete',
+    serviceDesc: 'Monitorizare continuă a disponibilității site-ului, SSL-ului și domeniului cu alerte instant.'
   }
 ];
