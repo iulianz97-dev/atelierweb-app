@@ -6,37 +6,6 @@
 
 const dns = require('dns').promises;
 const net = require('net');
-const fs = require('fs');
-const path = require('path');
-
-let cachedReverseSansAiMap = null;
-function getSansAiReverseMap() {
-  if (cachedReverseSansAiMap) return cachedReverseSansAiMap;
-  try {
-    const mapFile = path.join(__dirname, 'public', 'sans-ai-map.js');
-    const raw = fs.readFileSync(mapFile, 'utf8');
-    const m = raw.match(/const MAP = (\{[\s\S]*?\});/);
-    if (m) {
-      const fwd = JSON.parse(m[1]);
-      const rev = {};
-      for (const [k, v] of Object.entries(fwd)) rev[v] = k;
-      cachedReverseSansAiMap = rev;
-      return rev;
-    }
-  } catch {}
-  return {};
-}
-
-function decodeSansAiIfPresent(text) {
-  if (!/[\uE100-\uE1FF]/.test(text)) return text;
-  const rev = getSansAiReverseMap();
-  let out = '';
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    out += rev[ch] || ch;
-  }
-  return out;
-}
 
 function isPrivateIp(ip) {
   if (!ip) return true;
@@ -87,10 +56,8 @@ function stripTags(html) {
 
 function runChecksOnHtml(html, meta = {}) {
   const sourceHtml = String(html || '');
-  const hasSansAiFont = /font-family\s*:\s*['"]?SansAI['"]?/i.test(sourceHtml) && /[\uE100-\uE1FF]/.test(sourceHtml);
-  const decodedHtml = hasSansAiFont ? decodeSansAiIfPresent(sourceHtml) : sourceHtml;
-  const lowerHtml = decodedHtml.toLowerCase();
-  const visibleText = stripTags(decodedHtml);
+  const lowerHtml = sourceHtml.toLowerCase();
+  const visibleText = stripTags(sourceHtml);
   const lowerText = visibleText.toLowerCase();
   const headers = meta.headers || {};
   const isHttps = meta.isHttps !== undefined ? Boolean(meta.isHttps) : true;
@@ -272,22 +239,11 @@ function runChecksOnHtml(html, meta = {}) {
       weight: 6,
       status: meta.isLiveUrl
         ? (secHeadersPresent.length >= 4 && (responseMs || 0) < 3000 ? 'pass' : (secHeadersPresent.length >= 2 ? 'warn' : 'fail'))
-        : (sizeKb < 1800 ? 'pass' : 'warn'),
+        : (sizeKb < 500 ? 'pass' : 'warn'),
       detail: meta.isLiveUrl
         ? `Timp răspuns: ${responseMs} ms • HTML: ${sizeKb} KB • Antete OWASP (${secHeadersPresent.length}/6): ${secHeadersPresent.length ? secHeadersPresent.join(', ') : 'Niciunul detectat'}.`
-        : `Dimensiune fișier generat: ${sizeKb} KB (încărcare rapidă, fără scripturi terțe nesolicitate).`,
+        : `Dimensiune fișier generat: ${sizeKb} KB (încărcare instantă).`,
       fix: 'Activați antetele OWASP (HSTS, CSP, X-Content-Type-Options, X-Frame-Options, Referrer-Policy, Permissions-Policy).'
-    },
-    {
-      id: 'sans_ai',
-      category: 'Anti-AI (Sans AI)',
-      title: 'Protecție conținut împotriva scraperelor AI (Font PUA Sans AI)',
-      weight: 5,
-      status: hasSansAiFont ? 'pass' : 'warn',
-      detail: hasSansAiFont
-        ? 'Activă! Textul vizibil din HTML este codificat PUA — lizibil pentru oameni, ilizibil pentru boții AI.'
-        : 'Site-ul afișează text simplu (neprotejat împotriva colectării automate AI).',
-      fix: 'Generați site-ul cu Atelierul Web (Sans AI Edition) pentru protecție automată.'
     }
   ];
 

@@ -1,0 +1,945 @@
+// Modul Split VÂNZARE & GESTIONARE — Ofertare Automată Țintită, Brand Matcher & Administrare Clienți Activi
+document.addEventListener('DOMContentLoaded', () => {
+  let salesCatalog = { services: [], packages: [] };
+  let clientsList = [];
+  let selectedClientId = null;
+  let activeMode = 'vanzare'; // 'vanzare' | 'gestionare'
+
+  // Stare Studio Ofertare Automată
+  const pitchState = {
+    lead: null,
+    brand: null,
+    diagnosis: null,
+    photos: [],
+    accentColor: '#181818',
+    themeId: 'editorial-minimalist',
+    selectedServiceIds: new Set(),
+    lastResult: null
+  };
+
+  function esc(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function toast(msg, type = 'info') {
+    if (window.AtelierBridge && window.AtelierBridge.showToast) {
+      window.AtelierBridge.showToast(msg, type);
+    }
+  }
+
+  async function apiJson(url, opts = {}) {
+    const res = await fetch(url, {
+      headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) },
+      ...opts
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.success === false) {
+      throw new Error(data.error || `HTTP ${res.status}`);
+    }
+    return data;
+  }
+
+  function getAgencyProfile() {
+    try {
+      const saved = JSON.parse(localStorage.getItem('atelierul_web_agency_profile_v1') || '{}');
+      return {
+        denumire: saved.denumire || 'ATELIER WEB',
+        reprezentant: saved.reprezentant || 'Echipa Atelier Web',
+        telefon: saved.telefon || '',
+        email: saved.email || 'contact@atelierulweb.ro'
+      };
+    } catch {
+      return { denumire: 'ATELIER WEB', reprezentant: 'Echipa Atelier Web', telefon: '', email: 'contact@atelierulweb.ro' };
+    }
+  }
+
+  // =========================================================================
+  // 1. COMUTATOR SPLIT: 01 / VÂNZARE  vs  02 / GESTIONARE
+  // =========================================================================
+  const VANZARE_MODULES = new Set(['leads', 'pitch']);
+  const GESTIONARE_MODULES = new Set(['clients', 'builder', 'docs', 'catalog']);
+  const lastModuleByMode = { vanzare: 'leads', gestionare: 'clients' };
+
+  function setSplitMode(mode, switchToDefaultModule = true) {
+    activeMode = mode === 'gestionare' ? 'gestionare' : 'vanzare';
+    document.querySelectorAll('.split-pillar-btn').forEach(btn => {
+      const isAct = btn.dataset.pillar === activeMode;
+      btn.classList.toggle('active', isAct);
+      btn.setAttribute('aria-pressed', isAct ? 'true' : 'false');
+    });
+    document.querySelectorAll('.rail-nav-group').forEach(grp => {
+      grp.classList.toggle('active', grp.dataset.pillarGroup === activeMode);
+    });
+    const modeTitleEl = document.getElementById('activePillarHeading');
+    if (modeTitleEl) {
+      modeTitleEl.textContent = activeMode === 'vanzare' ? '01 / VÂNZARE — PIPELINE & OFERTARE' : '02 / GESTIONARE — CLIENȚI & LIVRARE';
+    }
+    if (switchToDefaultModule && window.AtelierBridge) {
+      window.AtelierBridge.switchModule(lastModuleByMode[activeMode]);
+    }
+  }
+
+  document.querySelectorAll('.split-pillar-btn').forEach(btn => {
+    btn.addEventListener('click', () => setSplitMode(btn.dataset.pillar, true));
+  });
+
+  // Legăm și butoanele din sub-meniu ale noilor module (#view-pitch și #view-clients)
+  document.querySelectorAll('.module-btn[data-module="pitch"], .module-btn[data-module="clients"]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (window.AtelierBridge) window.AtelierBridge.switchModule(btn.dataset.module);
+    });
+  });
+
+  window.addEventListener('atelier:module-changed', (e) => {
+    const mod = e.detail && e.detail.module;
+    if (!mod) return;
+    if (VANZARE_MODULES.has(mod)) {
+      lastModuleByMode.vanzare = mod;
+      if (activeMode !== 'vanzare') setSplitMode('vanzare', false);
+    } else if (GESTIONARE_MODULES.has(mod)) {
+      lastModuleByMode.gestionare = mod;
+      if (activeMode !== 'gestionare') setSplitMode('gestionare', false);
+    } else {
+      lastModuleByMode[activeMode] = mod;
+    }
+    if (mod === 'pitch') populatePitchLeadDropdown();
+    if (mod === 'clients') loadClients();
+  });
+
+  // Deschidere Ofertare Automată din tabelul de lead-uri
+  window.addEventListener('atelier:open-pitch', (e) => {
+    const lead = e.detail && e.detail.lead;
+    setSplitMode('vanzare', false);
+    if (window.AtelierBridge) window.AtelierBridge.switchModule('pitch');
+    if (lead) loadLeadIntoPitch(lead);
+  });
+
+  // Convertire 1-click Lead Câștigat → Client Activ în GESTIONARE
+  window.addEventListener('atelier:convert-lead', async (e) => {
+    const lead = e.detail && e.detail.lead;
+    if (!lead) return;
+    if (!confirm(`Marchezi „${lead.numeFirma}” ca VÂNDUT și îl muți în modulul GESTIONARE Clienți?`)) return;
+    try {
+      const data = await apiJson(`/api/leads/${encodeURIComponent(lead.id)}/convert`, {
+        method: 'POST',
+        body: JSON.stringify({})
+      });
+      toast(`Felicitări! ${lead.numeFirma} este acum Client Activ în Gestionare.`, 'success');
+      if (window.AtelierBridge) await window.AtelierBridge.loadLeads();
+      await loadClients();
+      selectedClientId = data.client ? data.client.id : null;
+      setSplitMode('gestionare', false);
+      if (window.AtelierBridge) window.AtelierBridge.switchModule('clients');
+      renderClientsView();
+    } catch (err) {
+      toast('Eroare la convertire: ' + err.message, 'error');
+    }
+  });
+
+  window.addEventListener('atelier:leads-loaded', () => {
+    populatePitchLeadDropdown();
+  });
+
+  // =========================================================================
+  // 2. MODUL VÂNZARE — OFERTARE AUTOMATĂ & BRAND MATCHER (#view-pitch)
+  // =========================================================================
+  async function loadSalesCatalog() {
+    try {
+      const data = await apiJson('/api/sales/catalog');
+      salesCatalog.services = data.services || [];
+      salesCatalog.packages = data.packages || [];
+      renderPitchServicesPicker();
+    } catch {}
+  }
+
+  function populatePitchLeadDropdown() {
+    const sel = document.getElementById('pitchLeadSelect');
+    if (!sel) return;
+    const leads = window.AtelierBridge ? window.AtelierBridge.getLeads() : [];
+    const currentVal = sel.value;
+    sel.innerHTML = `<option value="">— Selectează o firmă din CRM (${leads.length} disponibile) —</option>` +
+      leads.map(l => `<option value="${esc(l.id)}">${esc(l.numeFirma)} · ${esc(l.localitate || l.judet)} (${l.winScore || 68}%)</option>`).join('');
+    if (currentVal && leads.some(l => l.id === currentVal)) sel.value = currentVal;
+  }
+
+  async function loadLeadIntoPitch(lead) {
+    pitchState.lead = { ...lead };
+    pitchState.brand = null;
+    pitchState.photos = Array.isArray(lead.photos) ? [...lead.photos] : [];
+    pitchState.lastResult = null;
+
+    const sel = document.getElementById('pitchLeadSelect');
+    if (sel && lead.id) sel.value = lead.id;
+
+    const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
+    setVal('pitchFirmName', lead.numeFirma);
+    setVal('pitchFirmDomain', lead.domeniu);
+    setVal('pitchFirmCity', lead.localitate || lead.judet);
+    setVal('pitchFirmPhone', lead.telefon);
+    setVal('pitchFirmWebsite', lead.websiteUrl || '');
+    setVal('pitchFirmCui', lead.cui || '');
+    setVal('pitchCustomNote', '');
+
+    try {
+      const res = await apiJson('/api/sales/diagnose', {
+        method: 'POST',
+        body: JSON.stringify({ lead })
+      });
+      pitchState.diagnosis = res.diagnosis;
+      pitchState.accentColor = lead.brandAccent || res.diagnosis.recommendedAccent || '#181818';
+      pitchState.themeId = res.diagnosis.recommendedThemeId || 'editorial-minimalist';
+      pitchState.selectedServiceIds = new Set((res.diagnosis.recommendedServices || []).map(s => s.id));
+    } catch {
+      pitchState.diagnosis = null;
+    }
+
+    syncPitchControls();
+    renderPitchDiagnosis();
+    renderPitchServicesPicker();
+    renderPitchPhotos();
+    const outBox = document.getElementById('pitchOutputArea');
+    if (outBox) {
+      outBox.innerHTML = '<div class="empty-state"><p>Materialele vor apărea aici după ce apeși <strong>„Generează Pachet Complet”</strong>.</p></div>';
+    }
+  }
+
+  function syncPitchControls() {
+    const colEl = document.getElementById('pitchAccentColor');
+    const hexEl = document.getElementById('pitchAccentHex');
+    const themeEl = document.getElementById('pitchThemeSelect');
+    if (colEl) colEl.value = /^#[0-9a-f]{6}$/i.test(pitchState.accentColor) ? pitchState.accentColor : '#181818';
+    if (hexEl) hexEl.value = colEl ? colEl.value : '#181818';
+    if (themeEl) themeEl.value = pitchState.themeId || 'editorial-minimalist';
+  }
+
+  function renderPitchDiagnosis() {
+    const box = document.getElementById('pitchDiagnosisCard');
+    if (!box) return;
+    const d = pitchState.diagnosis;
+    if (!d) {
+      box.innerHTML = '<div class="empty-state"><p>Selectează o firmă din CRM pentru diagnoza automată a ofertei și scorul de câștig.</p></div>';
+      return;
+    }
+    const brandAuditHtml = pitchState.brand && pitchState.brand.audit
+      ? `<div class="diag-audit-pill">Audit live site: <strong>${pitchState.brand.audit.score}/100</strong> (${esc(pitchState.brand.audit.verdict)})</div>`
+      : '';
+    box.innerHTML = `
+      <div class="diag-top">
+        <div>
+          <span class="micro-eyebrow">DIAGNOZĂ AUTOMATĂ &amp; PROBABILITATE</span>
+          <h4>${esc(d.recommendedPackage)}</h4>
+        </div>
+        <div class="diag-score-box">
+          <strong>${d.score}%</strong>
+          <span>${esc(d.priority)}</span>
+        </div>
+      </div>
+      ${brandAuditHtml}
+      <p class="diag-roi">${esc(d.roiHeadline)}</p>
+      <ul class="diag-pains">
+        ${(d.painPoints || []).map(p => `<li>${esc(p)}</li>`).join('')}
+      </ul>
+    `;
+  }
+
+  function renderPitchServicesPicker() {
+    const box = document.getElementById('pitchServicesPicker');
+    if (!box) return;
+    if (!salesCatalog.services.length) return;
+    let totalOne = 0;
+    let totalMrr = 0;
+    box.innerHTML = salesCatalog.services.map(s => {
+      const checked = pitchState.selectedServiceIds.has(s.id);
+      if (checked) {
+        totalOne += Number(s.oneTime) || 0;
+        totalMrr += Number(s.mrr) || 0;
+      }
+      return `
+        <label class="pitch-srv-item ${checked ? 'checked' : ''}">
+          <input type="checkbox" data-pitch-srv="${esc(s.id)}" ${checked ? 'checked' : ''} />
+          <div class="pitch-srv-info">
+            <strong>${esc(s.name)}</strong>
+            <small>${esc(s.desc)}</small>
+          </div>
+          <span class="pitch-srv-price">${s.oneTime ? `${s.oneTime.toLocaleString('ro-RO')} LEI` : `${s.mrr} LEI/lună`}</span>
+        </label>
+      `;
+    }).join('');
+
+    const totEl = document.getElementById('pitchLiveTotals');
+    if (totEl) {
+      totEl.innerHTML = `<span>Plată unică: <strong>${totalOne.toLocaleString('ro-RO')} LEI</strong></span> · <span>Lunar (opțional): <strong>${totalMrr.toLocaleString('ro-RO')} LEI / lună</strong></span>`;
+    }
+
+    box.querySelectorAll('[data-pitch-srv]').forEach(chk => {
+      chk.addEventListener('change', () => {
+        if (chk.checked) pitchState.selectedServiceIds.add(chk.dataset.pitchSrv);
+        else pitchState.selectedServiceIds.delete(chk.dataset.pitchSrv);
+        renderPitchServicesPicker();
+      });
+    });
+  }
+
+  function renderPitchPhotos() {
+    const box = document.getElementById('pitchPhotosGrid');
+    if (!box) return;
+    if (!pitchState.photos.length) {
+      box.innerHTML = '<div class="small-note">Nicio poză încărcată. Poți extrage automat pozele de pe site-ul existent al firmei sau încărca poze ale locației (Google Maps / Facebook) pentru a le integra în Demo &amp; Ofertă.</div>';
+      return;
+    }
+    box.innerHTML = pitchState.photos.map((src, idx) => `
+      <div class="pitch-photo-thumb">
+        <img src="${esc(src)}" alt="Foto ${idx + 1}" />
+        <button type="button" data-rm-pitch-photo="${idx}" title="Elimină">×</button>
+      </div>
+    `).join('');
+    box.querySelectorAll('[data-rm-pitch-photo]').forEach(b => {
+      b.addEventListener('click', () => {
+        pitchState.photos.splice(Number(b.dataset.rmPitchPhoto), 1);
+        renderPitchPhotos();
+      });
+    });
+  }
+
+  function renderBrandSwatches(palette = []) {
+    const box = document.getElementById('pitchExtractedSwatches');
+    if (!box) return;
+    if (!palette.length) {
+      box.innerHTML = '';
+      return;
+    }
+    box.innerHTML = '<span class="small-note">Culori detectate pe site:</span> ' + palette.map(hex =>
+      `<button type="button" class="swatch-pick" style="background:${esc(hex)}" data-pick-hex="${esc(hex)}" title="Folosește ${esc(hex)}"></button>`
+    ).join('');
+    box.querySelectorAll('[data-pick-hex]').forEach(b => {
+      b.addEventListener('click', () => {
+        pitchState.accentColor = b.dataset.pickHex;
+        syncPitchControls();
+        toast(`Culoare brand aplicată: ${pitchState.accentColor}`, 'success');
+      });
+    });
+  }
+
+  function collectPitchLeadObject() {
+    const base = pitchState.lead ? { ...pitchState.lead } : {};
+    base.numeFirma = (document.getElementById('pitchFirmName')?.value || '').trim();
+    base.domeniu = (document.getElementById('pitchFirmDomain')?.value || '').trim();
+    base.localitate = (document.getElementById('pitchFirmCity')?.value || '').trim();
+    base.telefon = (document.getElementById('pitchFirmPhone')?.value || '').trim();
+    base.websiteUrl = (document.getElementById('pitchFirmWebsite')?.value || '').trim();
+    base.cui = (document.getElementById('pitchFirmCui')?.value || '').trim();
+    return base;
+  }
+
+  function renderPitchOutput(data) {
+    const box = document.getElementById('pitchOutputArea');
+    if (!box) return;
+    const o = data.outreach || {};
+    box.innerHTML = `
+      <div class="pitch-ready-banner">
+        <div>
+          <span class="micro-eyebrow">PACHET PERSONALIZAT GENERAT &amp; SALVAT ÎN CRM</span>
+          <h4>Materiale pregătite pentru ${esc(data.offer?.numeFirma || 'Client')}</h4>
+        </div>
+        <div class="pitch-ready-links">
+          <a class="btn btn-primary" href="${esc(data.offerUrl)}" target="_blank" rel="noopener">↗ Deschide Ofertă / PDF</a>
+          ${data.demoAbsUrl ? `<a class="btn btn-secondary" href="${esc(data.demoAbsUrl)}" target="_blank" rel="noopener">↗ Deschide Demo Site</a>` : ''}
+          ${o.whatsappLink ? `<a class="btn btn-outline-win" href="${esc(o.whatsappLink)}" target="_blank" rel="noopener">Trimite pe WhatsApp →</a>` : ''}
+        </div>
+      </div>
+
+      <div class="outreach-tabs" role="tablist">
+        <button type="button" class="outreach-tab active" data-otab="wa">WhatsApp</button>
+        <button type="button" class="outreach-tab" data-otab="email">Email</button>
+        <button type="button" class="outreach-tab" data-otab="call">Script Apel 60s &amp; Obiecții</button>
+        <button type="button" class="outreach-tab" data-otab="followup">Secvență Follow-up (Z2/Z5/Z10)</button>
+      </div>
+
+      <div class="outreach-pane active" id="otab-wa">
+        <textarea class="outreach-text" id="outreachWaText" rows="7">${esc(o.whatsappText || '')}</textarea>
+        <div class="outreach-actions">
+          <button type="button" class="btn btn-secondary btn-sm" data-copy-el="outreachWaText">Copiază mesaj WhatsApp</button>
+          ${o.whatsappLink ? `<a class="btn btn-primary btn-sm" href="${esc(o.whatsappLink)}" target="_blank" rel="noopener">Deschide direct în WhatsApp →</a>` : ''}
+        </div>
+      </div>
+
+      <div class="outreach-pane" id="otab-email">
+        <div class="field"><label>Subiect Email</label><input type="text" id="outreachEmailSubj" value="${esc(o.emailSubject || '')}" /></div>
+        <div class="field"><label>Text Email</label><textarea class="outreach-text" id="outreachEmailBody" rows="8">${esc(o.emailBody || '')}</textarea></div>
+        <div class="outreach-actions">
+          <button type="button" class="btn btn-secondary btn-sm" data-copy-el="outreachEmailSubj">Copiază subiect</button>
+          <button type="button" class="btn btn-primary btn-sm" data-copy-el="outreachEmailBody">Copiază text email</button>
+        </div>
+      </div>
+
+      <div class="outreach-pane" id="otab-call">
+        <textarea class="outreach-text" id="outreachCallText" rows="7">${esc(o.callScript || '')}</textarea>
+        <div class="objections-list">
+          ${(o.objections || []).map(obj => `
+            <div class="obj-card">
+              <strong>${esc(obj.q)}</strong>
+              <p>${esc(obj.a)}</p>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+
+      <div class="outreach-pane" id="otab-followup">
+        <div class="followups-list">
+          ${(o.followUps || []).map((f, idx) => `
+            <div class="fu-card">
+              <div class="fu-head"><strong>${esc(f.day)}</strong><span>${esc(f.channel)}</span></div>
+              <textarea class="outreach-text" id="fuText_${idx}" rows="3">${esc(f.text)}</textarea>
+              <button type="button" class="btn btn-ghost btn-sm" data-copy-el="fuText_${idx}">Copiază</button>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+
+    box.querySelectorAll('.outreach-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        const target = tab.dataset.otab;
+        box.querySelectorAll('.outreach-tab').forEach(t => t.classList.toggle('active', t === tab));
+        box.querySelectorAll('.outreach-pane').forEach(p => p.classList.toggle('active', p.id === `otab-${target}`));
+      });
+    });
+
+    box.querySelectorAll('[data-copy-el]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const el = document.getElementById(btn.dataset.copyEl);
+        if (!el) return;
+        try {
+          await navigator.clipboard.writeText(el.value);
+          toast('Copiat în clipboard!', 'success');
+        } catch {
+          el.select();
+          document.execCommand('copy');
+          toast('Copiat!', 'success');
+        }
+      });
+    });
+  }
+
+  function bindPitchEvents() {
+    const sel = document.getElementById('pitchLeadSelect');
+    if (sel) {
+      sel.addEventListener('change', () => {
+        const leads = window.AtelierBridge ? window.AtelierBridge.getLeads() : [];
+        const lead = leads.find(l => l.id === sel.value);
+        if (lead) loadLeadIntoPitch(lead);
+      });
+    }
+
+    const colEl = document.getElementById('pitchAccentColor');
+    const hexEl = document.getElementById('pitchAccentHex');
+    const themeEl = document.getElementById('pitchThemeSelect');
+    if (colEl) {
+      colEl.addEventListener('input', () => {
+        pitchState.accentColor = colEl.value;
+        if (hexEl) hexEl.value = colEl.value;
+      });
+    }
+    if (hexEl) {
+      hexEl.addEventListener('input', () => {
+        if (/^#[0-9a-f]{6}$/i.test(hexEl.value)) {
+          pitchState.accentColor = hexEl.value;
+          if (colEl) colEl.value = hexEl.value;
+        }
+      });
+    }
+    if (themeEl) {
+      themeEl.addEventListener('change', () => { pitchState.themeId = themeEl.value; });
+    }
+
+    // Extragere Brand / Culori / Poze / Audit din site-ul existent al firmei
+    const btnExtract = document.getElementById('btnExtractBrand');
+    if (btnExtract) {
+      btnExtract.addEventListener('click', async () => {
+        const url = (document.getElementById('pitchFirmWebsite')?.value || '').trim();
+        if (!url) return toast('Introdu mai întâi adresa site-ului existent al firmei.', 'error');
+        btnExtract.disabled = true;
+        btnExtract.textContent = 'Se analizează...';
+        try {
+          const data = await apiJson('/api/sales/extract-brand', {
+            method: 'POST',
+            body: JSON.stringify({ url })
+          });
+          pitchState.brand = data.brand;
+          if (data.brand.primaryColor) pitchState.accentColor = data.brand.primaryColor;
+          if (Array.isArray(data.brand.photos) && data.brand.photos.length) {
+            pitchState.photos = [...new Set([...data.brand.photos, ...pitchState.photos])].slice(0, 6);
+          }
+          if (data.brand.phoneFound && !document.getElementById('pitchFirmPhone').value) {
+            document.getElementById('pitchFirmPhone').value = data.brand.phoneFound;
+          }
+          // Re-rulează diagnoza incluzând scorul de audit live
+          const leadObj = collectPitchLeadObject();
+          const diagRes = await apiJson('/api/sales/diagnose', {
+            method: 'POST',
+            body: JSON.stringify({ lead: leadObj, audit: data.brand.audit || null })
+          });
+          pitchState.diagnosis = diagRes.diagnosis;
+          pitchState.selectedServiceIds = new Set((diagRes.diagnosis.recommendedServices || []).map(s => s.id));
+
+          syncPitchControls();
+          renderBrandSwatches(data.brand.palette || []);
+          renderPitchDiagnosis();
+          renderPitchServicesPicker();
+          renderPitchPhotos();
+          toast(`Brand extras! ${data.brand.photos.length} poze + ${data.brand.palette.length} culori detectate.`, 'success');
+        } catch (err) {
+          toast('Eroare extragere brand: ' + err.message, 'error');
+        } finally {
+          btnExtract.disabled = false;
+          btnExtract.textContent = 'Scanează Site & Brand';
+        }
+      });
+    }
+
+    // Încărcare poze locale ale locației
+    const photoInput = document.getElementById('pitchPhotoUpload');
+    if (photoInput) {
+      photoInput.addEventListener('change', async (e) => {
+        const files = Array.from(e.target.files || []).slice(0, 6);
+        for (const f of files) {
+          try {
+            const dataUrl = await window.AtelierBridge.compressImageFile(f, 1100, 0.82);
+            pitchState.photos.push(dataUrl);
+          } catch {}
+        }
+        pitchState.photos = pitchState.photos.slice(0, 6);
+        renderPitchPhotos();
+        toast(`${files.length} poză(e) adăugată(e) pentru Demo & Ofertă.`, 'success');
+        e.target.value = '';
+      });
+    }
+
+    // Adăugare URL poză (ex. Google Maps / Facebook)
+    const btnAddPhotoUrl = document.getElementById('btnAddPitchPhotoUrl');
+    if (btnAddPhotoUrl) {
+      btnAddPhotoUrl.addEventListener('click', () => {
+        const inp = document.getElementById('pitchPhotoUrlInput');
+        const val = (inp?.value || '').trim();
+        if (!/^https?:\/\//i.test(val)) return toast('Introdu un link valid care începe cu https://', 'error');
+        pitchState.photos.push(val);
+        pitchState.photos = pitchState.photos.slice(0, 6);
+        inp.value = '';
+        renderPitchPhotos();
+      });
+    }
+
+    // GENERARE PACHET COMPLET (Demo Site + Ofertă Personalizată PDF + Kit Outreach)
+    const btnGen = document.getElementById('btnGenerateFullPitch');
+    if (btnGen) {
+      btnGen.addEventListener('click', async () => {
+        const leadObj = collectPitchLeadObject();
+        if (!leadObj.numeFirma) return toast('Selectează o firmă din CRM sau introdu numele firmei.', 'error');
+        const createDemo = document.getElementById('pitchIncludeDemo')?.checked !== false;
+
+        btnGen.disabled = true;
+        btnGen.textContent = 'Se generează materialele...';
+        try {
+          let demoUrl = leadObj.demoUrl || '';
+          if (createDemo && window.AtelierBridge) {
+            const pub = await window.AtelierBridge.publishDemoForLead(leadObj, {
+              themeId: pitchState.themeId,
+              accentColor: pitchState.accentColor,
+              photos: pitchState.photos,
+              logoUrl: pitchState.brand?.logoUrl || ''
+            });
+            if (pub && pub.publishedUrl) demoUrl = pub.publishedUrl;
+          }
+
+          const selectedServices = salesCatalog.services.filter(s => pitchState.selectedServiceIds.has(s.id));
+          const customNote = (document.getElementById('pitchCustomNote')?.value || '').trim();
+
+          const data = await apiJson('/api/sales/generate-offer', {
+            method: 'POST',
+            body: JSON.stringify({
+              lead: leadObj,
+              diagnosis: pitchState.diagnosis,
+              brand: pitchState.brand,
+              demoUrl,
+              agency: getAgencyProfile(),
+              photos: pitchState.photos,
+              accentColor: pitchState.accentColor,
+              selectedServices,
+              customNote
+            })
+          });
+
+          pitchState.lastResult = data;
+          renderPitchOutput(data);
+          if (window.AtelierBridge) await window.AtelierBridge.loadLeads();
+          toast(`Pachet complet generat pentru ${leadObj.numeFirma}!`, 'success');
+        } catch (err) {
+          toast('Eroare generare pachet: ' + err.message, 'error');
+        } finally {
+          btnGen.disabled = false;
+          btnGen.textContent = 'Generează Pachet Complet (Demo + Ofertă PDF + Scripturi) →';
+        }
+      });
+    }
+  }
+
+  // =========================================================================
+  // 3. MODUL GESTIONARE — CLIENȚI ACTIVI, SERVICII, MRR & SCADENȚE (#view-clients)
+  // =========================================================================
+  async function loadClients() {
+    try {
+      const data = await apiJson('/api/clients');
+      clientsList = data.clients || [];
+      const cntEl = document.getElementById('clientsNavCount');
+      if (cntEl) cntEl.textContent = String(clientsList.length);
+      if (!selectedClientId && clientsList.length) selectedClientId = clientsList[0].id;
+      renderClientsView();
+    } catch {}
+  }
+
+  function daysUntil(dateStr) {
+    if (!dateStr) return 999;
+    const diff = new Date(dateStr).getTime() - Date.now();
+    return Math.ceil(diff / 86400000);
+  }
+
+  function renderClientsView() {
+    const activeClients = clientsList.filter(c => c.statusClient !== 'Pauză');
+    const totalMrr = activeClients.reduce((s, c) => s + (Number(c.mrrValue) || 0), 0);
+    const totalOneTime = clientsList.reduce((s, c) => s + (Number(c.oneTimeValue) || 0), 0);
+    let expiringCount = 0;
+    clientsList.forEach(c => {
+      const r = c.renewals || {};
+      if ([r.domainExpiry, r.sslExpiry, r.hostingExpiry, r.nextBillingDate].some(d => daysUntil(d) <= 30)) {
+        expiringCount++;
+      }
+    });
+
+    const setT = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    setT('kpiClientsCount', String(activeClients.length));
+    setT('kpiClientsMrr', `${totalMrr.toLocaleString('ro-RO')} LEI`);
+    setT('kpiClientsOneTime', `${totalOneTime.toLocaleString('ro-RO')} LEI`);
+    setT('kpiClientsExpiring', String(expiringCount));
+
+    const listEl = document.getElementById('clientsListCol');
+    const detailEl = document.getElementById('clientDetailCol');
+    if (!listEl || !detailEl) return;
+
+    const q = (document.getElementById('clientSearchInput')?.value || '').trim().toLowerCase();
+    const filtered = clientsList.filter(c => !q || `${c.numeFirma} ${c.cui} ${c.domeniu} ${c.pachet}`.toLowerCase().includes(q));
+
+    if (!filtered.length) {
+      listEl.innerHTML = `
+        <div class="empty-state">
+          <p>Încă nu ai clienți activi în Gestionare.</p>
+          <p style="margin-top:8px">Apasă <strong>„✓ Client”</strong> pe un lead câștigat din <strong>01 / VÂNZARE</strong> sau apasă <strong>„+ Client Nou”</strong> mai sus.</p>
+        </div>`;
+      detailEl.innerHTML = '<div class="empty-state"><p>Selectează un client activ pentru a-i gestiona site-ul, conformitatea, automatizările, scadențele și contractele.</p></div>';
+      return;
+    }
+
+    listEl.innerHTML = filtered.map(c => {
+      const checks = Object.values(c.checklist || {});
+      const done = checks.filter(Boolean).length;
+      const pct = checks.length ? Math.round((done / checks.length) * 100) : 0;
+      const isSel = c.id === selectedClientId;
+      return `
+        <button type="button" class="client-list-item ${isSel ? 'active' : ''}" data-select-client="${esc(c.id)}">
+          <div class="cli-item-top">
+            <strong>${esc(c.numeFirma)}</strong>
+            <span class="cli-status-tag">${esc(c.statusClient || 'Activ')}</span>
+          </div>
+          <div class="cli-item-sub">${esc(c.pachet || 'Servicii digitale')}</div>
+          <div class="cli-item-meta">
+            <span>MRR: <strong>${(Number(c.mrrValue) || 0).toLocaleString('ro-RO')} LEI</strong></span>
+            <span>Livrare: ${pct}%</span>
+          </div>
+        </button>
+      `;
+    }).join('');
+
+    listEl.querySelectorAll('[data-select-client]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        selectedClientId = btn.dataset.selectClient;
+        renderClientsView();
+      });
+    });
+
+    const client = clientsList.find(c => c.id === selectedClientId) || filtered[0];
+    selectedClientId = client.id;
+    renderClientDetail(client, detailEl);
+  }
+
+  function renderClientDetail(c, container) {
+    const CHECK_LABELS = {
+      contractSemnat: 'Contract semnat',
+      avansIncasat: 'Avans / factură încasată',
+      materialePrimite: 'Logo, poze & texte primite',
+      sitePublicat: 'Site publicat pe domeniu',
+      gdprAnpcVerificat: 'Conformitate GDPR & ANPC SAL verificată',
+      cyber10Activat: 'Cybersecurity 10/10 (SSL/HSTS/SPF/Backup)',
+      seoLocalSetat: 'SEO Tehnic & Google Business setate',
+      automatizariTestate: 'Fluxuri automatizări testate cap-coadă'
+    };
+    const r = c.renewals || {};
+    const fmtAlert = (d) => {
+      const left = daysUntil(d);
+      if (left <= 7) return `<span class="due-badge critical">${left}z</span>`;
+      if (left <= 30) return `<span class="due-badge warn">${left}z</span>`;
+      return '';
+    };
+
+    container.innerHTML = `
+      <div class="cli-detail-head">
+        <div>
+          <span class="micro-eyebrow">FIȘĂ CLIENT ACTIV · ${esc(c.cui || 'FĂRĂ CUI')}</span>
+          <h3>${esc(c.numeFirma)}</h3>
+          <p class="cli-subline">${esc(c.domeniu || 'Servicii')} · ${esc(c.localitate || c.judet || '')} · Tel: ${esc(c.telefon || '—')}</p>
+        </div>
+        <div class="cli-quick-btns">
+          <button type="button" class="btn btn-secondary btn-sm" id="btnCliOpenBuilder">Constructor Site</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnCliOpenAudit">Audit Cyber/GDPR</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnCliOpenDocs">Acte &amp; Contracte</button>
+          ${c.offerUrl ? `<a class="btn btn-ghost btn-sm" href="${esc(c.offerUrl)}" target="_blank" rel="noopener">↗ Ofertă</a>` : ''}
+          ${c.demoUrl ? `<a class="btn btn-ghost btn-sm" href="${esc(c.demoUrl)}" target="_blank" rel="noopener">↗ Demo</a>` : ''}
+        </div>
+      </div>
+
+      <div class="cli-grid-two">
+        <div class="cli-panel">
+          <h4>Date Contractuale &amp; Abonament</h4>
+          <div class="field-row">
+            <div class="field">
+              <label>Status client</label>
+              <select id="cliEditStatus">
+                ${['Onboarding', 'Activ', 'Mentenanță', 'Pauză'].map(s => `<option ${c.statusClient === s ? 'selected' : ''}>${s}</option>`).join('')}
+              </select>
+            </div>
+            <div class="field">
+              <label>Website Live</label>
+              <input type="text" id="cliEditWeb" value="${esc(c.websiteUrl || '')}" placeholder="https://firma.ro" />
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label>Valoare One-Time (LEI)</label>
+              <input type="number" id="cliEditOne" value="${Number(c.oneTimeValue) || 0}" />
+            </div>
+            <div class="field">
+              <label>Abonament Lunar MRR (LEI)</label>
+              <input type="number" id="cliEditMrr" value="${Number(c.mrrValue) || 0}" />
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field"><label>Expirare Domeniu ${fmtAlert(r.domainExpiry)}</label><input type="date" id="cliExpDomain" value="${esc(r.domainExpiry || '')}" /></div>
+            <div class="field"><label>Expirare SSL ${fmtAlert(r.sslExpiry)}</label><input type="date" id="cliExpSsl" value="${esc(r.sslExpiry || '')}" /></div>
+          </div>
+          <div class="field-row">
+            <div class="field"><label>Expirare Hosting ${fmtAlert(r.hostingExpiry)}</label><input type="date" id="cliExpHost" value="${esc(r.hostingExpiry || '')}" /></div>
+            <div class="field"><label>Scadență Factură MRR ${fmtAlert(r.nextBillingDate)}</label><input type="date" id="cliExpBill" value="${esc(r.nextBillingDate || '')}" /></div>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" id="btnSaveClientMeta">Salvează datele clientului</button>
+        </div>
+
+        <div class="cli-panel">
+          <h4>Checklist Livrare &amp; Calitate 10/10</h4>
+          <div class="cli-checks-grid">
+            ${Object.entries(CHECK_LABELS).map(([k, lbl]) => `
+              <label class="cli-check-row">
+                <input type="checkbox" data-cli-chk="${k}" ${c.checklist && c.checklist[k] ? 'checked' : ''} />
+                <span>${esc(lbl)}</span>
+              </label>
+            `).join('')}
+          </div>
+        </div>
+      </div>
+
+      <div class="cli-panel" style="margin-top:14px">
+        <div class="block-head">
+          <h4>Servicii Contractate &amp; Upsell (${(c.services || []).length})</h4>
+          <div style="display:flex;gap:8px;align-items:center">
+            <select id="cliAddServiceSel" style="max-width:260px">
+              <option value="">+ Adaugă serviciu (Upsell)...</option>
+              ${salesCatalog.services.map(s => `<option value="${esc(s.id)}">${esc(s.name)} (${s.oneTime ? s.oneTime + ' LEI' : s.mrr + ' LEI/l'})</option>`).join('')}
+            </select>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnCliAddService">Adaugă</button>
+          </div>
+        </div>
+        <div class="cli-services-list">
+          ${(c.services || []).length ? (c.services || []).map((s, idx) => `
+            <div class="cli-srv-row">
+              <div>
+                <strong>${esc(s.name)}</strong>
+                <small>${esc(s.category || 'Serviciu')} · ${s.oneTime ? s.oneTime + ' LEI' : (s.mrr ? s.mrr + ' LEI/lună' : 'Inclus')}</small>
+              </div>
+              <select data-cli-srv-status="${idx}">
+                ${['De făcut', 'În lucru', 'Livrat', 'Activ lunar'].map(st => `<option ${s.status === st ? 'selected' : ''}>${st}</option>`).join('')}
+              </select>
+            </div>
+          `).join('') : '<p class="small-note">Niciun serviciu listat încă. Adaugă servicii din selectorul de mai sus.</p>'}
+        </div>
+      </div>
+
+      <div class="cli-panel" style="margin-top:14px">
+        <h4>Jurnal Activitate &amp; Note Echipă</h4>
+        <div style="display:flex;gap:8px;margin-bottom:10px">
+          <input type="text" id="cliNewLogInput" placeholder="Ex: Site publicat pe domeniu + activat reminder WhatsApp..." />
+          <button type="button" class="btn btn-secondary btn-sm" id="btnCliAddLog">Înregistrează</button>
+        </div>
+        <ul class="cli-log-list">
+          ${(c.activityLog || []).slice(0, 8).map(l => `<li><span>${new Date(l.at).toLocaleDateString('ro-RO')}</span> ${esc(l.text)}</li>`).join('')}
+        </ul>
+      </div>
+    `;
+
+    // Evenimente fișă client
+    document.getElementById('btnCliOpenBuilder')?.addEventListener('click', () => {
+      window.AtelierBridge.loadEntityIntoBuilder(c);
+      window.AtelierBridge.switchModule('builder');
+      toast(`Clientul ${c.numeFirma} încărcat în Constructor.`, 'success');
+    });
+    document.getElementById('btnCliOpenAudit')?.addEventListener('click', () => {
+      const inp = document.getElementById('auditUrlInput');
+      if (inp && (c.websiteUrl || c.demoUrl)) inp.value = c.websiteUrl || c.demoUrl;
+      window.AtelierBridge.switchModule('compliance');
+    });
+    document.getElementById('btnCliOpenDocs')?.addEventListener('click', () => {
+      window.AtelierBridge.loadEntityIntoBuilder(c);
+      window.AtelierBridge.switchModule('docs');
+      setTimeout(() => document.getElementById('btnDocPullFromBuilder')?.click(), 120);
+    });
+
+    document.getElementById('btnSaveClientMeta')?.addEventListener('click', async () => {
+      try {
+        await apiJson(`/api/clients/${encodeURIComponent(c.id)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            statusClient: document.getElementById('cliEditStatus').value,
+            websiteUrl: document.getElementById('cliEditWeb').value.trim(),
+            oneTimeValue: Number(document.getElementById('cliEditOne').value) || 0,
+            mrrValue: Number(document.getElementById('cliEditMrr').value) || 0,
+            renewals: {
+              domainExpiry: document.getElementById('cliExpDomain').value,
+              sslExpiry: document.getElementById('cliExpSsl').value,
+              hostingExpiry: document.getElementById('cliExpHost').value,
+              nextBillingDate: document.getElementById('cliExpBill').value
+            }
+          })
+        });
+        toast('Date client salvate!', 'success');
+        await loadClients();
+      } catch (err) {
+        toast('Eroare salvare: ' + err.message, 'error');
+      }
+    });
+
+    container.querySelectorAll('[data-cli-chk]').forEach(chk => {
+      chk.addEventListener('change', async () => {
+        const key = chk.dataset.cliChk;
+        c.checklist = c.checklist || {};
+        c.checklist[key] = chk.checked;
+        try {
+          await apiJson(`/api/clients/${encodeURIComponent(c.id)}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ checklist: { [key]: chk.checked } })
+          });
+          renderClientsView();
+        } catch {}
+      });
+    });
+
+    container.querySelectorAll('[data-cli-srv-status]').forEach(sel => {
+      sel.addEventListener('change', async () => {
+        const idx = Number(sel.dataset.cliSrvStatus);
+        if (c.services[idx]) c.services[idx].status = sel.value;
+        try {
+          await apiJson(`/api/clients/${encodeURIComponent(c.id)}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ services: c.services, logEntry: `Status serviciu „${c.services[idx].name}” → ${sel.value}` })
+          });
+          toast('Status serviciu actualizat.', 'success');
+          await loadClients();
+        } catch {}
+      });
+    });
+
+    document.getElementById('btnCliAddService')?.addEventListener('click', async () => {
+      const srvId = document.getElementById('cliAddServiceSel').value;
+      const srv = salesCatalog.services.find(s => s.id === srvId);
+      if (!srv) return;
+      const updated = [...(c.services || []), { id: srv.id, name: srv.name, category: srv.category, oneTime: srv.oneTime, mrr: srv.mrr, status: 'De făcut' }];
+      try {
+        await apiJson(`/api/clients/${encodeURIComponent(c.id)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            services: updated,
+            oneTimeValue: (Number(c.oneTimeValue) || 0) + (Number(srv.oneTime) || 0),
+            mrrValue: (Number(c.mrrValue) || 0) + (Number(srv.mrr) || 0),
+            logEntry: `Upsell adăugat: ${srv.name}`
+          })
+        });
+        toast(`Serviciu adăugat: ${srv.name}`, 'success');
+        await loadClients();
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    });
+
+    document.getElementById('btnCliAddLog')?.addEventListener('click', async () => {
+      const inp = document.getElementById('cliNewLogInput');
+      const txt = (inp?.value || '').trim();
+      if (!txt) return;
+      try {
+        await apiJson(`/api/clients/${encodeURIComponent(c.id)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ logEntry: txt })
+        });
+        inp.value = '';
+        await loadClients();
+      } catch {}
+    });
+  }
+
+  function bindClientsEvents() {
+    document.getElementById('clientSearchInput')?.addEventListener('input', renderClientsView);
+    const modal = document.getElementById('addClientModal');
+    document.getElementById('btnOpenAddClient')?.addEventListener('click', () => modal?.classList.remove('hidden'));
+    modal?.addEventListener('click', (e) => { if (e.target === modal) modal.classList.add('hidden'); });
+    document.getElementById('addClientForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payload = {
+        numeFirma: document.getElementById('newCliName').value.trim(),
+        cui: document.getElementById('newCliCui').value.trim(),
+        domeniu: document.getElementById('newCliDomain').value.trim(),
+        telefon: document.getElementById('newCliPhone').value.trim(),
+        websiteUrl: document.getElementById('newCliWeb').value.trim(),
+        pachet: document.getElementById('newCliPkg').value.trim(),
+        oneTimeValue: Number(document.getElementById('newCliOne').value) || 0,
+        mrrValue: Number(document.getElementById('newCliMrr').value) || 0
+      };
+      if (!payload.numeFirma) return;
+      try {
+        const res = await apiJson('/api/clients', { method: 'POST', body: JSON.stringify(payload) });
+        selectedClientId = res.client.id;
+        e.target.reset();
+        modal.classList.add('hidden');
+        await loadClients();
+        toast(`Client activ adăugat: ${payload.numeFirma}`, 'success');
+      } catch (err) {
+        toast('Eroare: ' + err.message, 'error');
+      }
+    });
+  }
+
+  // Inițializare Split Mode & module noi
+  bindPitchEvents();
+  bindClientsEvents();
+  loadSalesCatalog();
+  loadClients();
+  // Pornim pe 01 / VÂNZARE (Pipeline & Lead-uri) pentru un flux comercial imediat
+  setSplitMode('vanzare', true);
+});

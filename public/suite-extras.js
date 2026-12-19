@@ -443,9 +443,69 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // =========================================================================
-  // 5. CATALOG APLICAȚII & LICENȚE IMM (20 soluții)
+  // 5. CATALOG EXEMPLE AUTOMATIZĂRI + APLICAȚII & LICENȚE IMM (20 soluții)
   // =========================================================================
+  let allAutomationExamples = [];
+  let activeAutoCat = '';
+
+  function renderAutomationExamples() {
+    const grid = document.getElementById('catalogAutoExamplesGrid');
+    if (!grid) return;
+    const list = allAutomationExamples.length ? allAutomationExamples : (window.ATELIER_AUTOMATIONS || []);
+    const q = (document.getElementById('catalogSearchInput')?.value || '').trim().toLowerCase();
+
+    const filtered = list.filter(ex => {
+      if (activeAutoCat && ex.category !== activeAutoCat) return false;
+      if (!q) return true;
+      const hay = `${ex.title} ${ex.categoryLabel} ${ex.before} ${ex.after} ${ex.neverLost} ${ex.idealFor} ${ex.tool || ''}`.toLowerCase();
+      return hay.includes(q);
+    });
+
+    if (!filtered.length) {
+      grid.innerHTML = '<div class="empty-state"><p>Niciun exemplu de automatizare nu corespunde filtrului.</p></div>';
+      return;
+    }
+
+    grid.innerHTML = filtered.map(ex => `
+      <article class="auto-example-card">
+        <div class="catalog-card-top">
+          <span class="suite-badge badge-info">${esc(ex.categoryLabel)}</span>
+          <span class="suite-badge badge-ok">⏱️ ${esc(ex.timeSaved)}</span>
+        </div>
+        <h4>${esc(ex.title)}</h4>
+        <div class="auto-compare">
+          <div class="auto-before"><strong>Înainte (manual):</strong> ${esc(ex.before)}</div>
+          <div class="auto-after"><strong>După (automat):</strong> ${esc(ex.after)}</div>
+          <div class="auto-safe"><strong>✓ Nu mai pierzi info:</strong> ${esc(ex.neverLost)}</div>
+        </div>
+        <div class="auto-meta-line">
+          <span><strong>Ideal pt:</strong> ${esc(ex.idealFor)}</span>
+          ${ex.tool ? `<span class="hint">Tool: ${esc(ex.tool)}</span>` : ''}
+        </div>
+        <div class="auto-card-actions">
+          <button type="button" class="btn btn-secondary btn-sm" data-copy-auto="${esc(ex.id)}">📋 Copiază pt. client</button>
+          <span class="hint">${esc(ex.priceHint || '')}</span>
+        </div>
+      </article>
+    `).join('');
+
+    grid.querySelectorAll('[data-copy-auto]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const ex = list.find(x => x.id === btn.dataset.copyAuto);
+        if (!ex) return;
+        const msg = `⚡ Exemplu automatizare: ${ex.title}\n• Problema (înainte): ${ex.before}\n• Cum funcționează automat: ${ex.after}\n• Ce nu mai pierzi: ${ex.neverLost}\n• Timp economisit: ${ex.timeSaved} (${ex.priceHint})`;
+        try {
+          await navigator.clipboard.writeText(msg);
+          toast('Exemplul a fost copiat — îl poți lipi direct pe WhatsApp clientului!', 'success');
+        } catch {
+          toast('Nu s-a putut copia automat.');
+        }
+      });
+    });
+  }
+
   function renderCatalog() {
+    renderAutomationExamples();
     const grid = document.getElementById('catalogGrid');
     if (!grid) return;
     const q = (document.getElementById('catalogSearchInput')?.value || '').trim().toLowerCase();
@@ -454,7 +514,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const filtered = allCatalogApps.filter(a => {
       if (pil && a.pillar !== pil) return false;
       if (!q) return true;
-      const hay = `${a.name} ${a.pillar} ${a.replaces} ${(a.laws || []).join(' ')} ${a.license?.name || ''} ${a.license?.note || ''}`.toLowerCase();
+      const hay = `${a.name} ${a.pillar} ${a.replaces} ${(a.examples || []).join(' ')} ${(a.laws || []).join(' ')} ${a.license?.name || ''} ${a.license?.note || ''}`.toLowerCase();
       return hay.includes(q);
     });
 
@@ -465,6 +525,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     grid.innerHTML = filtered.map(a => {
       const isWarn = a.license && a.license.status === 'atentie';
+      const examplesBlock = (a.examples && a.examples.length)
+        ? `<div class="catalog-examples-box"><strong>⚡ Exemple concrete:</strong><ul>${a.examples.map(e => `<li>${esc(e)}</li>`).join('')}</ul></div>`
+        : '';
       return `
         <article class="catalog-card">
           <div class="catalog-card-top">
@@ -473,10 +536,11 @@ document.addEventListener('DOMContentLoaded', () => {
           </div>
           <h3>${esc(a.name)}</h3>
           <p class="catalog-replaces"><strong>Înlocuiește:</strong> ${esc(a.replaces || '—')}</p>
+          ${examplesBlock}
           <p class="catalog-lic-note">${esc(a.license?.note || '')}</p>
           <div class="catalog-laws">${(a.laws || []).map(l => `<span class="law-chip">${esc(l)}</span>`).join('')}</div>
           <details class="catalog-more">
-            <summary>Clauze contract & Checklist Go-Live</summary>
+            <summary>Clauze contract &amp; Checklist Go-Live</summary>
             <div class="catalog-more-body">
               <p><strong>Date prelucrate:</strong> ${esc(a.data || '')}</p>
               <p><strong>Păstrare date:</strong> ${esc(a.retention || '')}</p>
@@ -493,9 +557,21 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const res = await apiJson('/api/catalog');
       allCatalogApps = res.apps || [];
+      allAutomationExamples = res.automationExamples || window.ATELIER_AUTOMATIONS || [];
       renderCatalog();
-    } catch { /* ignore */ }
+    } catch {
+      allAutomationExamples = window.ATELIER_AUTOMATIONS || [];
+      renderAutomationExamples();
+    }
   }
+
+  document.getElementById('autoCategoryFilters')?.querySelectorAll('[data-auto-cat]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      activeAutoCat = btn.dataset.autoCat || '';
+      document.querySelectorAll('#autoCategoryFilters [data-auto-cat]').forEach(b => b.classList.toggle('active', b === btn));
+      renderAutomationExamples();
+    });
+  });
 
   document.getElementById('catalogSearchInput')?.addEventListener('input', renderCatalog);
   document.getElementById('catalogPillarFilter')?.addEventListener('change', renderCatalog);

@@ -13,20 +13,6 @@ document.addEventListener('DOMContentLoaded', () => {
   let lastGeneratedHtml = '';
   let lastAuditReport = null;
   let previewTimer = null;
-  let xrayMode = false;
-  let inlineSansAiFontCss = '';
-
-  async function ensureInlineFontCss() {
-    if (inlineSansAiFontCss) return inlineSansAiFontCss;
-    try {
-      const res = await fetch('/api/sans-ai/font-bundle');
-      const data = await res.json();
-      if (data && data.ok && data.css) {
-        inlineSansAiFontCss = data.css;
-      }
-    } catch {}
-    return inlineSansAiFontCss;
-  }
 
   const IMM_COMPLIANCE_ITEMS = [
     { id: 'c_gdpr_doc', text: 'Documentație GDPR internă & informare clienți / angajați' },
@@ -213,16 +199,19 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function switchModule(modName) {
-    els.moduleBtns.forEach(b => {
+    document.querySelectorAll('.module-btn').forEach(b => {
       const active = b.dataset.module === modName;
       b.classList.toggle('active', active);
       b.setAttribute('aria-selected', active ? 'true' : 'false');
     });
-    els.moduleViews.forEach(v => {
+    document.querySelectorAll('.module-view').forEach(v => {
       v.classList.toggle('active', v.id === `view-${modName}`);
     });
+    const builderTopActions = document.getElementById('builderTopActions');
+    if (builderTopActions) builderTopActions.classList.toggle('is-builder-active', modName === 'builder');
     if (modName === 'compliance') loadRecentAudits();
     if (modName === 'leads') loadLeads();
+    window.dispatchEvent(new CustomEvent('atelier:module-changed', { detail: { module: modName } }));
   }
 
   function saveDraft() {
@@ -273,7 +262,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     els.industryPresets.querySelectorAll('.preset-chip').forEach(btn => {
       btn.addEventListener('click', () => {
-        const presetObj = window.ATELIER_PRESETS.find(p => p.id === btn.dataset.preset);
         const fresh = createDefaultConfig(btn.dataset.preset);
         fresh.employeeName = state.employeeName;
         state = fresh;
@@ -281,7 +269,7 @@ document.addEventListener('DOMContentLoaded', () => {
         currentPublishedUrl = null;
         syncFormFromState();
         markDirty();
-        showToast(`Șablon „${presetObj ? presetObj.label : btn.dataset.preset}” aplicat!`);
+        showToast(`Șablon „${btn.textContent.trim()}” aplicat!`);
       });
     });
   }
@@ -548,7 +536,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function updatePreview() {
-    lastGeneratedHtml = window.generateSiteHtml(state, { xrayMode });
+    lastGeneratedHtml = window.generateSiteHtml(state);
     els.previewFrame.srcdoc = lastGeneratedHtml;
 
     const theme = window.ATELIER_THEMES.find(t => t.id === state.themeId) || window.ATELIER_THEMES[0];
@@ -605,14 +593,13 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
     updatePreview();
-    const cleanPublishHtml = window.generateSiteHtml(state, { xrayMode: false });
 
     if (serverAvailable) {
       try {
         const res = await fetch('/api/projects', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ id: currentProjectId, config: state, html: cleanPublishHtml })
+          body: JSON.stringify({ id: currentProjectId, config: state, html: lastGeneratedHtml })
         });
         const data = await res.json();
         if (!res.ok || !data.success) throw new Error(data.error || 'Eroare la salvare');
@@ -875,8 +862,9 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!res.ok) return;
       const data = await res.json();
       leadsList = data.leads || [];
-      els.leadsNavCount.textContent = String(leadsList.length);
+      if (els.leadsNavCount) els.leadsNavCount.textContent = String(leadsList.length);
       renderLeadsTable();
+      window.dispatchEvent(new CustomEvent('atelier:leads-loaded', { detail: { leads: leadsList } }));
     } catch {}
   }
 
@@ -884,38 +872,81 @@ document.addEventListener('DOMContentLoaded', () => {
     const q = (els.leadSearchInput.value || '').trim().toLowerCase();
     const county = els.leadCountyFilter.value;
     const status = els.leadStatusFilter.value;
+    const priorityEl = document.getElementById('leadPriorityFilter');
+    const priorityFilter = priorityEl ? priorityEl.value : '';
+    const todayIso = new Date().toISOString().slice(0, 10);
+
+    // KPI-uri Pipeline
+    const kpiTotal = document.getElementById('kpiLeadsTotal');
+    const kpiValue = document.getElementById('kpiPipelineValue');
+    const kpiHot = document.getElementById('kpiHotLeads');
+    const kpiFollow = document.getElementById('kpiFollowUpToday');
+    if (kpiTotal) {
+      const openLeads = leadsList.filter(l => l.statusLead !== 'Client' && l.statusLead !== 'Refuzat');
+      const totalVal = openLeads.reduce((s, l) => s + (Number(l.estimatedOneTime) || 1900), 0);
+      const hotCount = openLeads.filter(l => (Number(l.winScore) || 0) >= 80 || l.statusLead === 'Interesat').length;
+      const followCount = openLeads.filter(l => l.nextFollowUp && l.nextFollowUp <= todayIso).length;
+      kpiTotal.textContent = String(leadsList.length);
+      if (kpiValue) kpiValue.textContent = `${totalVal.toLocaleString('ro-RO')} LEI`;
+      if (kpiHot) kpiHot.textContent = String(hotCount);
+      if (kpiFollow) kpiFollow.textContent = String(followCount);
+    }
 
     const filtered = leadsList.filter(l => {
       if (county && l.judet !== county) return false;
       if (status && l.statusLead !== status) return false;
+      if (priorityFilter === 'Fierbinte' && (Number(l.winScore) || 0) < 80) return false;
+      if (priorityFilter === 'FollowUp' && (!l.nextFollowUp || l.nextFollowUp > todayIso)) return false;
+      if (priorityFilter === 'FaraSite' && l.websiteUrl) return false;
       if (q) {
-        const hay = `${l.numeFirma} ${l.domeniu} ${l.telefon} ${l.adresa} ${l.localitate} ${l.judet}`.toLowerCase();
+        const hay = `${l.numeFirma} ${l.domeniu} ${l.telefon} ${l.adresa} ${l.localitate} ${l.judet} ${l.recommendedPackage || ''} ${l.cui || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
-    });
+    }).sort((a, b) => (Number(b.winScore) || 0) - (Number(a.winScore) || 0));
 
     els.leadsSummaryStats.textContent = `${filtered.length} din ${leadsList.length} firme`;
 
     if (!filtered.length) {
-      els.leadsTableBody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:28px;color:#94a3b8">Nicio firmă găsită pentru filtrele alese.</td></tr>';
+      els.leadsTableBody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:32px;color:#78736c">Nicio firmă găsită pentru filtrele alese.</td></tr>';
       return;
     }
 
-    const statuses = ['De sunat', 'Contactat', 'Site Trimis', 'Interesat', 'Client', 'Refuzat'];
+    const statuses = ['De sunat', 'Ofertă Pregătită', 'Ofertă Trimisă', 'Contactat', 'Site Trimis', 'Follow-up', 'Interesat', 'Client', 'Refuzat'];
     els.leadsTableBody.innerHTML = filtered.map(l => {
       const digits = String(l.telefon || '').replace(/[^\d]/g, '');
       const waNum = digits.startsWith('0') ? '4' + digits : digits;
-      const waMsg = encodeURIComponent(`Bună ziua! Sunt de la Atelierul Web. Am observat că ${l.numeFirma} nu are încă un site web propriu și v-am pregătit o propunere simplă de prezentare + programări/WhatsApp. Vi-o pot trimite să aruncați o privire?`);
+      const waMsg = encodeURIComponent(`Bună ziua! Sunt de la Atelier Web. Am pregătit o propunere dedicată pentru ${l.numeFirma} (${l.localitate || l.judet}). Vi-o pot trimite să aruncați o privire 2 minute?`);
+      const score = Number(l.winScore) || 68;
+      const estLei = Number(l.estimatedOneTime) || 1900;
+      const estMrr = Number(l.estimatedMrr) || 350;
+      const pkgLabel = l.recommendedPackage || 'Pachet Start Local';
+      const scoreCls = score >= 80 ? 'score-hot' : score >= 65 ? 'score-warm' : 'score-mid';
+      const isDue = l.nextFollowUp && l.nextFollowUp <= todayIso;
       return `
         <tr>
           <td>
-            <div class="lead-firm-name">${escapeAttr(l.numeFirma)}</div>
-            <div class="lead-firm-addr">${escapeAttr(l.adresa)} • ${escapeAttr(l.statusSite)}</div>
+            <div class="lead-firm-name">
+              <span>${escapeAttr(l.numeFirma)}</span>
+              <span class="score-pill ${scoreCls}" title="Probabilitate estimată de câștig">${score}%</span>
+            </div>
+            <div class="lead-firm-addr">${escapeAttr(l.adresa || `${l.localitate}, ${l.judet}`)} · ${escapeAttr(l.statusSite || 'Fără site')}</div>
+            <div class="lead-links-inline">
+              ${l.demoUrl ? `<a href="${escapeAttr(l.demoUrl)}" target="_blank" rel="noopener">↗ Demo Site</a>` : ''}
+              ${l.offerUrl ? `<a href="${escapeAttr(l.offerUrl)}" target="_blank" rel="noopener">↗ Ofertă PDF</a>` : ''}
+              ${l.nextFollowUp ? `<span class="followup-tag ${isDue ? 'due' : ''}">Follow-up: ${escapeAttr(l.nextFollowUp)}</span>` : ''}
+            </div>
           </td>
-          <td><strong>${escapeAttr(l.judet)}</strong><div class="lead-firm-addr">${escapeAttr(l.localitate)}</div></td>
-          <td>${escapeAttr(l.domeniu)}</td>
-          <td><a href="tel:${escapeAttr(digits)}" style="color:#38bdf8;font-family:var(--font-mono)">${escapeAttr(l.telefon)}</a></td>
+          <td>
+            <strong>${escapeAttr(l.judet)}</strong>
+            <div class="lead-firm-addr">${escapeAttr(l.localitate || '—')}</div>
+            <div class="lead-firm-addr">${escapeAttr(l.domeniu || '')}</div>
+          </td>
+          <td>
+            <div class="offer-rec-name">${escapeAttr(pkgLabel)}</div>
+            <div class="offer-rec-val">${estLei.toLocaleString('ro-RO')} LEI <span>+ ${estMrr} LEI/lună</span></div>
+          </td>
+          <td><a href="tel:${escapeAttr(digits)}" class="mono-link">${escapeAttr(l.telefon || '—')}</a></td>
           <td>
             <select class="lead-status-select" data-lead-status="${l.id}">
               ${statuses.map(s => `<option value="${s}" ${l.statusLead === s ? 'selected' : ''}>${s}</option>`).join('')}
@@ -923,8 +954,10 @@ document.addEventListener('DOMContentLoaded', () => {
           </td>
           <td>
             <div class="lead-row-actions">
-              <button type="button" class="btn btn-primary btn-sm" data-build-lead="${l.id}">🏗️ Site Demo</button>
-              ${waNum.length >= 10 ? `<a class="btn btn-secondary btn-sm" href="https://wa.me/${waNum}?text=${waMsg}" target="_blank" rel="noopener">💬 WhatsApp</a>` : ''}
+              <button type="button" class="btn btn-primary btn-sm" data-pitch-lead="${l.id}" title="Generează Ofertă PDF + Demo Site + Scripturi">Ofertă</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-build-lead="${l.id}" title="Încarcă în Constructor">Demo</button>
+              ${l.statusLead !== 'Client' ? `<button type="button" class="btn btn-outline-win btn-sm" data-convert-lead="${l.id}" title="Marchează Câștigat și mută în Gestionare Clienți">✓ Client</button>` : '<span class="won-badge">ACTIV</span>'}
+              ${waNum.length >= 10 ? `<a class="btn btn-ghost btn-sm" href="https://wa.me/${waNum}?text=${waMsg}" target="_blank" rel="noopener" title="Deschide WhatsApp">WA</a>` : ''}
             </div>
           </td>
         </tr>`;
@@ -947,38 +980,89 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     });
 
+    els.leadsTableBody.querySelectorAll('[data-pitch-lead]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const lead = leadsList.find(x => x.id === btn.dataset.pitchLead);
+        if (!lead) return;
+        window.dispatchEvent(new CustomEvent('atelier:open-pitch', { detail: { lead } }));
+      });
+    });
+
+    els.leadsTableBody.querySelectorAll('[data-convert-lead]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const lead = leadsList.find(x => x.id === btn.dataset.convertLead);
+        if (!lead) return;
+        window.dispatchEvent(new CustomEvent('atelier:convert-lead', { detail: { lead } }));
+      });
+    });
+
     els.leadsTableBody.querySelectorAll('[data-build-lead]').forEach(btn => {
       btn.addEventListener('click', () => {
         const lead = leadsList.find(x => x.id === btn.dataset.buildLead);
         if (!lead) return;
-        const presetId = detectPresetForLead(lead.domeniu);
-        const fresh = createDefaultConfig(presetId);
-        const recTheme = findThemeIdByName(lead.temaRecomandata);
-        if (recTheme) {
-          const tObj = window.ATELIER_THEMES.find(t => t.id === recTheme);
-          fresh.themeId = recTheme;
-          if (tObj) fresh.accentColor = tObj.colors.accent;
-        }
-        const digits = String(lead.telefon || '').replace(/[^\d]/g, '');
-        const cleanSlug = slugify(lead.numeFirma);
-        fresh.businessName = lead.numeFirma;
-        fresh.legalName = lead.numeFirma.toLowerCase().includes('srl') ? lead.numeFirma : `${lead.numeFirma} SRL`;
-        fresh.phone = lead.telefon || fresh.phone;
-        fresh.whatsapp = digits.startsWith('0') ? '4' + digits : digits;
-        fresh.address = lead.adresa || `${lead.localitate}, ${lead.judet}`;
-        fresh.domainName = `www.${cleanSlug}.ro`;
-        fresh.email = `contact@${cleanSlug}.ro`;
-        fresh.employeeName = state.employeeName;
-
-        state = fresh;
-        currentProjectId = null;
-        currentPublishedUrl = null;
-        syncFormFromState();
-        markDirty();
+        loadEntityIntoBuilder(lead);
         switchModule('builder');
         showToast(`Site demo pregătit pentru „${lead.numeFirma}”! Apasă „Salvează” sau „Descarcă site”.`, 'success');
       });
     });
+  }
+
+  function loadEntityIntoBuilder(lead, opts = {}) {
+    const presetId = opts.presetId || detectPresetForLead(lead.domeniu);
+    const fresh = createDefaultConfig(presetId);
+    const recTheme = opts.themeId || findThemeIdByName(lead.temaRecomandata) || 'editorial-minimalist';
+    if (recTheme) {
+      const tObj = window.ATELIER_THEMES.find(t => t.id === recTheme);
+      if (tObj) {
+        fresh.themeId = tObj.id;
+        fresh.accentColor = opts.accentColor || lead.brandAccent || tObj.colors.accent;
+      }
+    }
+    const digits = String(lead.telefon || '').replace(/[^\d]/g, '');
+    const cleanSlug = slugify(lead.numeFirma);
+    fresh.businessName = lead.numeFirma;
+    fresh.legalName = lead.numeFirma.toLowerCase().includes('srl') ? lead.numeFirma : `${lead.numeFirma} SRL`;
+    if (lead.cui) fresh.companyCui = lead.cui;
+    fresh.phone = lead.telefon || fresh.phone;
+    fresh.whatsapp = digits.startsWith('0') ? '4' + digits : digits;
+    fresh.address = lead.adresa || [lead.localitate, lead.judet].filter(Boolean).join(', ');
+    fresh.domainName = lead.websiteUrl ? lead.websiteUrl.replace(/^https?:\/\//i, '').replace(/\/.*$/, '') : `www.${cleanSlug}.ro`;
+    fresh.email = lead.email || `contact@${cleanSlug}.ro`;
+    fresh.employeeName = state.employeeName;
+    if (opts.logoUrl) fresh.logoDataUrl = opts.logoUrl;
+    if (Array.isArray(opts.photos) && opts.photos.length) {
+      fresh.gallery = opts.photos.slice(0, 6).map((p, idx) =>
+        typeof p === 'string' ? { dataUrl: p, caption: `${lead.numeFirma} — Foto ${idx + 1}` } : p
+      );
+      fresh.apps.galerie = true;
+    }
+
+    state = fresh;
+    currentProjectId = null;
+    currentPublishedUrl = null;
+    syncFormFromState();
+    markDirty();
+    return fresh;
+  }
+
+  async function publishDemoForLead(lead, opts = {}) {
+    loadEntityIntoBuilder(lead, opts);
+    updatePreview();
+    if (!serverAvailable) return { publishedUrl: '', html: lastGeneratedHtml };
+    const res = await fetch('/api/projects', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: null, config: state, html: lastGeneratedHtml })
+    });
+    const data = await res.json();
+    if (res.ok && data.success && data.project) {
+      currentProjectId = data.project.id;
+      currentPublishedUrl = data.project.publishedUrl;
+      markSaved();
+      await loadServerStatusAndProjects();
+      return { publishedUrl: data.project.publishedUrl, project: data.project, html: lastGeneratedHtml };
+    }
+    throw new Error(data.error || 'Nu s-a putut publica demo-ul.');
   }
 
   function exportLeadsCsv() {
@@ -1155,26 +1239,22 @@ document.addEventListener('DOMContentLoaded', () => {
     els.projectsModal.classList.remove('hidden');
   });
 
-  document.getElementById('btnOpenSite').addEventListener('click', async () => {
+  document.getElementById('btnOpenSite').addEventListener('click', () => {
     updatePreview();
     if (serverAvailable && currentPublishedUrl && !els.saveStatusDot.classList.contains('dirty')) {
       window.open(currentPublishedUrl, '_blank', 'noopener');
       return;
     }
-    const fontCss = await ensureInlineFontCss();
-    const standaloneHtml = window.generateSiteHtml(state, { inlineFontCss: fontCss });
-    const blob = new Blob([standaloneHtml], { type: 'text/html;charset=utf-8' });
+    const blob = new Blob([lastGeneratedHtml], { type: 'text/html;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     window.open(url, '_blank', 'noopener');
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   });
 
-  document.getElementById('btnExportHtml').addEventListener('click', async () => {
+  document.getElementById('btnExportHtml').addEventListener('click', () => {
     updatePreview();
-    const fontCss = await ensureInlineFontCss();
-    const standaloneHtml = window.generateSiteHtml(state, { inlineFontCss: fontCss });
-    const fileName = `${slugify(state.businessName)}-sans-ai.html`;
-    const blob = new Blob([standaloneHtml], { type: 'text/html;charset=utf-8' });
+    const fileName = `${slugify(state.businessName)}.html`;
+    const blob = new Blob([lastGeneratedHtml], { type: 'text/html;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -1183,32 +1263,18 @@ document.addEventListener('DOMContentLoaded', () => {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 15000);
-    showToast(`Site autonom Sans AI descărcat: ${fileName}`, 'success');
+    showToast(`Site descărcat: ${fileName}`, 'success');
   });
 
-  // Mod X-Ray: arată instant ce vede un scraper AI (caractere PUA ilizibile) vs un om
-  const xrayBtn = document.getElementById('btnToggleXray');
-  if (xrayBtn) {
-    xrayBtn.addEventListener('click', () => {
-      xrayMode = !xrayMode;
-      document.body.classList.toggle('sans-ai-xray', xrayMode);
-      xrayBtn.textContent = xrayMode ? '👤 Vezi ca om' : '👁️ Ce vede AI-ul';
-      updatePreview();
-      showToast(xrayMode ? 'Mod AI Scraper activ: vezi caracterele PUA pe care le citesc boții!' : 'Mod normal activ: text lizibil prin fontul Sans AI.');
-    });
-  }
-
-  // Compliance actions (folosim mereu HTML curat, fără xrayMode)
+  // Compliance actions
   document.getElementById('btnAuditCurrentSite').addEventListener('click', () => {
     updatePreview();
-    const cleanHtml = window.generateSiteHtml(state, { xrayMode: false });
     switchModule('compliance');
-    runSiteAudit({ mode: 'html', html: cleanHtml, targetName: `${state.businessName} (Site generat Sans AI)` });
+    runSiteAudit({ mode: 'html', html: lastGeneratedHtml, targetName: `${state.businessName} (Site generat)` });
   });
   document.getElementById('btnRunBuilderAudit').addEventListener('click', () => {
     updatePreview();
-    const cleanHtml = window.generateSiteHtml(state, { xrayMode: false });
-    runSiteAudit({ mode: 'html', html: cleanHtml, targetName: `${state.businessName} (Site generat Sans AI)` });
+    runSiteAudit({ mode: 'html', html: lastGeneratedHtml, targetName: `${state.businessName} (Site generat)` });
   });
   document.getElementById('btnRunUrlAudit').addEventListener('click', () => {
     const url = els.auditUrlInput.value.trim();
@@ -1224,6 +1290,8 @@ document.addEventListener('DOMContentLoaded', () => {
   els.leadSearchInput.addEventListener('input', renderLeadsTable);
   els.leadCountyFilter.addEventListener('change', renderLeadsTable);
   els.leadStatusFilter.addEventListener('change', renderLeadsTable);
+  const leadPriorityFilter = document.getElementById('leadPriorityFilter');
+  if (leadPriorityFilter) leadPriorityFilter.addEventListener('change', renderLeadsTable);
   document.getElementById('btnExportLeadsCsv').addEventListener('click', exportLeadsCsv);
   document.getElementById('btnOpenAddLead').addEventListener('click', () => {
     els.addLeadModal.classList.remove('hidden');
@@ -1236,7 +1304,9 @@ document.addEventListener('DOMContentLoaded', () => {
       localitate: document.getElementById('newLeadCity').value.trim(),
       domeniu: document.getElementById('newLeadDomain').value.trim(),
       telefon: document.getElementById('newLeadPhone').value.trim(),
-      adresa: document.getElementById('newLeadAddress').value.trim()
+      adresa: document.getElementById('newLeadAddress').value.trim(),
+      websiteUrl: (document.getElementById('newLeadWebsite')?.value || '').trim(),
+      cui: (document.getElementById('newLeadCui')?.value || '').trim()
     };
     if (!payload.numeFirma) return;
     if (serverAvailable) {
@@ -1276,16 +1346,16 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // Cod HTML modal (afișează HTML-ul real protejat Sans AI, fără xrayMode)
+  // Cod HTML modal
   document.getElementById('btnViewCode').addEventListener('click', () => {
     updatePreview();
-    els.codeViewer.textContent = window.generateSiteHtml(state, { xrayMode: false });
+    els.codeViewer.textContent = lastGeneratedHtml;
     els.codeModal.classList.remove('hidden');
   });
   document.getElementById('btnCopyCode').addEventListener('click', async () => {
     try {
-      await navigator.clipboard.writeText(window.generateSiteHtml(state, { xrayMode: false }));
-      showToast('Codul HTML protejat Sans AI a fost copiat!', 'success');
+      await navigator.clipboard.writeText(lastGeneratedHtml);
+      showToast('Codul HTML a fost copiat!', 'success');
     } catch {
       showToast('Selectează manual codul și apasă Ctrl+C.');
     }
@@ -1303,114 +1373,20 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // ====== MODUL 4: CATALOG AUTOMATIZĂRI (EXEMPLE CONCRETE) ======
-  let activeAutoCategory = '';
+  // Bridge public pentru modulele Vânzare & Gestionare (sales-ops.js)
+  window.AtelierBridge = {
+    switchModule,
+    loadLeads,
+    getLeads: () => leadsList,
+    loadEntityIntoBuilder,
+    publishDemoForLead,
+    showToast,
+    compressImageFile
+  };
 
-  function renderAutosCatalog() {
-    const grid = document.getElementById('autosCatalogGrid');
-    const navCount = document.getElementById('autosNavCount');
-    const list = window.ATELIER_AUTOMATIONS || [];
-    if (navCount) navCount.textContent = String(list.length);
-    if (!grid) return;
-
-    const q = (document.getElementById('autoSearchInput')?.value || '').trim().toLowerCase();
-    const filtered = list.filter(ex => {
-      if (activeAutoCategory && ex.category !== activeAutoCategory) return false;
-      if (!q) return true;
-      const hay = `${ex.title} ${ex.categoryLabel} ${ex.before} ${ex.after} ${ex.neverLost} ${ex.idealFor}`.toLowerCase();
-      return hay.includes(q);
-    });
-
-    if (!filtered.length) {
-      grid.innerHTML = '<div class="empty-state"><p>Niciun exemplu de automatizare nu corespunde filtrului.</p></div>';
-      return;
-    }
-
-    grid.innerHTML = filtered.map(ex => `
-      <article class="auto-example-card">
-        <div class="catalog-card-top">
-          <span class="audit-badge pass">${escapeAttr(ex.categoryLabel)}</span>
-          <span class="audit-badge warn">⏱️ ${escapeAttr(ex.timeSaved)}</span>
-        </div>
-        <h4>${escapeAttr(ex.title)}</h4>
-        <div class="auto-compare">
-          <div class="auto-before"><strong>Înainte (manual):</strong> ${escapeAttr(ex.before)}</div>
-          <div class="auto-after"><strong>După (automat):</strong> ${escapeAttr(ex.after)}</div>
-          <div class="auto-safe"><strong>✓ Nu mai pierzi info:</strong> ${escapeAttr(ex.neverLost)}</div>
-        </div>
-        <div class="auto-meta-line">
-          <span><strong>Ideal pt:</strong> ${escapeAttr(ex.idealFor)}</span>
-          <span>${escapeAttr(ex.priceHint)}</span>
-        </div>
-        <div class="auto-card-actions">
-          <button type="button" class="btn btn-primary btn-sm" data-add-auto-site="${escapeAttr(ex.id)}">+ Adaugă în Site</button>
-          <button type="button" class="btn btn-secondary btn-sm" data-copy-auto-ex="${escapeAttr(ex.id)}">📋 Copiază pt. client</button>
-        </div>
-      </article>
-    `).join('');
-
-    grid.querySelectorAll('[data-add-auto-site]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const ex = list.find(x => x.id === btn.dataset.addAutoSite);
-        if (!ex) return;
-        state.services = state.services || [];
-        state.services.push({ title: ex.title, price: ex.priceHint, desc: ex.serviceDesc || ex.after });
-        state.apps.servicii = true;
-        renderServicesEditor();
-        renderAppsList();
-        markDirty();
-        showToast(`Adăugat în site: „${ex.title.slice(0, 40)}...”`, 'success');
-      });
-    });
-
-    grid.querySelectorAll('[data-copy-auto-ex]').forEach(btn => {
-      btn.addEventListener('click', async () => {
-        const ex = list.find(x => x.id === btn.dataset.copyAutoEx);
-        if (!ex) return;
-        const msg = `⚡ Exemplu automatizare: ${ex.title}\n• Înainte: ${ex.before}\n• După (automat): ${ex.after}\n• Ce nu mai pierzi: ${ex.neverLost}\n• Timp economisit: ${ex.timeSaved} (${ex.priceHint})`;
-        try {
-          await navigator.clipboard.writeText(msg);
-          showToast('Exemplul a fost copiat pentru client (WhatsApp/Email)!', 'success');
-        } catch {
-          showToast('Nu s-a putut copia automat.');
-        }
-      });
-    });
-  }
-
-  document.getElementById('autoSearchInput')?.addEventListener('input', renderAutosCatalog);
-  document.getElementById('autoCategoryFilters')?.querySelectorAll('[data-auto-cat]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      activeAutoCategory = btn.dataset.autoCat || '';
-      document.querySelectorAll('#autoCategoryFilters [data-auto-cat]').forEach(b => b.classList.toggle('active', b === btn));
-      renderAutosCatalog();
-    });
-  });
-  document.getElementById('btnAddAllAutosToSite')?.addEventListener('click', () => {
-    const top3 = (window.ATELIER_AUTOMATIONS || []).slice(0, 3);
-    if (!top3.length) return;
-    state.services = top3.map(ex => ({ title: ex.title, price: ex.priceHint, desc: ex.serviceDesc || ex.after }));
-    state.apps.servicii = true;
-    renderServicesEditor();
-    renderAppsList();
-    markDirty();
-    switchModule('builder');
-    showToast('Top 3 exemple de automatizări au fost adăugate în site!', 'success');
-  });
-
-  // Inițializare completă + protecție Sans AI pe întregul DOM al aplicației
+  // Inițializare completă
   syncFormFromState();
   renderImmChecklist();
-  renderAutosCatalog();
-  if (typeof window.SANS_AI_PROTECT_DOM === 'function') {
-    window.SANS_AI_PROTECT_DOM(document.body);
-    let moTimer = null;
-    const observer = new MutationObserver(() => {
-      clearTimeout(moTimer);
-      moTimer = setTimeout(() => window.SANS_AI_PROTECT_DOM(document.body), 40);
-    });
-    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
-  }
   loadServerStatusAndProjects().then(() => {
     loadLeads();
     loadRecentAudits();

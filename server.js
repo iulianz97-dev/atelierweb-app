@@ -1,13 +1,66 @@
-const http = require('http');
+﻿const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const githubSync = require('./github-sync');
-const complianceAuditor = require('./compliance-auditor');
-const security = require('./security');
-const leadNotifier = require('./lead-notifier');
+function requireOptional(candidates, fallback) {
+  for (const rel of candidates) {
+    try {
+      return require(rel);
+    } catch (e) {
+      if (e && e.code !== 'MODULE_NOT_FOUND') throw e;
+    }
+  }
+  console.warn('[AtelierulWeb] Modul lipsă (fallback activ):', candidates.join(' / '));
+  return fallback;
+}
 
-const PORT = process.env.PORT || 3051;
+const githubSync = requireOptional(['./github-sync'], {
+  isConfigured: () => false,
+  getStatus: () => ({ isConfigured: false, lastSyncStatus: 'NECONFIGURAT' }),
+  pullJsonFile: async () => ({ success: false }),
+  scheduleSync: () => {},
+  updateGithubFile: async () => ({ success: false, error: 'github-sync lipsă' })
+});
+const complianceAuditor = require('./compliance-auditor');
+const security = requireOptional(['./security'], {
+  getClientIp: () => 'unknown',
+  checkRateLimit: () => ({ allowed: true, remaining: 99, retryAfterSec: 0 }),
+  getSecurityHeaders: () => ({ 'X-Content-Type-Options': 'nosniff' }),
+  verifySameOrigin: () => true,
+  renderRobotsTxt: () => 'User-agent: *\nAllow: /\nDisallow: /studio\nDisallow: /api/\n',
+  renderSitemapXml: () => '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></urlset>',
+  renderSecurityTxt: () => 'Contact: mailto:contact@atelierulweb.ro\n'
+});
+const leadNotifier = requireOptional(['./lead-notifier', './lib/lead-notifier'], {
+  notifyNewLead: async () => {},
+  buildPublicClientWhatsappUrl: () => null,
+  getNotifierStatus: () => ({ anyConfigured: false, channels: {} })
+});
+const anaf = requireOptional(['./lib/anaf', './anaf'], {
+  lookup: async () => { throw new Error('Modulul anaf.js nu a fost urcat pe server.'); }
+});
+const obligations = requireOptional(['./lib/obligations', './obligations'], {
+  obligationsFor: () => ({ profile: {}, list: [], score: 0, done: 0, total: 0 })
+});
+const catalog = requireOptional(['./lib/catalog', './catalog'], {
+  APPS: [],
+  COMMON_GOLIVE: []
+});
+const sabloane = requireOptional(['./lib/sabloane', './sabloane'], {
+  VERSION: '0',
+  SABLOANE: [],
+  byKey: () => null
+});
+const salesEngine = requireOptional(['./lib/sales-engine', './sales-engine'], {
+  SERVICE_CATALOG: [],
+  PACKAGES: [],
+  diagnoseLead: () => ({ score: 60, priority: 'Ridicat', recommendedPackage: 'Start Local', recommendedServices: [], estimatedOneTime: 1900, estimatedMrr: 350, painPoints: [], roiHeadline: '' }),
+  extractBrandFromUrl: async () => { throw new Error('Modul sales-engine lipsă'); },
+  generateOfferHtml: () => '<html><body>Ofertă</body></html>',
+  generateOutreachKit: () => ({ whatsappText: '', whatsappLink: '', emailSubject: '', emailBody: '', callScript: '', objections: [], followUps: [] })
+});
+
+const PORT = process.env.PORT || 3050;
 const STUDIO_PASSWORD = (process.env.STUDIO_PASSWORD || 'atelier2026').trim();
 const SESSION_SECRET = process.env.STUDIO_SECRET || crypto.createHash('sha256').update('aw_secret_' + STUDIO_PASSWORD).digest('hex');
 const SESSION_COOKIE = 'aw_studio_session';
@@ -17,16 +70,21 @@ const PUBLIC_DIR = path.join(__dirname, 'public');
 const FONTS_DIR = path.join(PUBLIC_DIR, 'fonts');
 const DATA_DIR = path.join(__dirname, 'data');
 const SITES_DIR = path.join(__dirname, 'sites');
+const OFFERS_DIR = path.join(__dirname, 'oferte');
 const PROJECTS_FILE = path.join(DATA_DIR, 'projects.json');
 const LEADS_FILE = path.join(DATA_DIR, 'leads.json');
 const LEADS_CSV_FILE = path.join(DATA_DIR, 'leaduri_fara_site.csv');
 const AUDITS_FILE = path.join(DATA_DIR, 'audits.json');
+const CLIENTS_FILE = path.join(DATA_DIR, 'clients.json');
+const OFFERS_FILE = path.join(DATA_DIR, 'offers.json');
 
-for (const dir of [PUBLIC_DIR, DATA_DIR, SITES_DIR]) {
+for (const dir of [PUBLIC_DIR, DATA_DIR, SITES_DIR, OFFERS_DIR]) {
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
 }
 if (!fs.existsSync(PROJECTS_FILE)) fs.writeFileSync(PROJECTS_FILE, '[]', 'utf8');
 if (!fs.existsSync(AUDITS_FILE)) fs.writeFileSync(AUDITS_FILE, '[]', 'utf8');
+if (!fs.existsSync(CLIENTS_FILE)) fs.writeFileSync(CLIENTS_FILE, '[]', 'utf8');
+if (!fs.existsSync(OFFERS_FILE)) fs.writeFileSync(OFFERS_FILE, '[]', 'utf8');
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -44,7 +102,7 @@ const MIME_TYPES = {
   '.woff2': 'font/woff2'
 };
 
-// ====== AUTENTIFICARE STUDIO ECHIPĂ (COOKIE SEMNAT HMAC) ======
+// ====== AUTENTIFICARE STUDIO ECHIPÄ‚ (COOKIE SEMNAT HMAC) ======
 function parseCookies(req) {
   const header = req.headers.cookie || '';
   const map = {};
@@ -95,48 +153,49 @@ function renderStudioLoginPage() {
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Atelier Web — Acces Studio Echipă</title>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       min-height: 100vh; display: grid; place-items: center; padding: 24px;
-      background: #070b14; color: #f1f5f9;
+      background: #E8E5E0; color: #141414;
       font-family: 'Inter', system-ui, -apple-system, sans-serif;
     }
     .card {
-      width: min(380px, 100%); background: #0f172a; border: 1px solid rgba(148,163,184,0.2);
-      border-radius: 14px; padding: 30px 26px; display: flex; flex-direction: column; gap: 16px;
+      width: min(400px, 100%); background: #FFFFFF; border: 1px solid #181818;
+      padding: 36px 32px; display: flex; flex-direction: column; gap: 16px;
+      box-shadow: 0 22px 50px rgba(20,20,20,0.08);
     }
-    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; }
+    .brand { display: flex; align-items: center; gap: 12px; font-family: 'Barlow Condensed', sans-serif; font-size: 20px; letter-spacing: 0.16em; text-transform: uppercase; }
     .mark {
-      width: 30px; height: 30px; border-radius: 8px; background: #ffffff; color: #0f172a;
-      display: grid; place-items: center; font-size: 12px; font-weight: 800;
+      width: 32px; height: 32px; border: 1px solid #141414; color: #141414;
+      display: grid; place-items: center; font-size: 13px; font-weight: 600; letter-spacing: 0.08em;
     }
-    p { font-size: 13px; color: #94a3b8; }
+    p { font-size: 13px; color: #6F6A63; line-height: 1.5; }
     input {
-      width: 100%; height: 42px; padding: 0 12px; border-radius: 8px;
-      border: 1px solid rgba(148,163,184,0.28); background: #070b14; color: #fff;
+      width: 100%; height: 42px; padding: 0 12px;
+      border: 1px solid #DCD8D1; background: #F6F5F2; color: #141414;
       font-family: inherit; font-size: 14px; outline: none;
     }
-    input:focus { border-color: #38bdf8; }
+    input:focus { border-color: #141414; background: #FFFFFF; }
     button {
-      height: 42px; border: none; border-radius: 8px; background: #ffffff; color: #0f172a;
-      font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+      height: 44px; border: 1px solid #141414; background: #141414; color: #FFFFFF;
+      font-family: 'Barlow Condensed', sans-serif; font-size: 14px; letter-spacing: 0.16em; text-transform: uppercase; cursor: pointer;
     }
-    button:hover { opacity: 0.92; }
-    .err { font-size: 12.5px; color: #fca5a5; min-height: 16px; }
-    .back { font-size: 12px; color: #64748b; text-decoration: none; text-align: center; }
-    .back:hover { color: #cbd5e1; }
+    button:hover { background: #33312E; }
+    .err { font-size: 12.5px; color: #991B1B; min-height: 16px; }
+    .back { font-size: 12px; color: #6F6A63; text-decoration: none; text-align: center; }
+    .back:hover { color: #141414; text-decoration: underline; }
   </style>
 </head>
 <body>
   <form class="card" id="loginForm">
     <div class="brand"><span class="mark">AW</span><span>Atelier Web — Studio</span></div>
-    <p>Zonă privată pentru echipă (Constructor site-uri, Conformitate &amp; Lead-uri).</p>
+    <p>Zonă privată pentru echipă: <strong>01 / Vânzare</strong> (CRM &amp; Ofertare Automată) și <strong>02 / Gestionare</strong> (Clienți, Site-uri &amp; Servicii).</p>
     <input type="password" id="pwd" required placeholder="Parolă acces echipă" autofocus />
     <div class="err" id="err"></div>
-    <button type="submit">Intră în Studio</button>
-    <a class="back" href="/">← Înapoi la pagina principală</a>
+    <button type="submit">Intră în Studio →</button>
+    <a class="back" href="/">← Înapoi la pagina clienți</a>
   </form>
   <script>
     document.getElementById('loginForm').addEventListener('submit', async function (e) {
@@ -220,7 +279,7 @@ function seedLeadsFromCsvIfNeeded() {
         domeniu: cols[3] || '',
         telefon: cols[4] || '',
         adresa: cols[5] || '',
-        statusSite: cols[6] || 'Fără site propriu',
+        statusSite: cols[6] || 'FÄƒrÄƒ site propriu',
         temaRecomandata: cols[7] || 'Nordic Curat',
         statusLead: 'De sunat',
         note: '',
@@ -229,7 +288,7 @@ function seedLeadsFromCsvIfNeeded() {
     }).filter(l => l.numeFirma);
     fs.writeFileSync(LEADS_FILE, JSON.stringify(leads, null, 2), 'utf8');
   } catch (err) {
-    console.error('[Leads] Eroare la inițializare din CSV:', err.message);
+    console.error('[Leads] Eroare la iniÈ›ializare din CSV:', err.message);
     fs.writeFileSync(LEADS_FILE, '[]', 'utf8');
   }
 }
@@ -302,9 +361,92 @@ function serveStaticFile(res, filePath, req = null, secOpts = {}) {
 }
 
 function resolvePublicOrRoot(fileName) {
-  const pub = path.join(PUBLIC_DIR, fileName);
-  if (fs.existsSync(pub)) return pub;
-  return path.join(__dirname, fileName);
+  const candidates = [
+    path.join(PUBLIC_DIR, fileName),
+    path.join(__dirname, fileName),
+    path.join(__dirname, 'atelierul-web', 'public', fileName),
+    path.join(__dirname, 'atelierul-web-sans-ai', 'public', fileName)
+  ];
+  for (const c of candidates) {
+    if (fs.existsSync(c)) return c;
+  }
+  return candidates[0];
+}
+
+function renderFallbackLandingHtml() {
+  return `<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Atelier Web — Solicită ofertă</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { min-height: 100vh; background: #fafafa; color: #111; font-family: 'Inter', system-ui, sans-serif; display: grid; place-items: center; padding: 24px; }
+    .wrap { width: min(480px, 100%); background: #fff; border: 1px solid #e5e5e5; border-radius: 14px; padding: 32px 28px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; margin-bottom: 18px; }
+    .mark { width: 28px; height: 28px; border-radius: 7px; background: #111; color: #fff; display: grid; place-items: center; font-size: 11px; }
+    h1 { font-size: 24px; letter-spacing: -0.02em; margin-bottom: 8px; }
+    .sub { color: #52525b; font-size: 14px; margin-bottom: 22px; line-height: 1.5; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+    label { font-size: 12.5px; font-weight: 500; color: #27272a; }
+    input { height: 42px; padding: 0 12px; border: 1px solid #d4d4d8; border-radius: 8px; font: inherit; font-size: 14px; outline: none; }
+    input:focus { border-color: #111; }
+    button { width: 100%; height: 44px; border: none; border-radius: 8px; background: #111; color: #fff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; margin-top: 6px; }
+    button:hover { background: #27272a; }
+    .msg { font-size: 13px; margin-top: 12px; min-height: 18px; }
+    .hp { position: absolute; left: -9999px; opacity: 0; pointer-events: none; }
+    @media (max-width: 520px) { .grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <form class="wrap" id="f">
+    <div class="brand"><span class="mark">AW</span><span>Atelier Web</span></div>
+    <h1>Lasă-ne datele de contact</h1>
+    <p class="sub">Site-uri web, conformitate GDPR/ANPC, automatizări IMM, SEO și Cybersecurity 10/10. Te contactăm rapid cu o propunere clară.</p>
+    <input class="hp" name="website_url" tabindex="-1" autocomplete="off" />
+    <div class="grid">
+      <div class="field"><label>Nume *</label><input name="nume" required placeholder="Popescu" /></div>
+      <div class="field"><label>Prenume *</label><input name="prenume" required placeholder="Andrei" /></div>
+    </div>
+    <div class="field"><label>Telefon *</label><input name="telefon" type="tel" required placeholder="07xx xxx xxx" /></div>
+    <div class="field"><label>Email (opțional)</label><input name="email" type="email" placeholder="contact@firma.ro" /></div>
+    <div class="grid">
+      <div class="field"><label>Nume firmă (opțional)</label><input name="numeFirma" placeholder="SC Exemplu SRL" /></div>
+      <div class="field"><label>CUI (opțional)</label><input name="cui" placeholder="RO12345678" /></div>
+    </div>
+    <button type="submit" id="btn">Trimite solicitarea</button>
+    <div class="msg" id="msg"></div>
+  </form>
+  <script>
+    document.getElementById('f').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      var btn = document.getElementById('btn'), msg = document.getElementById('msg');
+      btn.disabled = true; btn.textContent = 'Se trimite...'; msg.textContent = '';
+      var fd = new FormData(e.target);
+      var payload = Object.fromEntries(fd.entries());
+      try {
+        var r = await fetch('/api/client-lead', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+        var d = await r.json().catch(function(){ return {}; });
+        if (r.ok && d.success) {
+          msg.style.color = '#15803d';
+          msg.textContent = 'Mulțumim! Solicitarea a fost înregistrată. Te contactăm în scurt timp.';
+          e.target.reset();
+        } else {
+          msg.style.color = '#b91c1c';
+          msg.textContent = d.error || 'Eroare la trimitere. Încearcă din nou.';
+        }
+      } catch (err) {
+        msg.style.color = '#b91c1c';
+        msg.textContent = 'Eroare de conexiune. Încearcă din nou.';
+      }
+      btn.disabled = false; btn.textContent = 'Trimite solicitarea';
+    });
+  </script>
+</body>
+</html>`;
 }
 
 function buildStateSnapshot() {
@@ -312,6 +454,8 @@ function buildStateSnapshot() {
     updatedAt: new Date().toISOString(),
     projects: readJsonSafe(PROJECTS_FILE, []),
     leads: readJsonSafe(LEADS_FILE, []),
+    clients: readJsonSafe(CLIENTS_FILE, []),
+    offers: readJsonSafe(OFFERS_FILE, []).slice(0, 100),
     audits: readJsonSafe(AUDITS_FILE, []).slice(0, 50)
   };
 }
@@ -327,18 +471,13 @@ const server = http.createServer(async (req, res) => {
   const pathname = decodeURIComponent(parsedUrl.pathname);
   const clientIp = security.getClientIp(req);
 
-  // Protecție globală împotriva fișierelor sensibile / dotfiles / traversal
   const lowerPath = pathname.toLowerCase();
   if (lowerPath.includes('..') || lowerPath.includes('/.env') || lowerPath.includes('/.git') || lowerPath.startsWith('/data/')) {
     return sendJson(res, 404, { error: 'Not Found' }, {}, req);
   }
-
-  // Protecție CSRF Same-Origin pe cereri de modificare
   if (!security.verifySameOrigin(req)) {
     return sendJson(res, 403, { success: false, error: 'Cerere respinsă (protecție CSRF Same-Origin).' }, {}, req);
   }
-
-  // Rate limit global pe API (120 req / minut / IP)
   if (pathname.startsWith('/api/') || pathname === '/actualizeaza') {
     const rl = security.checkRateLimit('api', clientIp, 120, 60 * 1000);
     if (!rl.allowed) {
@@ -346,7 +485,7 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  // ====== 0. RUTE SEO & CYBERSECURITY (robots.txt, sitemap.xml, security.txt, favicon) ======
+  // ====== 0. RUTE SEO & CYBERSECURITY ======
   if (pathname === '/robots.txt' && req.method === 'GET') {
     res.writeHead(200, { ...security.getSecurityHeaders(req), 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' });
     return res.end(security.renderRobotsTxt(req));
@@ -367,7 +506,12 @@ const server = http.createServer(async (req, res) => {
 
   // ====== 1. RUTE PUBLICE (PENTRU CLIENȚI) ======
   if ((pathname === '/' || pathname === '/cerere' || pathname === '/landing' || pathname === '/client') && req.method === 'GET') {
-    return serveStaticFile(res, resolvePublicOrRoot('landing.html'), req);
+    const landingPath = resolvePublicOrRoot('landing.html');
+    if (fs.existsSync(landingPath)) {
+      return serveStaticFile(res, landingPath, req);
+    }
+    res.writeHead(200, { ...security.getSecurityHeaders(req), 'Content-Type': 'text/html; charset=utf-8' });
+    return res.end(renderFallbackLandingHtml());
   }
 
   if (pathname === '/health' && (req.method === 'GET' || req.method === 'HEAD')) {
@@ -396,10 +540,10 @@ const server = http.createServer(async (req, res) => {
       const cui = String(body.cui || '').trim().slice(0, 32);
 
       if (!nume || !prenume) {
-        return sendJson(res, 400, { success: false, error: 'Numele și prenumele sunt obligatorii.' });
+        return sendJson(res, 400, { success: false, error: 'Numele È™i prenumele sunt obligatorii.' });
       }
       if (telefon.replace(/\D/g, '').length < 9) {
-        return sendJson(res, 400, { success: false, error: 'Introduceți un număr de telefon valid.' });
+        return sendJson(res, 400, { success: false, error: 'IntroduceÈ›i un numÄƒr de telefon valid.' });
       }
 
       const fullName = `${nume} ${prenume}`;
@@ -415,13 +559,13 @@ const server = http.createServer(async (req, res) => {
         judet: 'Cerere Online',
         localitate: 'Landing Page',
         numeFirma: displayFirma,
-        domeniu: cui ? `CUI ${cui}` : 'Cerere directă client',
+        domeniu: cui ? `CUI ${cui}` : 'Cerere directÄƒ client',
         telefon,
         email,
         cui,
         persoanaContact: fullName,
-        adresa: detailsParts.join(' • ') || 'Trimis din Landing Page',
-        statusSite: 'Cerere nouă Landing Page',
+        adresa: detailsParts.join(' â€¢ ') || 'Trimis din Landing Page',
+        statusSite: 'Cerere nouÄƒ Landing Page',
         temaRecomandata: 'Nordic Curat',
         statusLead: 'Interesat',
         note: detailsParts.join(' | '),
@@ -449,6 +593,21 @@ const server = http.createServer(async (req, res) => {
       targetFile = path.join(targetFile, 'index.html');
     }
     if (!targetFile.startsWith(SITES_DIR)) {
+      res.writeHead(403);
+      return res.end('Acces interzis');
+    }
+    return serveStaticFile(res, targetFile);
+  }
+
+  // Oferte personalizate generate (/oferte/<slug>/) — publice pentru a le trimite direct prospecților
+  if (pathname.startsWith('/oferte/')) {
+    const relPath = pathname.replace(/^\/oferte\//, '');
+    const safePath = path.normalize(relPath).replace(/^(\.\.(\/|\\|$))+/, '');
+    let targetFile = path.join(OFFERS_DIR, safePath);
+    if (fs.existsSync(targetFile) && fs.statSync(targetFile).isDirectory()) {
+      targetFile = path.join(targetFile, 'index.html');
+    }
+    if (!targetFile.startsWith(OFFERS_DIR)) {
       res.writeHead(403);
       return res.end('Acces interzis');
     }
@@ -501,10 +660,10 @@ const server = http.createServer(async (req, res) => {
     return serveStaticFile(res, resolvePublicOrRoot('index.html'), req, { allowSameOriginFrame: true });
   }
 
-  // ====== 3. API-URI INTERNE PROTEJATE (DOAR ECHIPA AUTENTIFICATĂ) ======
+  // ====== 3. API-URI INTERNE PROTEJATE (DOAR ECHIPA AUTENTIFICATÄ‚) ======
   const isProtectedApi = pathname.startsWith('/api/') || pathname === '/actualizeaza';
   if (isProtectedApi && !isStudioAuthenticated(req)) {
-    return sendJson(res, 401, { success: false, error: 'Acces restricționat. Autentificați-vă în /studio.' });
+    return sendJson(res, 401, { success: false, error: 'Acces restricÈ›ionat. AutentificaÈ›i-vÄƒ Ã®n /studio.' });
   }
 
   if (pathname === '/api/sans-ai/font-bundle' && req.method === 'GET') {
@@ -568,7 +727,7 @@ const server = http.createServer(async (req, res) => {
     if (target && target.slug && !filtered.some(p => p.slug === target.slug)) {
       fs.rmSync(path.join(SITES_DIR, target.slug), { recursive: true, force: true });
     }
-    scheduleGitHubBackup(`Ștergere proiect ${target ? target.name : id}`);
+    scheduleGitHubBackup(`È˜tergere proiect ${target ? target.name : id}`);
     return sendJson(res, 200, { success: true });
   }
 
@@ -584,7 +743,7 @@ const server = http.createServer(async (req, res) => {
       } else if (body.url) {
         report = await complianceAuditor.auditLiveUrl(body.url);
       } else {
-        return sendJson(res, 400, { error: 'Trimiteți un URL sau cod HTML pentru verificare.' });
+        return sendJson(res, 400, { error: 'TrimiteÈ›i un URL sau cod HTML pentru verificare.' });
       }
       const audits = readJsonSafe(AUDITS_FILE, []);
       audits.unshift({
@@ -604,7 +763,19 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/leads' && req.method === 'GET') {
-    return sendJson(res, 200, { leads: readJsonSafe(LEADS_FILE, []) });
+    const leads = readJsonSafe(LEADS_FILE, []).map(l => {
+      if (typeof l.winScore === 'number' && l.recommendedPackage) return l;
+      const d = salesEngine.diagnoseLead(l);
+      return {
+        ...l,
+        winScore: d.score,
+        priority: d.priority,
+        recommendedPackage: d.recommendedPackage,
+        estimatedOneTime: d.estimatedOneTime,
+        estimatedMrr: d.estimatedMrr
+      };
+    });
+    return sendJson(res, 200, { leads });
   }
 
   if (pathname === '/api/leads' && req.method === 'POST') {
@@ -612,19 +783,33 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req);
       if (!body.numeFirma || !String(body.numeFirma).trim()) return sendJson(res, 400, { error: 'Numele firmei este obligatoriu.' });
       const leads = readJsonSafe(LEADS_FILE, []);
-      const entry = {
+      const baseEntry = {
         id: 'lead_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
         judet: String(body.judet || 'Vrancea').trim(),
         localitate: String(body.localitate || '').trim(),
         numeFirma: String(body.numeFirma).trim(),
         domeniu: String(body.domeniu || 'Servicii locale').trim(),
         telefon: String(body.telefon || '').trim(),
+        email: String(body.email || '').trim(),
+        cui: String(body.cui || '').trim(),
+        websiteUrl: String(body.websiteUrl || '').trim(),
         adresa: String(body.adresa || '').trim(),
-        statusSite: String(body.statusSite || 'Fără site propriu').trim(),
-        temaRecomandata: String(body.temaRecomandata || 'Nordic Curat').trim(),
+        statusSite: String(body.statusSite || (body.websiteUrl ? 'Are site (de auditat)' : 'Fără site propriu')).trim(),
+        temaRecomandata: String(body.temaRecomandata || 'Editorial Minimalist').trim(),
         statusLead: String(body.statusLead || 'De sunat').trim(),
+        nextFollowUp: String(body.nextFollowUp || '').trim(),
         note: String(body.note || '').trim(),
+        createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString()
+      };
+      const diag = salesEngine.diagnoseLead(baseEntry);
+      const entry = {
+        ...baseEntry,
+        winScore: Number(body.winScore) || diag.score,
+        priority: body.priority || diag.priority,
+        recommendedPackage: body.recommendedPackage || diag.recommendedPackage,
+        estimatedOneTime: Number(body.estimatedOneTime) || diag.estimatedOneTime,
+        estimatedMrr: Number(body.estimatedMrr) || diag.estimatedMrr
       };
       leads.unshift(entry);
       writeJsonSafe(LEADS_FILE, leads);
@@ -635,6 +820,95 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  if (pathname.match(/^\/api\/leads\/[^/]+\/convert$/) && req.method === 'POST') {
+    try {
+      const id = pathname.split('/')[3];
+      const body = await readBody(req);
+      const leads = readJsonSafe(LEADS_FILE, []);
+      const idx = leads.findIndex(l => l.id === id);
+      if (idx < 0) return sendJson(res, 404, { success: false, error: 'Lead negăsit.' });
+
+      const lead = leads[idx];
+      const diag = salesEngine.diagnoseLead(lead);
+      const clients = readJsonSafe(CLIENTS_FILE, []);
+      const existing = clients.find(c => c.sourceLeadId === lead.id);
+      if (existing) {
+        return sendJson(res, 200, { success: true, client: existing, alreadyExists: true });
+      }
+
+      const now = new Date().toISOString();
+      const plusDays = (days) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
+      const contractedServices = Array.isArray(body.services) && body.services.length
+        ? body.services
+        : diag.recommendedServices.map(s => ({
+          id: s.id,
+          name: s.name,
+          category: s.category,
+          oneTime: s.oneTime,
+          mrr: s.mrr,
+          status: 'În lucru'
+        }));
+
+      const client = {
+        id: 'cli_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        sourceLeadId: lead.id,
+        numeFirma: lead.numeFirma,
+        cui: lead.cui || '',
+        domeniu: lead.domeniu || '',
+        judet: lead.judet || '',
+        localitate: lead.localitate || '',
+        adresa: lead.adresa || '',
+        telefon: lead.telefon || '',
+        email: lead.email || '',
+        persoanaContact: lead.persoanaContact || '',
+        websiteUrl: lead.websiteUrl || '',
+        demoUrl: lead.demoUrl || '',
+        offerUrl: lead.offerUrl || '',
+        brandAccent: lead.brandAccent || diag.recommendedAccent || '#181818',
+        statusClient: 'Onboarding',
+        pachet: body.pachet || lead.recommendedPackage || diag.recommendedPackage,
+        oneTimeValue: Number(body.oneTimeValue ?? lead.estimatedOneTime ?? diag.estimatedOneTime) || 0,
+        mrrValue: Number(body.mrrValue ?? lead.estimatedMrr ?? diag.estimatedMrr) || 0,
+        services: contractedServices,
+        renewals: {
+          domainExpiry: plusDays(365),
+          sslExpiry: plusDays(90),
+          hostingExpiry: plusDays(365),
+          nextBillingDate: plusDays(30)
+        },
+        checklist: {
+          contractSemnat: false,
+          avansIncasat: false,
+          materialePrimite: false,
+          sitePublicat: false,
+          gdprAnpcVerificat: false,
+          cyber10Activat: false,
+          seoLocalSetat: false,
+          automatizariTestate: false
+        },
+        notes: lead.note || '',
+        activityLog: [
+          { at: now, text: `Client activat din modulul Vânzare (${lead.recommendedPackage || diag.recommendedPackage})` }
+        ],
+        createdAt: now,
+        updatedAt: now
+      };
+
+      clients.unshift(client);
+      writeJsonSafe(CLIENTS_FILE, clients);
+
+      leads[idx].statusLead = 'Client';
+      leads[idx].convertedClientId = client.id;
+      leads[idx].updatedAt = now;
+      writeJsonSafe(LEADS_FILE, leads);
+
+      scheduleGitHubBackup(`Client nou câștigat: ${client.numeFirma}`);
+      return sendJson(res, 200, { success: true, client, lead: leads[idx] });
+    } catch (err) {
+      return sendJson(res, 500, { success: false, error: err.message });
+    }
+  }
+
   if (pathname.startsWith('/api/leads/') && req.method === 'PATCH') {
     try {
       const id = pathname.replace('/api/leads/', '');
@@ -642,9 +916,18 @@ const server = http.createServer(async (req, res) => {
       const leads = readJsonSafe(LEADS_FILE, []);
       const idx = leads.findIndex(l => l.id === id);
       if (idx < 0) return sendJson(res, 404, { error: 'Lead negăsit.' });
-      for (const k of ['statusLead', 'note', 'telefon', 'adresa', 'domeniu', 'statusSite', 'temaRecomandata']) {
+      const strFields = [
+        'statusLead', 'note', 'telefon', 'email', 'cui', 'websiteUrl', 'adresa',
+        'domeniu', 'statusSite', 'temaRecomandata', 'recommendedPackage',
+        'priority', 'nextFollowUp', 'offerUrl', 'demoUrl', 'brandAccent', 'persoanaContact'
+      ];
+      for (const k of strFields) {
         if (body[k] !== undefined) leads[idx][k] = String(body[k]);
       }
+      for (const nk of ['winScore', 'estimatedOneTime', 'estimatedMrr']) {
+        if (body[nk] !== undefined) leads[idx][nk] = Number(body[nk]) || 0;
+      }
+      if (Array.isArray(body.photos)) leads[idx].photos = body.photos.slice(0, 6);
       leads[idx].updatedAt = new Date().toISOString();
       writeJsonSafe(LEADS_FILE, leads);
       scheduleGitHubBackup(`Update lead ${leads[idx].numeFirma} -> ${leads[idx].statusLead}`);
@@ -662,12 +945,363 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, { success: true });
   }
 
+  // ====== MOTOR VÂNZARE: DIAGNOZĂ, EXTRACTOR BRAND, GENERATOR OFERTE & OUTREACH ======
+  if (pathname === '/api/sales/catalog' && req.method === 'GET') {
+    return sendJson(res, 200, {
+      success: true,
+      services: salesEngine.SERVICE_CATALOG,
+      packages: salesEngine.PACKAGES
+    });
+  }
+
+  if (pathname === '/api/sales/diagnose' && req.method === 'POST') {
+    try {
+      const body = await readBody(req);
+      const diagnosis = salesEngine.diagnoseLead(body.lead || body, body.audit || null);
+      return sendJson(res, 200, { success: true, diagnosis });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
+  if (pathname === '/api/sales/extract-brand' && req.method === 'POST') {
+    try {
+      const body = await readBody(req);
+      if (!body.url) return sendJson(res, 400, { success: false, error: 'Introdu URL-ul site-ului firmei.' });
+      const brand = await salesEngine.extractBrandFromUrl(body.url, complianceAuditor);
+      return sendJson(res, 200, { success: true, brand });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
+  if (pathname === '/api/sales/generate-offer' && req.method === 'POST') {
+    try {
+      const body = await readBody(req);
+      const lead = body.lead || {};
+      if (!lead.numeFirma) return sendJson(res, 400, { success: false, error: 'Selectează sau introdu numele firmei.' });
+
+      const diagnosis = body.diagnosis || salesEngine.diagnoseLead(lead, body.brand && body.brand.audit);
+      const slug = slugify(lead.numeFirma) + '-' + String(Date.now()).slice(-4);
+      const offerDir = path.join(OFFERS_DIR, slug);
+      if (!fs.existsSync(offerDir)) fs.mkdirSync(offerDir, { recursive: true });
+
+      const proto = req.headers['x-forwarded-proto'] || 'http';
+      const host = req.headers.host || `localhost:${PORT}`;
+      const baseOrigin = `${proto}://${host}`;
+
+      const demoRelUrl = body.demoUrl || lead.demoUrl || '';
+      const demoAbsUrl = demoRelUrl ? (demoRelUrl.startsWith('http') ? demoRelUrl : `${baseOrigin}${demoRelUrl}`) : '';
+      const offerRelUrl = `/oferte/${slug}/index.html`;
+      const offerAbsUrl = `${baseOrigin}${offerRelUrl}`;
+
+      const html = salesEngine.generateOfferHtml({
+        lead,
+        diagnosis,
+        brand: body.brand || null,
+        demoUrl: demoAbsUrl,
+        agency: body.agency || {},
+        photos: body.photos || [],
+        accentColor: body.accentColor || '',
+        selectedServices: body.selectedServices || null,
+        customNote: body.customNote || ''
+      });
+      fs.writeFileSync(path.join(offerDir, 'index.html'), html, 'utf8');
+
+      const outreach = salesEngine.generateOutreachKit({
+        lead,
+        diagnosis,
+        demoUrl: demoAbsUrl,
+        offerUrl: offerAbsUrl,
+        agency: body.agency || {}
+      });
+
+      const offers = readJsonSafe(OFFERS_FILE, []);
+      const offerMeta = {
+        id: 'off_' + Date.now(),
+        slug,
+        leadId: lead.id || '',
+        numeFirma: lead.numeFirma,
+        offerUrl: offerRelUrl,
+        demoUrl: demoRelUrl,
+        oneTime: diagnosis.estimatedOneTime,
+        mrr: diagnosis.estimatedMrr,
+        createdAt: new Date().toISOString()
+      };
+      offers.unshift(offerMeta);
+      writeJsonSafe(OFFERS_FILE, offers.slice(0, 100));
+
+      // Actualizează automat lead-ul în CRM cu oferta generată + follow-up peste 2 zile
+      if (lead.id) {
+        const leads = readJsonSafe(LEADS_FILE, []);
+        const lIdx = leads.findIndex(l => l.id === lead.id);
+        if (lIdx >= 0) {
+          const followUpDate = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
+          leads[lIdx].offerUrl = offerRelUrl;
+          if (demoRelUrl) leads[lIdx].demoUrl = demoRelUrl;
+          if (body.accentColor) leads[lIdx].brandAccent = body.accentColor;
+          if (body.brand && body.brand.url) leads[lIdx].websiteUrl = body.brand.url;
+          leads[lIdx].recommendedPackage = diagnosis.recommendedPackage;
+          leads[lIdx].estimatedOneTime = diagnosis.estimatedOneTime;
+          leads[lIdx].estimatedMrr = diagnosis.estimatedMrr;
+          leads[lIdx].winScore = diagnosis.score;
+          leads[lIdx].nextFollowUp = leads[lIdx].nextFollowUp || followUpDate;
+          if (leads[lIdx].statusLead === 'De sunat') leads[lIdx].statusLead = 'Ofertă Pregătită';
+          leads[lIdx].updatedAt = new Date().toISOString();
+          writeJsonSafe(LEADS_FILE, leads);
+        }
+      }
+
+      scheduleGitHubBackup(`Ofertă personalizată: ${lead.numeFirma}`);
+      return sendJson(res, 200, {
+        success: true,
+        offerUrl: offerRelUrl,
+        offerAbsUrl,
+        demoAbsUrl,
+        offer: offerMeta,
+        diagnosis,
+        outreach
+      });
+    } catch (err) {
+      return sendJson(res, 500, { success: false, error: err.message });
+    }
+  }
+
+  if (pathname === '/api/offers' && req.method === 'GET') {
+    return sendJson(res, 200, { offers: readJsonSafe(OFFERS_FILE, []) });
+  }
+
+  // ====== MODUL GESTIONARE: CLIENȚI ACTIVI, SERVICII, MRR & SCADENȚE ======
+  if (pathname === '/api/clients' && req.method === 'GET') {
+    return sendJson(res, 200, { clients: readJsonSafe(CLIENTS_FILE, []) });
+  }
+
+  if (pathname === '/api/clients' && req.method === 'POST') {
+    try {
+      const body = await readBody(req);
+      if (!body.numeFirma || !String(body.numeFirma).trim()) {
+        return sendJson(res, 400, { success: false, error: 'Numele firmei client este obligatoriu.' });
+      }
+      const clients = readJsonSafe(CLIENTS_FILE, []);
+      const now = new Date().toISOString();
+      const plusDays = (days) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
+      const client = {
+        id: 'cli_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        numeFirma: String(body.numeFirma).trim(),
+        cui: String(body.cui || '').trim(),
+        domeniu: String(body.domeniu || '').trim(),
+        judet: String(body.judet || 'Vrancea').trim(),
+        localitate: String(body.localitate || '').trim(),
+        adresa: String(body.adresa || '').trim(),
+        telefon: String(body.telefon || '').trim(),
+        email: String(body.email || '').trim(),
+        persoanaContact: String(body.persoanaContact || '').trim(),
+        websiteUrl: String(body.websiteUrl || '').trim(),
+        demoUrl: String(body.demoUrl || '').trim(),
+        offerUrl: String(body.offerUrl || '').trim(),
+        brandAccent: String(body.brandAccent || '#181818').trim(),
+        statusClient: String(body.statusClient || 'Activ').trim(),
+        pachet: String(body.pachet || 'Pachet Start Local').trim(),
+        oneTimeValue: Number(body.oneTimeValue) || 0,
+        mrrValue: Number(body.mrrValue) || 0,
+        services: Array.isArray(body.services) ? body.services : [],
+        renewals: body.renewals || {
+          domainExpiry: plusDays(365),
+          sslExpiry: plusDays(90),
+          hostingExpiry: plusDays(365),
+          nextBillingDate: plusDays(30)
+        },
+        checklist: body.checklist || {
+          contractSemnat: false,
+          avansIncasat: false,
+          materialePrimite: false,
+          sitePublicat: false,
+          gdprAnpcVerificat: false,
+          cyber10Activat: false,
+          seoLocalSetat: false,
+          automatizariTestate: false
+        },
+        notes: String(body.notes || '').trim(),
+        activityLog: [{ at: now, text: 'Client adăugat direct în modulul Gestionare' }],
+        createdAt: now,
+        updatedAt: now
+      };
+      clients.unshift(client);
+      writeJsonSafe(CLIENTS_FILE, clients);
+      scheduleGitHubBackup(`Client nou: ${client.numeFirma}`);
+      return sendJson(res, 200, { success: true, client });
+    } catch (err) {
+      return sendJson(res, 500, { success: false, error: err.message });
+    }
+  }
+
+  if (pathname.startsWith('/api/clients/') && req.method === 'PATCH') {
+    try {
+      const id = pathname.replace('/api/clients/', '');
+      const body = await readBody(req);
+      const clients = readJsonSafe(CLIENTS_FILE, []);
+      const idx = clients.findIndex(c => c.id === id);
+      if (idx < 0) return sendJson(res, 404, { success: false, error: 'Client negăsit.' });
+
+      const c = clients[idx];
+      const strFields = [
+        'numeFirma', 'cui', 'domeniu', 'judet', 'localitate', 'adresa',
+        'telefon', 'email', 'persoanaContact', 'websiteUrl', 'demoUrl',
+        'offerUrl', 'brandAccent', 'statusClient', 'pachet', 'notes'
+      ];
+      for (const k of strFields) {
+        if (body[k] !== undefined) c[k] = String(body[k]);
+      }
+      if (body.oneTimeValue !== undefined) c.oneTimeValue = Number(body.oneTimeValue) || 0;
+      if (body.mrrValue !== undefined) c.mrrValue = Number(body.mrrValue) || 0;
+      if (Array.isArray(body.services)) c.services = body.services;
+      if (body.renewals && typeof body.renewals === 'object') c.renewals = { ...(c.renewals || {}), ...body.renewals };
+      if (body.checklist && typeof body.checklist === 'object') c.checklist = { ...(c.checklist || {}), ...body.checklist };
+      if (body.logEntry && String(body.logEntry).trim()) {
+        c.activityLog = [{ at: new Date().toISOString(), text: String(body.logEntry).trim() }, ...(c.activityLog || [])].slice(0, 50);
+      }
+      c.updatedAt = new Date().toISOString();
+      writeJsonSafe(CLIENTS_FILE, clients);
+      scheduleGitHubBackup(`Actualizare client: ${c.numeFirma}`);
+      return sendJson(res, 200, { success: true, client: c });
+    } catch (err) {
+      return sendJson(res, 500, { success: false, error: err.message });
+    }
+  }
+
+  if (pathname.startsWith('/api/clients/') && req.method === 'DELETE') {
+    const id = pathname.replace('/api/clients/', '');
+    const clients = readJsonSafe(CLIENTS_FILE, []);
+    writeJsonSafe(CLIENTS_FILE, clients.filter(c => c.id !== id));
+    scheduleGitHubBackup(`Ștergere client ${id}`);
+    return sendJson(res, 200, { success: true });
+  }
+
   if (pathname === '/api/github/status' && req.method === 'GET') {
     return sendJson(res, 200, githubSync.getStatus());
   }
 
   if (pathname === '/api/notify/status' && req.method === 'GET') {
     return sendJson(res, 200, leadNotifier.getNotifierStatus());
+  }
+
+  // ====== MODULE SUITE IMM: ANAF, OBLIGAȚII RO, CATALOG, ACTE TIP, PROSPECTARE BATCH ======
+  if (pathname === '/api/anaf-lookup' && req.method === 'POST') {
+    try {
+      const body = await readBody(req);
+      const cuiRaw = String(body.cui || '').trim();
+      if (!cuiRaw) return sendJson(res, 400, { success: false, error: 'Introduceți un CUI.' });
+      const data = await anaf.lookup(cuiRaw);
+      if (!data) return sendJson(res, 404, { success: false, error: 'Firma nu a fost găsită în registrul ANAF.' });
+      return sendJson(res, 200, { success: true, company: data });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
+  if (pathname === '/api/obligations' && req.method === 'POST') {
+    try {
+      const body = await readBody(req);
+      const result = obligations.obligationsFor(
+        { website: body.website || '', profile: body.profile || {} },
+        body.checklist || {}
+      );
+      return sendJson(res, 200, { success: true, ...result });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
+  if (pathname === '/api/catalog' && req.method === 'GET') {
+    return sendJson(res, 200, {
+      success: true,
+      apps: catalog.APPS,
+      automationExamples: catalog.AUTOMATION_EXAMPLES || [],
+      commonGolive: catalog.COMMON_GOLIVE
+    });
+  }
+
+  if (pathname === '/api/sabloane' && req.method === 'GET') {
+    return sendJson(res, 200, { success: true, version: sabloane.VERSION, sabloane: sabloane.SABLOANE });
+  }
+
+  if (pathname === '/api/render-doc' && req.method === 'POST') {
+    try {
+      const body = await readBody(req);
+      const tpl = sabloane.byKey(String(body.key || ''));
+      if (!tpl) return sendJson(res, 404, { success: false, error: 'Șablon negăsit.' });
+
+      const firma = body.firma || {};
+      const values = body.values || {};
+      const today = new Date().toLocaleDateString('ro-RO');
+      const docNr = String(body.nr || `AW-${new Date().getFullYear()}-${String(Date.now()).slice(-4)}`);
+      const localitate = String(body.localitate || firma.localitate || 'Focșani');
+
+      const missing = [];
+      const rendered = tpl.body.replace(/\{\{([^}]+)\}\}/g, (_, rawKey) => {
+        const k = String(rawKey).trim();
+        if (k === 'azi') return today;
+        if (k === 'nr') return docNr;
+        if (k === 'localitate') return localitate;
+        if (k.startsWith('firma.')) {
+          const fk = k.slice(6);
+          const v = String(firma[fk] || '').trim();
+          if (v) return v;
+          if (!missing.includes(k)) missing.push(k);
+          return '..............................';
+        }
+        const v = String(values[k] || '').trim();
+        if (v) return v;
+        if (!missing.includes(k)) missing.push(k);
+        return '..............................';
+      });
+
+      const sha256 = crypto.createHash('sha256').update(rendered, 'utf8').digest('hex');
+      return sendJson(res, 200, {
+        success: true,
+        key: tpl.key,
+        name: tpl.name,
+        category: tpl.category,
+        nr: docNr,
+        date: today,
+        sha256,
+        missing,
+        text: rendered
+      });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
+  if (pathname === '/api/batch-audit' && req.method === 'POST') {
+    try {
+      const body = await readBody(req);
+      const rawUrls = Array.isArray(body.urls) ? body.urls : String(body.urls || '').split(/\r?\n/);
+      const urls = rawUrls.map(u => String(u || '').trim()).filter(Boolean).slice(0, 10);
+      if (!urls.length) return sendJson(res, 400, { success: false, error: 'Introduceți cel puțin un URL (max. 10).' });
+
+      const results = [];
+      for (const u of urls) {
+        try {
+          const report = await complianceAuditor.auditLiveUrl(u);
+          results.push({
+            url: report.target || u,
+            ok: true,
+            score: report.score,
+            verdict: report.verdict,
+            failCount: report.summary ? report.summary.fail : 0,
+            warnCount: report.summary ? report.summary.warn : 0,
+            topIssues: (report.checks || []).filter(c => c.status === 'fail').slice(0, 3).map(c => c.title)
+          });
+        } catch (err) {
+          results.push({ url: u, ok: false, score: -1, error: err.message });
+        }
+      }
+      results.sort((a, b) => (a.ok === b.ok ? a.score - b.score : (a.ok ? -1 : 1)));
+      return sendJson(res, 200, { success: true, results });
+    } catch (err) {
+      return sendJson(res, 500, { success: false, error: err.message });
+    }
   }
 
   if ((pathname === '/actualizeaza' || pathname === '/api/github/sync') && req.method === 'POST') {
@@ -678,7 +1312,7 @@ const server = http.createServer(async (req, res) => {
       const msg = body.message || 'Update automat din Render (Atelierul Web)';
       const result = await githubSync.updateGithubFile(repoPath, payload, msg);
       if (result.success) {
-        return sendJson(res, 200, { success: true, message: 'Fișierul de pe GitHub a fost actualizat!', ...result });
+        return sendJson(res, 200, { success: true, message: 'FiÈ™ierul de pe GitHub a fost actualizat!', ...result });
       }
       return sendJson(res, githubSync.isConfigured() ? 500 : 400, { success: false, error: result.error });
     } catch (err) {
@@ -686,7 +1320,7 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  // ====== 4. FIȘIERE STATICE (/public + fallback sigur) ======
+  // ====== 4. FIÈ˜IERE STATICE (/public + fallback sigur) ======
   const relPublic = pathname.replace(/^\/+/, '');
   const safePublic = path.normalize(relPublic).replace(/^(\.\.(\/|\\|$))+/, '');
   let targetPublic = path.join(PUBLIC_DIR, safePublic);
@@ -696,7 +1330,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (!fs.existsSync(targetPublic)) {
     const allowedRootAssets = new Set([
-      'landing.html', 'styles.css', 'app.js', 'automations.js', 'generator.js', 'themes.js', 'sans-ai-map.js',
+      'landing.html', 'styles.css', 'app.js', 'automations.js', 'suite-extras.js', 'sales-ops.js', 'generator.js', 'themes.js', 'sans-ai-map.js',
       'sans-ai-regular.ttf', 'sans-ai-bold.ttf'
     ]);
     const baseName = path.basename(safePublic);
@@ -715,6 +1349,8 @@ async function initFromGitHubOnStartup() {
   if (pulled.success && pulled.data) {
     if (Array.isArray(pulled.data.projects) && pulled.data.projects.length > 0) writeJsonSafe(PROJECTS_FILE, pulled.data.projects);
     if (Array.isArray(pulled.data.leads) && pulled.data.leads.length > 0) writeJsonSafe(LEADS_FILE, pulled.data.leads);
+    if (Array.isArray(pulled.data.clients) && pulled.data.clients.length > 0) writeJsonSafe(CLIENTS_FILE, pulled.data.clients);
+    if (Array.isArray(pulled.data.offers) && pulled.data.offers.length > 0) writeJsonSafe(OFFERS_FILE, pulled.data.offers);
     if (Array.isArray(pulled.data.audits) && pulled.data.audits.length > 0) writeJsonSafe(AUDITS_FILE, pulled.data.audits);
     console.log('[AtelierGitHubSync] Stare restaurată din GitHub la pornire!');
   }
@@ -747,8 +1383,9 @@ server.listen(PORT, '0.0.0.0', async () => {
   await initFromGitHubOnStartup();
   startRenderKeepAlive();
   console.log('====================================================');
-  console.log('  ATELIER WEB — Landing Public (/) & Studio (/studio)');
-  console.log(`  Landing Clienți: http://localhost:${PORT}/`);
-  console.log(`  Studio Echipă:   http://localhost:${PORT}/studio`);
+  console.log('  ATELIER WEB â€” Landing Public (/) & Studio (/studio)');
+  console.log(`  Landing ClienÈ›i: http://localhost:${PORT}/`);
+  console.log(`  Studio EchipÄƒ:   http://localhost:${PORT}/studio`);
   console.log('====================================================');
 });
+

@@ -2,6 +2,24 @@
 
 window.ATELIER_THEMES = [
   {
+    id: 'editorial-minimalist',
+    name: 'Editorial Minimalist',
+    description: 'Alb pur, piatră caldă și linii fine negre. Estetică de galerie & studio.',
+    isDark: false,
+    colors: {
+      bg: '#F6F5F2',
+      surface: '#FFFFFF',
+      surfaceAlt: '#ECE9E4',
+      text: '#141414',
+      muted: '#66615B',
+      border: '#DCD8D1',
+      accent: '#181818',
+      accentContrast: '#FFFFFF',
+      heroBg: 'linear-gradient(180deg, #FFFFFF 0%, #F6F5F2 100%)'
+    },
+    defaultFont: 'editorial'
+  },
+  {
     id: 'nordic-curat',
     name: 'Nordic Curat',
     description: 'Aerisit, alb curat și albastru ardezie. Ideal pentru cabinete și servicii.',

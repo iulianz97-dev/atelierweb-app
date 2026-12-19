@@ -3,571 +3,946 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Atelierul Web — Site-uri, Conformitate & Lead-uri</title>
+  <title>Atelier Web — Studio Vânzare &amp; Gestionare</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <!-- Fundal tehnic software -->
-  <div class="software-bg" aria-hidden="true">
-    <div class="software-grid"></div>
-    <div class="software-glow glow-1"></div>
-    <div class="software-glow glow-2"></div>
-  </div>
-
   <div class="app-shell">
-    <!-- Bară de sus stil software -->
-    <header class="app-topbar">
-      <div class="brand-block">
-        <div class="brand-logo" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="4" width="18" height="14" rx="2"></rect>
-            <path d="M8 21h8"></path>
-            <path d="M12 18v3"></path>
-            <path d="m9 9-2 2 2 2"></path>
-            <path d="m15 9 2 2-2 2"></path>
+    <!-- ================================================================ -->
+    <!-- BARĂ LATERALĂ STÂNGA — SPLIT: 01 VÂNZARE  |  02 GESTIONARE       -->
+    <!-- ================================================================ -->
+    <aside class="side-rail" aria-label="Navigare principală Atelier Web">
+      <div class="rail-brand">
+        <div class="geo-monogram" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.2">
+            <rect x="4" y="4" width="24" height="24"></rect>
+            <line x1="4" y1="16" x2="28" y2="16"></line>
+            <line x1="16" y1="4" x2="16" y2="28"></line>
+            <line x1="4" y1="4" x2="28" y2="28"></line>
           </svg>
         </div>
-        <div class="brand-text">
-          <div class="brand-title">
-            Atelierul Web <span class="badge-ver">Sans AI Edition</span>
-          </div>
-          <div class="brand-sub">Tot conținutul protejat Anti-AI Scraper (PUA Font)</div>
+        <div>
+          <div class="rail-brand-title">ATELIER WEB</div>
+          <div class="rail-brand-sub">STUDIO COMERCIAL &amp; OPERAȚIONAL</div>
         </div>
       </div>
 
-      <!-- Navigator module principale -->
-      <nav class="module-nav" role="tablist" aria-label="Module Atelierul Web">
-        <button type="button" class="module-btn active" data-module="builder" role="tab" aria-selected="true">
-          🏗️ Constructor Site-uri
+      <!-- CELE DOUĂ BUTOANE MAJORE DE ÎMPĂRȚIRE A APLICAȚIEI -->
+      <div class="split-pillar-switch" role="group" aria-label="Alege modulul principal">
+        <button type="button" class="split-pillar-btn active" data-pillar="vanzare" aria-pressed="true">
+          <span class="pillar-index">01</span>
+          <span class="pillar-body">
+            <strong>VÂNZARE</strong>
+            <small>Prospectare · CRM · Ofertare</small>
+          </span>
+          <span class="pillar-arrow">→</span>
+        </button>
+
+        <button type="button" class="split-pillar-btn" data-pillar="gestionare" aria-pressed="false">
+          <span class="pillar-index">02</span>
+          <span class="pillar-body">
+            <strong>GESTIONARE</strong>
+            <small>Clienți · Site-uri · Servicii</small>
+          </span>
+          <span class="pillar-arrow">→</span>
+        </button>
+      </div>
+
+      <!-- SUB-MENIU 01 / VÂNZARE -->
+      <nav class="rail-nav-group active" data-pillar-group="vanzare" role="tablist" aria-label="Module Vânzare">
+        <div class="rail-section-label">FLUX VÂNZARE</div>
+        <button type="button" class="module-btn active" data-module="leads" role="tab" aria-selected="true">
+          <span>Pipeline &amp; Lead-uri</span>
+          <span class="count-pill" id="leadsNavCount">0</span>
+        </button>
+        <button type="button" class="module-btn" data-module="pitch" role="tab" aria-selected="false">
+          <span>Ofertare Automată</span>
+          <span class="mini-tag">AUTO</span>
         </button>
         <button type="button" class="module-btn" data-module="compliance" role="tab" aria-selected="false">
-          🛡️ Verificare Conformitate
+          <span>Audit &amp; Prospectare Batch</span>
         </button>
-        <button type="button" class="module-btn" data-module="leads" role="tab" aria-selected="false">
-          🎯 Lead-uri Firme <span class="count-pill" id="leadsNavCount">0</span>
-        </button>
-        <button type="button" class="module-btn" data-module="automations" role="tab" aria-selected="false">
-          ⚡ Catalog Automatizări <span class="count-pill" id="autosNavCount">10</span>
+        <button type="button" class="module-btn" data-module="anaf" role="tab" aria-selected="false">
+          <span>Verificare CUI ANAF</span>
         </button>
       </nav>
 
-      <div class="topbar-actions">
-        <div class="project-pill" title="Stare proiect curent">
-          <span class="status-dot" id="saveStatusDot"></span>
-          <span class="project-name-display" id="topbarProjectName">Site nou</span>
-          <span class="save-label" id="saveStatusText">Gata</span>
-        </div>
-        <button type="button" class="btn btn-secondary" id="btnToggleXray" data-sansai-skip="1" title="Vezi exact ce citește un scraper AI vs. un om">👁️ Ce vede AI-ul</button>
-        <button type="button" class="btn btn-ghost" id="btnProjects" title="Proiecte salvate">
-          <span>Proiecte</span>
-          <span class="count-pill" id="projectsCount">0</span>
+      <!-- SUB-MENIU 02 / GESTIONARE -->
+      <nav class="rail-nav-group" data-pillar-group="gestionare" role="tablist" aria-label="Module Gestionare">
+        <div class="rail-section-label">OPERAȚIONAL &amp; LIVRARE</div>
+        <button type="button" class="module-btn" data-module="clients" role="tab" aria-selected="false">
+          <span>Clienți Activi &amp; MRR</span>
+          <span class="count-pill" id="clientsNavCount">0</span>
         </button>
-        <button type="button" class="btn btn-ghost" id="btnNewProject" title="Începe un site nou">Site nou</button>
-        <button type="button" class="btn btn-secondary" id="btnSaveProject" title="Salvează proiectul pe server">Salvează</button>
-        <button type="button" class="btn btn-secondary" id="btnOpenSite" title="Deschide site-ul într-o filă nouă">Deschide</button>
-        <button type="button" class="btn btn-primary" id="btnExportHtml" title="Descarcă site-ul final ca fișier HTML">Descarcă site</button>
+        <button type="button" class="module-btn" data-module="builder" role="tab" aria-selected="false">
+          <span>Constructor Site-uri</span>
+        </button>
+        <button type="button" class="module-btn" data-module="docs" role="tab" aria-selected="false">
+          <span>Acte Tip &amp; Contracte</span>
+        </button>
+        <button type="button" class="module-btn" data-module="catalog" role="tab" aria-selected="false">
+          <span>Catalog &amp; Automatizări</span>
+        </button>
+        <button type="button" class="module-btn" data-module="compliance" role="tab" aria-selected="false">
+          <span>Conformitate &amp; Cyber 10/10</span>
+        </button>
+      </nav>
+
+      <div class="rail-footer">
+        <a href="/" target="_blank" rel="noopener" class="rail-link">↗ Landing Clienți (/)</a>
+        <a href="/studio/logout" class="rail-link">Deconectare</a>
       </div>
-    </header>
+    </aside>
 
     <!-- ================================================================ -->
-    <!-- MODUL 1: CONSTRUCTOR SITE-URI                                    -->
+    <!-- ZONA PRINCIPALĂ DE LUCRU                                         -->
     <!-- ================================================================ -->
-    <div class="module-view active" id="view-builder">
-      <div class="workspace-main">
-        <aside class="builder-panel">
-          <nav class="step-tabs" role="tablist" aria-label="Secțiuni configurator">
-            <button type="button" class="step-tab active" data-tab="afacere" role="tab" aria-selected="true">
-              <span class="tab-num">1</span><span>Afacere</span>
-            </button>
-            <button type="button" class="step-tab" data-tab="tema" role="tab" aria-selected="false">
-              <span class="tab-num">2</span><span>Temă</span>
-            </button>
-            <button type="button" class="step-tab" data-tab="aplicatii" role="tab" aria-selected="false">
-              <span class="tab-num">3</span><span>Aplicații</span>
-            </button>
-            <button type="button" class="step-tab" data-tab="continut" role="tab" aria-selected="false">
-              <span class="tab-num">4</span><span>Conținut</span>
-            </button>
-          </nav>
+    <div class="app-main-col">
+      <!-- Bară superioară minimalistă -->
+      <header class="app-topbar">
+        <div class="topbar-context">
+          <span class="pillar-context-label" id="activePillarHeading">01 / VÂNZARE — PIPELINE &amp; OFERTARE</span>
+        </div>
 
-          <div class="builder-scroll">
-            <!-- TAB 1: AFACERE & IDENTITATE -->
-            <section class="tab-panel active" id="tab-afacere">
-              <div class="card-block">
-                <div class="block-head">
-                  <h3>Start rapid după domeniu</h3>
-                  <span class="hint">Completează automat texte exemplu</span>
-                </div>
-                <div class="preset-grid" id="industryPresets"></div>
+        <div class="topbar-actions" id="builderTopActions">
+          <div class="project-pill" title="Stare proiect curent">
+            <span class="status-dot" id="saveStatusDot"></span>
+            <span class="project-name-display" id="topbarProjectName">Site nou</span>
+            <span class="save-label" id="saveStatusText">Gata</span>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnProjects" title="Proiecte salvate">
+            Proiecte <span class="count-pill" id="projectsCount">0</span>
+          </button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnNewProject">Site nou</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnSaveProject">Salvează</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnOpenSite">Deschide</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btnExportHtml">Descarcă HTML</button>
+        </div>
+      </header>
+
+      <div class="views-container">
+        <!-- ============================================================ -->
+        <!-- VÂNZARE 1: PIPELINE CRM, FILTRE ȚINTITE & OFERTĂ POTENȚIALĂ  -->
+        <!-- ============================================================ -->
+        <div class="module-view active" id="view-leads">
+          <div class="full-workspace">
+            <div class="editorial-header">
+              <div>
+                <span class="micro-eyebrow">01 / VÂNZARE · COLECTARE &amp; CALIFICARE</span>
+                <h1>PIPELINE CRM &amp; FIRME ȚINTITE</h1>
+                <p class="header-sub">Fiecare firmă primește automat scor de probabilitate, pachet recomandat și valoare estimată. Apasă <strong>„Ofertă”</strong> pentru a genera instant demo + propunere PDF personalizată, sau <strong>„✓ Client”</strong> la închiderea vânzării.</p>
               </div>
+              <div class="header-actions">
+                <button type="button" class="btn btn-secondary" id="btnExportLeadsCsv">Export CSV</button>
+                <button type="button" class="btn btn-primary" id="btnOpenAddLead">+ Adaugă Lead</button>
+              </div>
+            </div>
 
-              <div class="card-block">
-                <div class="block-head">
-                  <h3>Identitate firmă</h3>
-                </div>
-                <div class="field">
-                  <label for="businessName">Numele afacerii / brandului</label>
-                  <input type="text" id="businessName" placeholder="Ex: Clinica Dentară Zâmbet" />
-                </div>
-                <div class="field-row">
-                  <div class="field">
-                    <label for="legalName">Denumire juridică (SRL / PFA)</label>
-                    <input type="text" id="legalName" placeholder="Ex: SC Zâmbet Clar SRL" />
+            <div class="kpi-strip">
+              <div class="kpi-card">
+                <span class="kpi-label">TOTAL FIRME CRM</span>
+                <strong class="kpi-val" id="kpiLeadsTotal">0</strong>
+              </div>
+              <div class="kpi-card">
+                <span class="kpi-label">VALOARE PIPELINE ACTIV</span>
+                <strong class="kpi-val" id="kpiPipelineValue">0 LEI</strong>
+              </div>
+              <div class="kpi-card">
+                <span class="kpi-label">PROSPECȚI FIERBINȚI (≥80%)</span>
+                <strong class="kpi-val" id="kpiHotLeads">0</strong>
+              </div>
+              <div class="kpi-card">
+                <span class="kpi-label">FOLLOW-UP DE SUNAT AZI</span>
+                <strong class="kpi-val" id="kpiFollowUpToday">0</strong>
+              </div>
+            </div>
+
+            <div class="leads-filters-bar">
+              <input type="text" id="leadSearchInput" placeholder="Caută firmă, domeniu, CUI, telefon, pachet recomandat..." />
+              <select id="leadCountyFilter">
+                <option value="">Toate județele</option>
+                <option value="Vrancea">Vrancea</option>
+                <option value="Buzău">Buzău</option>
+                <option value="Brăila">Brăila</option>
+                <option value="Galați">Galați</option>
+                <option value="Bacău">Bacău</option>
+                <option value="Cerere Online">Cereri Landing Page</option>
+              </select>
+              <select id="leadPriorityFilter">
+                <option value="">Toate țintele</option>
+                <option value="Fierbinte">Doar Fierbinți (≥80%)</option>
+                <option value="FollowUp">Follow-up de sunat azi</option>
+                <option value="FaraSite">Fără site propriu</option>
+              </select>
+              <select id="leadStatusFilter">
+                <option value="">Toate statusurile</option>
+                <option value="De sunat">De sunat</option>
+                <option value="Ofertă Pregătită">Ofertă Pregătită</option>
+                <option value="Ofertă Trimisă">Ofertă Trimisă</option>
+                <option value="Contactat">Contactat</option>
+                <option value="Site Trimis">Site Trimis</option>
+                <option value="Follow-up">Follow-up</option>
+                <option value="Interesat">Interesat</option>
+                <option value="Client">Client</option>
+                <option value="Refuzat">Refuzat</option>
+              </select>
+              <span class="hint" id="leadsSummaryStats">0 firme</span>
+            </div>
+
+            <div class="leads-table-wrap">
+              <table class="leads-table">
+                <thead>
+                  <tr>
+                    <th>Firmă, Scor &amp; Materiale</th>
+                    <th>Zonă &amp; Nișă</th>
+                    <th>Ofertă Potențială</th>
+                    <th>Telefon</th>
+                    <th>Etapă</th>
+                    <th>Acțiuni 1-Click</th>
+                  </tr>
+                </thead>
+                <tbody id="leadsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ============================================================ -->
+        <!-- VÂNZARE 2: STUDIO OFERTARE AUTOMATĂ & BRAND MATCHER          -->
+        <!-- ============================================================ -->
+        <div class="module-view" id="view-pitch">
+          <div class="full-workspace">
+            <div class="editorial-header">
+              <div>
+                <span class="micro-eyebrow">01 / VÂNZARE · MATERIALE HIPER-PERSONALIZATE</span>
+                <h1>OFERTARE AUTOMATĂ &amp; BRAND MATCHER</h1>
+                <p class="header-sub">Alege firma din CRM → extrage automat culorile, pozele și scorul legal din site-ul existent (sau încarcă pozele locației) → generează cu 1 click <strong>Site Demo Live + Ofertă PDF personalizată + Mesaje WhatsApp/Email/Apel</strong>.</p>
+              </div>
+            </div>
+
+            <div class="pitch-grid">
+              <!-- Coloana Stângă: Date Client, Brand Extractor & Servicii -->
+              <div class="pitch-col">
+                <div class="card-block">
+                  <div class="block-head">
+                    <h3>1. Selectează firma țintă</h3>
+                    <span class="hint">Preia automat datele din CRM</span>
                   </div>
                   <div class="field">
-                    <label for="companyCui">CUI / Reg. Com. (Conformitate RO)</label>
-                    <input type="text" id="companyCui" placeholder="Ex: CUI RO12345678, J39/12/2020" />
+                    <label for="pitchLeadSelect">Firmă din Pipeline CRM</label>
+                    <select id="pitchLeadSelect">
+                      <option value="">— Selectează o firmă din CRM —</option>
+                    </select>
+                  </div>
+                  <div class="field-row">
+                    <div class="field"><label>Nume firmă *</label><input type="text" id="pitchFirmName" placeholder="Ex: Salon Kikoko" /></div>
+                    <div class="field"><label>Domeniu / Nișă</label><input type="text" id="pitchFirmDomain" placeholder="Ex: Salon înfrumusețare" /></div>
+                  </div>
+                  <div class="field-row">
+                    <div class="field"><label>Oraș / Județ</label><input type="text" id="pitchFirmCity" placeholder="Ex: Focșani, Vrancea" /></div>
+                    <div class="field"><label>Telefon</label><input type="text" id="pitchFirmPhone" placeholder="07xx xxx xxx" /></div>
+                  </div>
+                  <div class="field-row">
+                    <div class="field"><label>CUI (opțional)</label><input type="text" id="pitchFirmCui" placeholder="RO12345678" /></div>
+                    <div class="field"><label>Site existent (dacă are)</label><input type="text" id="pitchFirmWebsite" placeholder="https://firma.ro" /></div>
                   </div>
                 </div>
-                <div class="field">
-                  <label for="tagline">Titlu principal (Hero)</label>
-                  <input type="text" id="tagline" placeholder="Ex: Zâmbet sănătos cu grijă și tehnologie modernă" />
-                </div>
-                <div class="field">
-                  <label for="subtitle">Scurtă descriere</label>
-                  <textarea id="subtitle" rows="2" placeholder="O frază clară despre ce faceți și pentru cine..."></textarea>
-                </div>
-                <div class="field-row">
-                  <div class="field">
-                    <label for="ctaText">Text buton principal</label>
-                    <input type="text" id="ctaText" placeholder="Ex: Programează-te acum" />
+
+                <div class="card-block">
+                  <div class="block-head">
+                    <h3>2. Identitate vizuală, poze locație &amp; temă</h3>
+                    <button type="button" class="btn btn-secondary btn-sm" id="btnExtractBrand">Scanează Site &amp; Brand</button>
                   </div>
-                  <div class="field">
-                    <label for="employeeName">Angajat responsabil</label>
-                    <input type="text" id="employeeName" placeholder="Ex: Andrei Popescu" />
-                  </div>
-                </div>
-                <div class="field">
-                  <label>Logo firmă (opțional)</label>
-                  <div class="logo-row">
-                    <div class="logo-preview" id="logoPreview">AW</div>
-                    <div class="logo-actions">
-                      <label class="btn btn-secondary btn-sm file-label">
-                        Încarcă logo
-                        <input type="file" id="logoUpload" accept="image/*" hidden />
-                      </label>
-                      <button type="button" class="btn btn-ghost btn-sm" id="btnClearLogo">Folosește inițiale</button>
+                  <p class="small-note" style="margin-bottom:10px">Dacă firma are deja site, apasă <strong>„Scanează Site &amp; Brand”</strong> — extragem automat culorile, pozele și scorul GDPR/ANPC. Dacă nu are site, încarcă pozele locației (din Google Maps / Facebook).</p>
+                  <div id="pitchExtractedSwatches" class="swatches-bar"></div>
+                  <div class="field-row" style="margin-top:10px">
+                    <div class="field">
+                      <label>Temă Demo Site</label>
+                      <select id="pitchThemeSelect">
+                        <option value="editorial-minimalist">Editorial Minimalist (recomandat)</option>
+                        <option value="nordic-curat">Nordic Curat</option>
+                        <option value="pamant-cald">Pământ Cald</option>
+                        <option value="auriu-regal">Auriu Regal</option>
+                        <option value="smarald-natural">Smarald Natural</option>
+                        <option value="energie-urbana">Energie Urbană</option>
+                        <option value="noapte-digitala">Noapte Digitală</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label>Culoare accent brand</label>
+                      <div class="color-control">
+                        <input type="color" id="pitchAccentColor" value="#181818" />
+                        <input type="text" id="pitchAccentHex" class="mono-input" value="#181818" maxlength="7" />
+                      </div>
                     </div>
                   </div>
+                  <div class="photo-upload-bar">
+                    <label class="btn btn-secondary btn-sm file-label">
+                      + Încarcă poze locație
+                      <input type="file" id="pitchPhotoUpload" accept="image/*" multiple hidden />
+                    </label>
+                    <input type="text" id="pitchPhotoUrlInput" placeholder="Sau lipește URL poză (https://...)" />
+                    <button type="button" class="btn btn-ghost btn-sm" id="btnAddPitchPhotoUrl">Adaugă URL</button>
+                  </div>
+                  <div id="pitchPhotosGrid" class="pitch-photos-grid"></div>
                 </div>
-              </div>
 
-              <div class="card-block">
-                <div class="block-head">
-                  <h3>Date de contact</h3>
-                </div>
-                <div class="field-row">
-                  <div class="field">
-                    <label for="phone">Telefon</label>
-                    <input type="text" id="phone" placeholder="0722 123 456" />
+                <div class="card-block">
+                  <div class="block-head">
+                    <h3>3. Servicii incluse în ofertă</h3>
+                    <div class="small-note" id="pitchLiveTotals">Plată unică: <strong>0 LEI</strong></div>
                   </div>
-                  <div class="field">
-                    <label for="whatsapp">WhatsApp (opțional)</label>
-                    <input type="text" id="whatsapp" placeholder="40722123456" />
+                  <div id="pitchServicesPicker" class="pitch-services-list"></div>
+                  <div class="field" style="margin-top:12px">
+                    <label>Notă personalizată pe ofertă (opțional)</label>
+                    <input type="text" id="pitchCustomNote" placeholder="Ex: Include ședință foto gratuită în Focșani sau livrare în 4 zile." />
                   </div>
-                </div>
-                <div class="field-row">
-                  <div class="field">
-                    <label for="email">Email</label>
-                    <input type="email" id="email" placeholder="contact@afacere.ro" />
-                  </div>
-                  <div class="field">
-                    <label for="schedule">Program de lucru</label>
-                    <input type="text" id="schedule" placeholder="Luni–Vineri: 09:00–18:00" />
-                  </div>
-                </div>
-                <div class="field">
-                  <label for="address">Adresă și oraș</label>
-                  <input type="text" id="address" placeholder="Str. Unirii nr. 14, Focșani" />
-                </div>
-                <div class="field-row">
-                  <div class="field">
-                    <label for="facebookUrl">Link Facebook</label>
-                    <input type="text" id="facebookUrl" placeholder="https://facebook.com/..." />
-                  </div>
-                  <div class="field">
-                    <label for="instagramUrl">Link Instagram</label>
-                    <input type="text" id="instagramUrl" placeholder="https://instagram.com/..." />
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            <!-- TAB 2: TEMĂ & ASPECT -->
-            <section class="tab-panel" id="tab-tema">
-              <div class="card-block">
-                <div class="block-head">
-                  <h3>Alege tema site-ului</h3>
-                  <span class="hint">6 teme în română</span>
-                </div>
-                <div class="themes-grid" id="themesGrid"></div>
-              </div>
-
-              <div class="card-block">
-                <div class="block-head">
-                  <h3>Personalizare la alegerea angajatului</h3>
-                </div>
-                <div class="field">
-                  <label>Culoare accent</label>
-                  <div class="color-control">
-                    <input type="color" id="accentColor" />
-                    <input type="text" id="accentColorHex" class="mono-input" maxlength="7" />
-                    <button type="button" class="btn btn-ghost btn-sm" id="btnResetAccent">Implicită</button>
-                  </div>
-                </div>
-                <div class="field">
-                  <label>Stil fonturi</label>
-                  <div class="segmented" id="fontStyleGroup">
-                    <button type="button" class="seg-btn" data-value="modern">Modern</button>
-                    <button type="button" class="seg-btn" data-value="editorial">Editorial</button>
-                    <button type="button" class="seg-btn" data-value="tehnic">Tehnic</button>
-                  </div>
-                </div>
-                <div class="field">
-                  <label>Colțuri carduri și butoane</label>
-                  <div class="segmented" id="radiusStyleGroup">
-                    <button type="button" class="seg-btn" data-value="drept">Drepte</button>
-                    <button type="button" class="seg-btn" data-value="rotunjit">Rotunjite</button>
-                    <button type="button" class="seg-btn" data-value="moale">Foarte moi</button>
-                  </div>
-                </div>
-                <div class="field">
-                  <label>Aspect secțiune principală (Hero)</label>
-                  <div class="segmented" id="heroLayoutGroup">
-                    <button type="button" class="seg-btn" data-value="impartit">Împărțit</button>
-                    <button type="button" class="seg-btn" data-value="centrat">Centrat</button>
-                    <button type="button" class="seg-btn" data-value="compact">Compact</button>
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            <!-- TAB 3: APLICAȚII DE BAZĂ -->
-            <section class="tab-panel" id="tab-aplicatii">
-              <div class="card-block">
-                <div class="block-head">
-                  <h3>Aplicații de bază & module</h3>
-                  <span class="hint">Activează doar ce are nevoie clientul</span>
-                </div>
-                <div class="apps-list" id="appsList"></div>
-              </div>
-            </section>
-
-            <!-- TAB 4: CONȚINUT, RECENZII, FAQ & SEO -->
-            <section class="tab-panel" id="tab-continut">
-              <div class="card-block checklist-card">
-                <div class="block-head">
-                  <h3>Verificare lansare site</h3>
-                  <span class="checklist-score" id="checklistScore">0%</span>
-                </div>
-                <div class="progress-track">
-                  <div class="progress-fill" id="checklistBar"></div>
-                </div>
-                <ul class="checklist-items" id="checklistItems"></ul>
-              </div>
-
-              <div class="card-block">
-                <div class="block-head">
-                  <h3>Servicii / Produse afișate</h3>
-                  <button type="button" class="btn btn-secondary btn-sm" id="btnAddService">+ Adaugă</button>
-                </div>
-                <div class="services-editor" id="servicesEditor"></div>
-              </div>
-
-              <div class="card-block">
-                <div class="block-head">
-                  <h3>Despre noi & cifre cheie</h3>
-                </div>
-                <div class="field">
-                  <label for="aboutText">Text secțiune „Despre noi”</label>
-                  <textarea id="aboutText" rows="3" placeholder="Povestea scurtă a afacerii..."></textarea>
-                </div>
-                <div class="stats-inputs">
-                  <div class="field">
-                    <label for="stat1Val">Cifră 1</label>
-                    <input type="text" id="stat1Val" placeholder="10+" />
-                    <input type="text" id="stat1Label" placeholder="Ani experiență" />
-                  </div>
-                  <div class="field">
-                    <label for="stat2Val">Cifră 2</label>
-                    <input type="text" id="stat2Val" placeholder="1.200+" />
-                    <input type="text" id="stat2Label" placeholder="Clienți mulțumiți" />
-                  </div>
-                  <div class="field">
-                    <label for="stat3Val">Cifră 3</label>
-                    <input type="text" id="stat3Val" placeholder="100%" />
-                    <input type="text" id="stat3Label" placeholder="Garanție calitate" />
-                  </div>
-                </div>
-              </div>
-
-              <div class="card-block">
-                <div class="block-head">
-                  <h3>Recenzii clienți</h3>
-                  <button type="button" class="btn btn-secondary btn-sm" id="btnAddReview">+ Adaugă</button>
-                </div>
-                <div class="services-editor" id="reviewsEditor"></div>
-              </div>
-
-              <div class="card-block">
-                <div class="block-head">
-                  <h3>Întrebări frecvente (FAQ)</h3>
-                  <button type="button" class="btn btn-secondary btn-sm" id="btnAddFaq">+ Adaugă</button>
-                </div>
-                <div class="services-editor" id="faqsEditor"></div>
-              </div>
-
-              <div class="card-block">
-                <div class="block-head">
-                  <h3>Imagini galerie (compresie automată)</h3>
-                  <label class="btn btn-secondary btn-sm file-label">
-                    + Încarcă poze
-                    <input type="file" id="galleryUpload" accept="image/*" multiple hidden />
+                  <label class="toggle-chip" style="margin:10px 0 14px;display:inline-flex">
+                    <input type="checkbox" id="pitchIncludeDemo" checked />
+                    Generează &amp; publică automat și Site-ul Demo Live (/sites/...) cu pozele și tema firmei
                   </label>
+                  <button type="button" class="btn btn-primary btn-block" id="btnGenerateFullPitch">
+                    Generează Pachet Complet (Demo + Ofertă PDF + Scripturi) →
+                  </button>
                 </div>
-                <p class="small-note">Pozele sunt optimizate automat ca site-ul să se încarce rapid. Dacă nu încarci poze, se folosesc carduri asortate temei.</p>
-                <div class="gallery-thumbs" id="galleryThumbs"></div>
+              </div>
+
+              <!-- Coloana Dreaptă: Diagnoză & Kit Outreach Gata de Trimis -->
+              <div class="pitch-col">
+                <div class="card-block" id="pitchDiagnosisCard">
+                  <div class="empty-state">
+                    <p>Selectează o firmă din stânga pentru diagnoza automată a ofertei și probabilitatea de câștig.</p>
+                  </div>
+                </div>
+
+                <div class="card-block" id="pitchOutputArea">
+                  <div class="empty-state">
+                    <p>După generare, aici apar linkul către <strong>Oferta PDF Personalizată</strong>, linkul <strong>Demo Site Live</strong>, mesajul <strong>WhatsApp 1-click</strong>, <strong>Email-ul</strong>, <strong>Scriptul de apel 60s</strong> și <strong>Secvența Follow-up (Ziua 2 / 5 / 10)</strong>.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ============================================================ -->
+        <!-- GESTIONARE 1: CLIENȚI ACTIVI, SERVICII, MRR & SCADENȚE       -->
+        <!-- ============================================================ -->
+        <div class="module-view" id="view-clients">
+          <div class="full-workspace">
+            <div class="editorial-header">
+              <div>
+                <span class="micro-eyebrow">02 / GESTIONARE · OPERAȚIONAL &amp; RETENȚIE</span>
+                <h1>CLIENȚI ACTIVI &amp; TOATE SERVICIILE</h1>
+                <p class="header-sub">Gestionează livrarea pentru fiecare client câștigat: site web, conformitate GDPR/ANPC, automatizări, SEO, cybersecurity 10/10, scadențe domeniu/SSL/abonament și upsell-uri.</p>
+              </div>
+              <div class="header-actions">
+                <button type="button" class="btn btn-primary" id="btnOpenAddClient">+ Client Nou</button>
+              </div>
+            </div>
+
+            <div class="kpi-strip">
+              <div class="kpi-card">
+                <span class="kpi-label">CLIENȚI ACTIVI</span>
+                <strong class="kpi-val" id="kpiClientsCount">0</strong>
+              </div>
+              <div class="kpi-card">
+                <span class="kpi-label">VENIT RECURENT (MRR / LUNĂ)</span>
+                <strong class="kpi-val" id="kpiClientsMrr">0 LEI</strong>
+              </div>
+              <div class="kpi-card">
+                <span class="kpi-label">VALOARE PROIECTE ONE-TIME</span>
+                <strong class="kpi-val" id="kpiClientsOneTime">0 LEI</strong>
+              </div>
+              <div class="kpi-card">
+                <span class="kpi-label">SCADENȚE ÎN ≤30 ZILE</span>
+                <strong class="kpi-val" id="kpiClientsExpiring">0</strong>
+              </div>
+            </div>
+
+            <div class="clients-split-grid">
+              <div class="card-block clients-list-pane">
+                <div class="field" style="margin-bottom:12px">
+                  <input type="text" id="clientSearchInput" placeholder="Caută client activ, CUI, pachet..." />
+                </div>
+                <div id="clientsListCol" class="clients-list-stack"></div>
+              </div>
+
+              <div class="card-block client-detail-pane" id="clientDetailCol">
+                <div class="empty-state">
+                  <p>Selectează un client activ din stânga pentru a-i administra toate serviciile.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ============================================================ -->
+        <!-- GESTIONARE 2: CONSTRUCTOR SITE-URI                           -->
+        <!-- ============================================================ -->
+        <div class="module-view" id="view-builder">
+          <div class="workspace-main">
+            <aside class="builder-panel">
+              <nav class="step-tabs" role="tablist" aria-label="Secțiuni configurator">
+                <button type="button" class="step-tab active" data-tab="afacere" role="tab" aria-selected="true">
+                  <span class="tab-num">1</span><span>Afacere</span>
+                </button>
+                <button type="button" class="step-tab" data-tab="tema" role="tab" aria-selected="false">
+                  <span class="tab-num">2</span><span>Temă</span>
+                </button>
+                <button type="button" class="step-tab" data-tab="aplicatii" role="tab" aria-selected="false">
+                  <span class="tab-num">3</span><span>Aplicații</span>
+                </button>
+                <button type="button" class="step-tab" data-tab="continut" role="tab" aria-selected="false">
+                  <span class="tab-num">4</span><span>Conținut</span>
+                </button>
+              </nav>
+
+              <div class="builder-scroll">
+                <!-- TAB 1: AFACERE & IDENTITATE -->
+                <section class="tab-panel active" id="tab-afacere">
+                  <div class="card-block">
+                    <div class="block-head">
+                      <h3>Start rapid după domeniu</h3>
+                      <span class="hint">Completează automat texte exemplu</span>
+                    </div>
+                    <div class="preset-grid" id="industryPresets"></div>
+                  </div>
+
+                  <div class="card-block">
+                    <div class="block-head">
+                      <h3>Identitate firmă</h3>
+                      <span class="hint">Auto-completare din ANAF</span>
+                    </div>
+                    <div class="anaf-inline-bar">
+                      <input type="text" id="builderAnafCui" placeholder="CUI firmă (ex: 12345678)" />
+                      <button type="button" class="btn btn-secondary btn-sm" id="btnBuilderAnafLookup">Caută ANAF</button>
+                    </div>
+                    <div class="field">
+                      <label for="businessName">Numele afacerii / brandului</label>
+                      <input type="text" id="businessName" placeholder="Ex: Clinica Dentară Zâmbet" />
+                    </div>
+                    <div class="field-row">
+                      <div class="field">
+                        <label for="legalName">Denumire juridică (SRL / PFA)</label>
+                        <input type="text" id="legalName" placeholder="Ex: SC Zâmbet Clar SRL" />
+                      </div>
+                      <div class="field">
+                        <label for="companyCui">CUI / Reg. Com. (Conformitate RO)</label>
+                        <input type="text" id="companyCui" placeholder="Ex: CUI RO12345678, J39/12/2020" />
+                      </div>
+                    </div>
+                    <div class="field">
+                      <label for="tagline">Titlu principal (Hero)</label>
+                      <input type="text" id="tagline" placeholder="Ex: Zâmbet sănătos cu grijă și tehnologie modernă" />
+                    </div>
+                    <div class="field">
+                      <label for="subtitle">Scurtă descriere</label>
+                      <textarea id="subtitle" rows="2" placeholder="O frază clară despre ce faceți și pentru cine..."></textarea>
+                    </div>
+                    <div class="field-row">
+                      <div class="field">
+                        <label for="ctaText">Text buton principal</label>
+                        <input type="text" id="ctaText" placeholder="Ex: Programează-te acum" />
+                      </div>
+                      <div class="field">
+                        <label for="employeeName">Angajat responsabil</label>
+                        <input type="text" id="employeeName" placeholder="Ex: Andrei Popescu" />
+                      </div>
+                    </div>
+                    <div class="field">
+                      <label>Logo firmă (opțional)</label>
+                      <div class="logo-row">
+                        <div class="logo-preview" id="logoPreview">AW</div>
+                        <div class="logo-actions">
+                          <label class="btn btn-secondary btn-sm file-label">
+                            Încarcă logo
+                            <input type="file" id="logoUpload" accept="image/*" hidden />
+                          </label>
+                          <button type="button" class="btn btn-ghost btn-sm" id="btnClearLogo">Folosește inițiale</button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="card-block">
+                    <div class="block-head"><h3>Date de contact</h3></div>
+                    <div class="field-row">
+                      <div class="field">
+                        <label for="phone">Telefon</label>
+                        <input type="text" id="phone" placeholder="0722 123 456" />
+                      </div>
+                      <div class="field">
+                        <label for="whatsapp">WhatsApp (opțional)</label>
+                        <input type="text" id="whatsapp" placeholder="40722123456" />
+                      </div>
+                    </div>
+                    <div class="field-row">
+                      <div class="field">
+                        <label for="email">Email</label>
+                        <input type="email" id="email" placeholder="contact@afacere.ro" />
+                      </div>
+                      <div class="field">
+                        <label for="schedule">Program de lucru</label>
+                        <input type="text" id="schedule" placeholder="Luni–Vineri: 09:00–18:00" />
+                      </div>
+                    </div>
+                    <div class="field">
+                      <label for="address">Adresă și oraș</label>
+                      <input type="text" id="address" placeholder="Str. Unirii nr. 14, Focșani" />
+                    </div>
+                    <div class="field-row">
+                      <div class="field">
+                        <label for="facebookUrl">Link Facebook</label>
+                        <input type="text" id="facebookUrl" placeholder="https://facebook.com/..." />
+                      </div>
+                      <div class="field">
+                        <label for="instagramUrl">Link Instagram</label>
+                        <input type="text" id="instagramUrl" placeholder="https://instagram.com/..." />
+                      </div>
+                    </div>
+                  </div>
+                </section>
+
+                <!-- TAB 2: TEMĂ & ASPECT -->
+                <section class="tab-panel" id="tab-tema">
+                  <div class="card-block">
+                    <div class="block-head">
+                      <h3>Alege tema site-ului</h3>
+                      <span class="hint">7 teme în română</span>
+                    </div>
+                    <div class="themes-grid" id="themesGrid"></div>
+                  </div>
+
+                  <div class="card-block">
+                    <div class="block-head"><h3>Personalizare la alegerea angajatului</h3></div>
+                    <div class="field">
+                      <label>Culoare accent</label>
+                      <div class="color-control">
+                        <input type="color" id="accentColor" />
+                        <input type="text" id="accentColorHex" class="mono-input" maxlength="7" />
+                        <button type="button" class="btn btn-ghost btn-sm" id="btnResetAccent">Implicită</button>
+                      </div>
+                    </div>
+                    <div class="field">
+                      <label>Stil fonturi</label>
+                      <div class="segmented" id="fontStyleGroup">
+                        <button type="button" class="seg-btn" data-value="modern">Modern</button>
+                        <button type="button" class="seg-btn" data-value="editorial">Editorial</button>
+                        <button type="button" class="seg-btn" data-value="tehnic">Tehnic</button>
+                      </div>
+                    </div>
+                    <div class="field">
+                      <label>Colțuri carduri și butoane</label>
+                      <div class="segmented" id="radiusStyleGroup">
+                        <button type="button" class="seg-btn" data-value="drept">Drepte</button>
+                        <button type="button" class="seg-btn" data-value="rotunjit">Rotunjite</button>
+                        <button type="button" class="seg-btn" data-value="moale">Foarte moi</button>
+                      </div>
+                    </div>
+                    <div class="field">
+                      <label>Aspect secțiune principală (Hero)</label>
+                      <div class="segmented" id="heroLayoutGroup">
+                        <button type="button" class="seg-btn" data-value="impartit">Împărțit</button>
+                        <button type="button" class="seg-btn" data-value="centrat">Centrat</button>
+                        <button type="button" class="seg-btn" data-value="compact">Compact</button>
+                      </div>
+                    </div>
+                  </div>
+                </section>
+
+                <!-- TAB 3: APLICAȚII DE BAZĂ -->
+                <section class="tab-panel" id="tab-aplicatii">
+                  <div class="card-block">
+                    <div class="block-head">
+                      <h3>Aplicații de bază &amp; module</h3>
+                      <span class="hint">Activează doar ce are nevoie clientul</span>
+                    </div>
+                    <div class="apps-list" id="appsList"></div>
+                  </div>
+                </section>
+
+                <!-- TAB 4: CONȚINUT, RECENZII, FAQ & SEO -->
+                <section class="tab-panel" id="tab-continut">
+                  <div class="card-block checklist-card">
+                    <div class="block-head">
+                      <h3>Verificare lansare site</h3>
+                      <span class="checklist-score" id="checklistScore">0%</span>
+                    </div>
+                    <div class="progress-track"><div class="progress-fill" id="checklistBar"></div></div>
+                    <ul class="checklist-items" id="checklistItems"></ul>
+                  </div>
+
+                  <div class="card-block">
+                    <div class="block-head">
+                      <h3>Servicii / Produse afișate</h3>
+                      <button type="button" class="btn btn-secondary btn-sm" id="btnAddService">+ Adaugă</button>
+                    </div>
+                    <div class="services-editor" id="servicesEditor"></div>
+                  </div>
+
+                  <div class="card-block">
+                    <div class="block-head"><h3>Despre noi &amp; cifre cheie</h3></div>
+                    <div class="field">
+                      <label for="aboutText">Text secțiune „Despre noi”</label>
+                      <textarea id="aboutText" rows="3" placeholder="Povestea scurtă a afacerii..."></textarea>
+                    </div>
+                    <div class="stats-inputs">
+                      <div class="field">
+                        <label for="stat1Val">Cifră 1</label>
+                        <input type="text" id="stat1Val" placeholder="10+" />
+                        <input type="text" id="stat1Label" placeholder="Ani experiență" />
+                      </div>
+                      <div class="field">
+                        <label for="stat2Val">Cifră 2</label>
+                        <input type="text" id="stat2Val" placeholder="1.200+" />
+                        <input type="text" id="stat2Label" placeholder="Clienți mulțumiți" />
+                      </div>
+                      <div class="field">
+                        <label for="stat3Val">Cifră 3</label>
+                        <input type="text" id="stat3Val" placeholder="100%" />
+                        <input type="text" id="stat3Label" placeholder="Garanție calitate" />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="card-block">
+                    <div class="block-head">
+                      <h3>Recenzii clienți</h3>
+                      <button type="button" class="btn btn-secondary btn-sm" id="btnAddReview">+ Adaugă</button>
+                    </div>
+                    <div class="services-editor" id="reviewsEditor"></div>
+                  </div>
+
+                  <div class="card-block">
+                    <div class="block-head">
+                      <h3>Întrebări frecvente (FAQ)</h3>
+                      <button type="button" class="btn btn-secondary btn-sm" id="btnAddFaq">+ Adaugă</button>
+                    </div>
+                    <div class="services-editor" id="faqsEditor"></div>
+                  </div>
+
+                  <div class="card-block">
+                    <div class="block-head">
+                      <h3>Imagini galerie (compresie automată)</h3>
+                      <label class="btn btn-secondary btn-sm file-label">
+                        + Încarcă poze
+                        <input type="file" id="galleryUpload" accept="image/*" multiple hidden />
+                      </label>
+                    </div>
+                    <p class="small-note">Prima poză este afișată automat și în zona principală (Hero) a site-ului generat.</p>
+                    <div class="gallery-thumbs" id="galleryThumbs"></div>
+                  </div>
+
+                  <div class="card-block">
+                    <div class="block-head"><h3>SEO 10/10, Google &amp; Variabile Tracking</h3></div>
+                    <div class="field"><label for="domainName">Domeniu dorit (Canonical URL)</label><input type="text" id="domainName" placeholder="www.afacereamea.ro" /></div>
+                    <div class="field"><label for="seoTitle">Titlu în Google (Meta Title)</label><input type="text" id="seoTitle" placeholder="Se completează automat din nume + slogan" /></div>
+                    <div class="field"><label for="seoDescription">Descriere Google (Meta Description)</label><textarea id="seoDescription" rows="2"></textarea></div>
+                    <div class="field"><label for="seoKeywords">Cuvinte cheie SEO locale</label><input type="text" id="seoKeywords" placeholder="Ex: stomatologie focsani, implant dentar vrancea" /></div>
+                    <div class="field"><label for="ogImageUrl">Imagine Share WhatsApp / Facebook (Open Graph URL)</label><input type="text" id="ogImageUrl" placeholder="https://.../poza-coperta.jpg" /></div>
+                    <div class="field-row">
+                      <div class="field"><label for="ga4Id">Google Analytics 4</label><input type="text" id="ga4Id" placeholder="G-XXXXXXXXXX" /></div>
+                      <div class="field"><label for="metaPixelId">Meta Pixel ID</label><input type="text" id="metaPixelId" placeholder="123456789012345" /></div>
+                    </div>
+                    <div class="field"><label for="gscVerification">Google Search Console (cod verificare)</label><input type="text" id="gscVerification" /></div>
+                  </div>
+                </section>
+              </div>
+            </aside>
+
+            <main class="preview-stage">
+              <div class="preview-toolbar">
+                <div class="device-switcher" role="group" aria-label="Dimensiune ecran">
+                  <button type="button" class="device-btn active" data-device="desktop">Desktop</button>
+                  <button type="button" class="device-btn" data-device="tablet">Tabletă</button>
+                  <button type="button" class="device-btn" data-device="mobile">Mobil</button>
+                </div>
+                <div class="browser-url-bar">
+                  <span id="previewUrlText">https://www.afacereamea.ro</span>
+                </div>
+                <div class="preview-tools">
+                  <button type="button" class="btn btn-secondary btn-sm" id="btnAuditCurrentSite">Audit Conformitate</button>
+                  <button type="button" class="btn btn-ghost btn-sm" id="btnViewCode">Cod HTML</button>
+                </div>
+              </div>
+              <div class="preview-canvas-wrap">
+                <div class="preview-frame-shell device-desktop" id="previewFrameShell">
+                  <iframe id="livePreviewFrame" title="Previzualizare site generat"></iframe>
+                </div>
+              </div>
+            </main>
+          </div>
+        </div>
+
+        <!-- ============================================================ -->
+        <!-- AUDIT CONFORMITATE, CYBERSECURITY 10/10 & PROSPECTARE BATCH  -->
+        <!-- ============================================================ -->
+        <div class="module-view" id="view-compliance">
+          <div class="full-workspace">
+            <div class="editorial-header">
+              <div>
+                <span class="micro-eyebrow">AUDIT TEHNIC, LEGAL &amp; SECURITATE</span>
+                <h1>CONFORMITATE RO &amp; CYBERSECURITY 10/10</h1>
+                <p class="header-sub">Verifică orice site (ANPC SAL/SOL, GDPR, Cookie-uri, CUI, HTTPS, OWASP, SEO) pentru a găsi rapid argumente de vânzare sau pentru a valida livrarea clienților.</p>
+              </div>
+            </div>
+
+            <div class="card-block">
+              <div class="audit-input-bar">
+                <input type="text" id="auditUrlInput" placeholder="Introdu adresa site-ului (ex: www.exemplu.ro)" />
+                <button type="button" class="btn btn-primary" id="btnRunUrlAudit">Scanează site-ul</button>
+                <button type="button" class="btn btn-secondary" id="btnRunBuilderAudit">Verifică site-ul din Constructor</button>
+              </div>
+            </div>
+
+            <div class="compliance-grid">
+              <div class="card-block compliance-report-col">
+                <div class="block-head">
+                  <h3>Rezultat audit tehnic &amp; legal</h3>
+                  <button type="button" class="btn btn-secondary btn-sm hidden" id="btnPrintAuditReport">Printează / PDF</button>
+                </div>
+                <div id="auditResultArea">
+                  <div class="empty-state"><p>Introdu un URL mai sus sau apasă „Verifică site-ul din Constructor”.</p></div>
+                </div>
+              </div>
+
+              <div class="compliance-side-col">
+                <div class="card-block">
+                  <div class="block-head">
+                    <h3>Checklist Rapid IMM</h3>
+                    <span class="checklist-score" id="immScoreLabel">0%</span>
+                  </div>
+                  <div class="progress-track"><div class="progress-fill" id="immScoreBar"></div></div>
+                  <div class="imm-checks-list" id="immChecksList"></div>
+                </div>
+
+                <div class="card-block">
+                  <div class="block-head"><h3>Ultimele audituri</h3></div>
+                  <div id="recentAuditsList" class="recent-audits"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card-block batch-prospect-card">
+              <div class="block-head">
+                <div>
+                  <h3>Prospectare Batch Multi-Site (până la 10 site-uri)</h3>
+                  <p class="small-note">Le scanăm, le sortăm de la cel mai mic scor (cele mai ușor de vândut) și le adaugi în CRM cu 1 click.</p>
+                </div>
+                <button type="button" class="btn btn-primary btn-sm" id="btnRunBatchAudit">Scanează lista</button>
+              </div>
+              <div class="batch-grid">
+                <textarea id="batchUrlsInput" rows="4" placeholder="https://firma1.ro&#10;https://firma2.ro&#10;https://firma3.ro"></textarea>
+                <div id="batchAuditResults" class="batch-results-box">
+                  <div class="empty-state"><p>Rezultatele sortate după scor vor apărea aici.</p></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ============================================================ -->
+        <!-- ANAF LIVE & OBLIGAȚII LEGALE IMM                             -->
+        <!-- ============================================================ -->
+        <div class="module-view" id="view-anaf">
+          <div class="full-workspace">
+            <div class="editorial-header">
+              <div>
+                <span class="micro-eyebrow">REGISTRU FISCAL PUBLIC &amp; COMPLIANCE</span>
+                <h1>VERIFICARE CUI ANAF &amp; OBLIGAȚII RO</h1>
+                <p class="header-sub">Interoghează live ANAF v9 după CUI (TVA, RO e-Factura, CAEN, sediu) și calculează obligațiile legale aplicabile firmei.</p>
+              </div>
+            </div>
+
+            <div class="card-block">
+              <div class="audit-input-bar">
+                <input type="text" id="anafCuiInput" placeholder="Introdu CUI-ul firmei (ex: 12345678 sau RO12345678)" />
+                <button type="button" class="btn btn-primary" id="btnRunAnafLookup">Verifică la ANAF</button>
+              </div>
+            </div>
+
+            <div class="suite-two-col">
+              <div class="card-block">
+                <div class="block-head">
+                  <h3>Fișă firmă ANAF</h3>
+                  <div class="inline-actions hidden" id="anafQuickActions">
+                    <button type="button" class="btn btn-secondary btn-sm" id="btnAnafToBuilder">Trimite în Constructor</button>
+                    <button type="button" class="btn btn-primary btn-sm" id="btnAnafToLead">Adaugă ca Lead</button>
+                  </div>
+                </div>
+                <div id="anafResultArea">
+                  <div class="empty-state"><p>Introdu orice CUI real din România mai sus și apasă „Verifică la ANAF”.</p></div>
+                </div>
               </div>
 
               <div class="card-block">
                 <div class="block-head">
-                  <h3>SEO 10/10, Google &amp; Variabile Tracking</h3>
-                </div>
-                <div class="field">
-                  <label for="domainName">Domeniu dorit (Canonical URL)</label>
-                  <input type="text" id="domainName" placeholder="www.afacereamea.ro" />
-                </div>
-                <div class="field">
-                  <label for="seoTitle">Titlu în Google (Meta Title)</label>
-                  <input type="text" id="seoTitle" placeholder="Se completează automat din nume + slogan" />
-                </div>
-                <div class="field">
-                  <label for="seoDescription">Descriere Google (Meta Description)</label>
-                  <textarea id="seoDescription" rows="2" placeholder="Descriere scurtă pentru rezultatele Google..."></textarea>
-                </div>
-                <div class="field">
-                  <label for="seoKeywords">Cuvinte cheie SEO locale</label>
-                  <input type="text" id="seoKeywords" placeholder="Ex: stomatologie focsani, implant dentar vrancea" />
-                </div>
-                <div class="field">
-                  <label for="ogImageUrl">Imagine Share WhatsApp / Facebook (Open Graph URL)</label>
-                  <input type="text" id="ogImageUrl" placeholder="https://.../poza-coperta.jpg (opțional)" />
-                </div>
-                <div class="field-row">
-                  <div class="field">
-                    <label for="ga4Id">Google Analytics 4 (opțional)</label>
-                    <input type="text" id="ga4Id" placeholder="G-XXXXXXXXXX" />
+                  <div>
+                    <h3>Calculator Obligații Legale RO (2025–2026)</h3>
+                    <p class="small-note">Bifează profilul firmei pentru lista exactă de obligații.</p>
                   </div>
-                  <div class="field">
-                    <label for="metaPixelId">Meta Pixel ID (opțional)</label>
-                    <input type="text" id="metaPixelId" placeholder="123456789012345" />
-                  </div>
+                  <span class="checklist-score" id="obligationsCountBadge">0 obligații</span>
                 </div>
-                <div class="field">
-                  <label for="gscVerification">Google Search Console (cod verificare)</label>
-                  <input type="text" id="gscVerification" placeholder="Cod meta google-site-verification (opțional)" />
+                <div class="profile-toggles-grid" id="obligationsProfileGrid">
+                  <label class="toggle-chip"><input type="checkbox" data-prof="website" checked /> Are site web</label>
+                  <label class="toggle-chip"><input type="checkbox" data-prof="b2c" checked /> Vinde către B2C</label>
+                  <label class="toggle-chip"><input type="checkbox" data-prof="tracking" checked /> Analytics / Pixel</label>
+                  <label class="toggle-chip"><input type="checkbox" data-prof="marketing" /> Email / SMS marketing</label>
+                  <label class="toggle-chip"><input type="checkbox" data-prof="ecommerce" /> Magazin online</label>
+                  <label class="toggle-chip"><input type="checkbox" data-prof="cctv" /> Camere video</label>
+                  <label class="toggle-chip"><input type="checkbox" data-prof="specialData" /> Date medicale</label>
+                  <label class="toggle-chip"><input type="checkbox" data-prof="aiChatbot" /> Chatbot AI</label>
+                  <label class="toggle-chip"><input type="checkbox" data-prof="esign" /> Semnătură electronică</label>
+                  <label class="toggle-chip"><input type="checkbox" data-prof="nis2Sector" /> Sector NIS2</label>
+                  <label class="toggle-chip toggle-num">Angajați: <input type="number" id="profEmployees" min="0" max="5000" value="5" /></label>
                 </div>
-                <p class="small-note">Site-ul generat include automat: <strong>Canonical URL, Open Graph, Twitter Card, Schema.org JSON-LD (LocalBusiness + FAQ), Favicon SVG</strong> și încărcare GA4 / Pixel <strong>doar după acceptul GDPR</strong>.</p>
+                <div class="obligations-list" id="obligationsList"></div>
               </div>
-            </section>
-          </div>
-        </aside>
-
-        <!-- Previzualizare live -->
-        <main class="preview-stage">
-          <div class="preview-toolbar">
-            <div class="device-switcher" role="group" aria-label="Dimensiune ecran">
-              <button type="button" class="device-btn active" data-device="desktop">Desktop</button>
-              <button type="button" class="device-btn" data-device="tablet">Tabletă</button>
-              <button type="button" class="device-btn" data-device="mobile">Mobil</button>
             </div>
-            <div class="browser-url-bar">
-              <span>🔒</span>
-              <span id="previewUrlText">https://www.afacereamea.ro</span>
-            </div>
-            <div class="preview-tools">
-              <button type="button" class="btn btn-secondary btn-sm" id="btnAuditCurrentSite" title="Verifică site-ul generat acum cu auditorul de conformitate">
-                🛡️ Verifică conformitatea
-              </button>
-              <button type="button" class="btn btn-ghost btn-sm" id="btnViewCode">Cod HTML</button>
-            </div>
-          </div>
-
-          <div class="preview-canvas-wrap">
-            <div class="preview-frame-shell device-desktop" id="previewFrameShell">
-              <iframe id="livePreviewFrame" title="Previzualizare site generat"></iframe>
-            </div>
-          </div>
-        </main>
-      </div>
-    </div>
-
-    <!-- ================================================================ -->
-    <!-- MODUL 2: VERIFICARE CONFORMITATE (ANPC, GDPR, SSL, SEO, IMM)     -->
-    <!-- ================================================================ -->
-    <div class="module-view" id="view-compliance">
-      <div class="full-workspace">
-        <div class="compliance-hero-card">
-          <div>
-            <h2>🛡️ Verificator Conformitate Site-uri & IMM (România)</h2>
-            <p class="modal-sub">Verifică automat orice site web (ANPC SAL/SOL, GDPR, Cookie-uri, CUI/Firmă, Termeni, HTTPS, Mobil, SEO) și generează un raport printabil pentru client.</p>
-          </div>
-          <div class="audit-input-bar">
-            <input type="text" id="auditUrlInput" placeholder="Introdu adresa site-ului clientului (ex: www.exemplu.ro)" />
-            <button type="button" class="btn btn-primary" id="btnRunUrlAudit">Scanează site-ul</button>
-            <button type="button" class="btn btn-secondary" id="btnRunBuilderAudit">Verifică site-ul din Constructor</button>
           </div>
         </div>
 
-        <div class="compliance-grid">
-          <!-- Rezultat audit automat -->
-          <div class="card-block compliance-report-col">
-            <div class="block-head">
-              <h3>Rezultat audit tehnic & legal (12 criterii)</h3>
-              <button type="button" class="btn btn-secondary btn-sm hidden" id="btnPrintAuditReport">🖨️ Descarcă / Printează raport</button>
+        <!-- ============================================================ -->
+        <!-- GENERATOR ACTE TIP & CONTRACTE                               -->
+        <!-- ============================================================ -->
+        <div class="module-view" id="view-docs">
+          <div class="full-workspace">
+            <div class="editorial-header">
+              <div>
+                <span class="micro-eyebrow">02 / GESTIONARE · JURIDIC &amp; CONTRACTUAL</span>
+                <h1>GENERATOR ACTE TIP &amp; CONTRACTE</h1>
+                <p class="header-sub">10 modele românești (Contract prestări, Proces-verbal, GDPR, Ofertă, NDA, Notificare plată) cu număr unic și amprentă SHA-256.</p>
+              </div>
+              <div class="header-actions">
+                <button type="button" class="btn btn-secondary" id="btnDocPullFromBuilder">Preia client din Constructor</button>
+                <button type="button" class="btn btn-primary" id="btnPrintGeneratedDoc">Printează / PDF</button>
+              </div>
             </div>
-            <div id="auditResultArea">
-              <div class="empty-state">
-                <p>Introdu un URL mai sus sau apasă <strong>„Verifică site-ul din Constructor”</strong> pentru a vedea scorul de conformitate ANPC / GDPR / SEO.</p>
+
+            <div class="suite-two-col docs-layout">
+              <div class="card-block">
+                <div class="block-head"><h3>1. Alege actul și completează câmpurile</h3></div>
+                <div class="field">
+                  <label for="docTemplateSelect">Model document</label>
+                  <select id="docTemplateSelect"></select>
+                </div>
+
+                <details class="agency-details" open>
+                  <summary>Datele firmei tale (Prestator — salvate local)</summary>
+                  <div class="field-row" style="margin-top:10px">
+                    <div class="field"><label>Denumire firmă</label><input type="text" id="agDenumire" placeholder="Atelier Web SRL" /></div>
+                    <div class="field"><label>CUI</label><input type="text" id="agCui" placeholder="RO12345678" /></div>
+                  </div>
+                  <div class="field-row">
+                    <div class="field"><label>Nr. Reg. Com.</label><input type="text" id="agRegCom" placeholder="J39/100/2026" /></div>
+                    <div class="field"><label>Reprezentant</label><input type="text" id="agRep" placeholder="Nume Prenume" /></div>
+                  </div>
+                  <div class="field-row">
+                    <div class="field"><label>Sediu / Localitate</label><input type="text" id="agSediu" placeholder="Focșani, Vrancea" /></div>
+                    <div class="field"><label>IBAN</label><input type="text" id="agIban" placeholder="RO00 BTRL ..." /></div>
+                  </div>
+                  <div class="field"><label>Email firmă</label><input type="text" id="agEmail" placeholder="contact@atelierulweb.ro" /></div>
+                </details>
+
+                <div class="block-head" style="margin-top:14px"><h3>2. Date client &amp; câmpuri act</h3></div>
+                <div id="docDynamicFields" class="doc-dynamic-fields"></div>
+                <div style="margin-top:12px;display:flex;gap:8px">
+                  <button type="button" class="btn btn-primary" id="btnRenderDoc">Generează document</button>
+                  <button type="button" class="btn btn-secondary" id="btnCopyDocText">Copiază textul</button>
+                </div>
+              </div>
+
+              <div class="card-block doc-preview-card">
+                <div class="block-head">
+                  <div>
+                    <h3 id="docPreviewTitle">Previzualizare document</h3>
+                    <span class="hint mono-text" id="docShaBadge"></span>
+                  </div>
+                </div>
+                <div id="docPreviewPaper" class="doc-paper">
+                  <p class="doc-paper-placeholder">Selectează un model din stânga și apasă „Generează document”.</p>
+                </div>
               </div>
             </div>
           </div>
+        </div>
 
-          <!-- Coloană dreapta: Autoevaluare IMM + Istoric Audituri -->
-          <div class="compliance-side-col">
-            <div class="card-block">
-              <div class="block-head">
-                <h3>Checklist Rapid Conformitate IMM</h3>
-                <span class="checklist-score" id="immScoreLabel">0%</span>
+        <!-- ============================================================ -->
+        <!-- CATALOG APLICAȚII, AUTOMATIZĂRI & LICENȚE                    -->
+        <!-- ============================================================ -->
+        <div class="module-view" id="view-catalog">
+          <div class="full-workspace">
+            <div class="editorial-header">
+              <div>
+                <span class="micro-eyebrow">02 / GESTIONARE · LIVRABILE &amp; AUTOMATIZĂRI</span>
+                <h1>CATALOG AUTOMATIZĂRI &amp; SOLUȚII IMM</h1>
+                <p class="header-sub">13 exemple concrete care elimină munca repetitivă și păstrează informația în siguranță, plus cele 20 de aplicații instalabile cu reguli de licențiere.</p>
               </div>
-              <div class="progress-track">
-                <div class="progress-fill" id="immScoreBar"></div>
+              <div class="catalog-filters">
+                <input type="text" id="catalogSearchInput" placeholder="Caută exemplu, aplicație, WhatsApp, CUI..." />
+                <select id="catalogPillarFilter">
+                  <option value="">Toți pilonii</option>
+                  <option value="Marketing">Marketing</option>
+                  <option value="Conformitate">Conformitate</option>
+                  <option value="Automatizari">Automatizări</option>
+                  <option value="AI">AI</option>
+                </select>
               </div>
-              <div class="imm-checks-list" id="immChecksList"></div>
             </div>
 
             <div class="card-block">
-              <div class="block-head">
-                <h3>Ultimele audituri salvate</h3>
+              <div class="block-head" style="flex-wrap:wrap;gap:10px">
+                <div>
+                  <h3>Exemple concrete de automatizări, Cybersecurity &amp; SEO</h3>
+                  <span class="hint">Gata de prezentat clienților sau de activat în site</span>
+                </div>
+                <div class="auto-filter-pills" id="autoCategoryFilters">
+                  <button type="button" class="device-btn active" data-auto-cat="">Toate (13)</button>
+                  <button type="button" class="device-btn" data-auto-cat="leaduri">Lead-uri</button>
+                  <button type="button" class="device-btn" data-auto-cat="programari">Programări</button>
+                  <button type="button" class="device-btn" data-auto-cat="acte">Facturi &amp; Acte</button>
+                  <button type="button" class="device-btn" data-auto-cat="organizare">Rapoarte</button>
+                  <button type="button" class="device-btn" data-auto-cat="securitate">Cyber &amp; SEO</button>
+                </div>
               </div>
-              <div id="recentAuditsList" class="recent-audits"></div>
+              <div id="catalogAutoExamplesGrid" class="autos-catalog-grid"></div>
             </div>
+
+            <div class="block-head" style="margin-top:6px">
+              <h3>Aplicații instalabile &amp; Reguli de licențiere (20 soluții IMM)</h3>
+              <span class="hint">Aplicațiile cu licență restrictivă se instalează pe serverul clientului.</span>
+            </div>
+            <div id="catalogGrid" class="catalog-grid"></div>
           </div>
         </div>
       </div>
+
+      <!-- Bară de stare minimalistă -->
+      <footer class="app-statusbar">
+        <div class="status-left">
+          <span class="status-item"><span class="dot-online" id="serverDot"></span> <span id="serverModeLabel">Conectat</span></span>
+          <span class="status-sep">/</span>
+          <span class="status-item">Temă: <strong id="statusThemeName">Editorial Minimalist</strong></span>
+          <span class="status-sep">/</span>
+          <span class="status-item">Aplicații: <strong id="statusAppsCount">0</strong></span>
+          <span class="status-sep">/</span>
+          <button type="button" class="status-sync-btn" id="btnTriggerGithubSync">
+            <span id="githubStatusLabel">GitHub Sync: local</span>
+          </button>
+          <span class="status-sep">/</span>
+          <span class="status-item" id="notifyStatusLabel">Notificări: ...</span>
+        </div>
+        <div class="status-right">
+          <span class="status-item">HTML: <strong id="statusHtmlSize">0 KB</strong></span>
+          <span class="status-sep">/</span>
+          <span class="status-item">Atelier Web Studio v4.0</span>
+        </div>
+      </footer>
     </div>
-
-    <!-- ================================================================ -->
-    <!-- MODUL 3: LEAD-URI FIRME FĂRĂ SITE (VN, BZ, BR, GL, BC)           -->
-    <!-- ================================================================ -->
-    <div class="module-view" id="view-leads">
-      <div class="full-workspace">
-        <div class="leads-header-card">
-          <div>
-            <h2>🎯 Lead-uri Firme fără Site (Vrancea, Buzău, Brăila, Galați, Bacău)</h2>
-            <p class="modal-sub">Apasă <strong>„Site Demo”</strong> pe orice firmă pentru a-i genera instant un site personalizat în Constructor și trimite-i oferta pe WhatsApp.</p>
-          </div>
-          <div class="leads-actions">
-            <button type="button" class="btn btn-secondary" id="btnExportLeadsCsv">⬇️ Export CSV</button>
-            <button type="button" class="btn btn-primary" id="btnOpenAddLead">+ Adaugă lead</button>
-          </div>
-        </div>
-
-        <div class="leads-filters-bar">
-          <input type="text" id="leadSearchInput" placeholder="Caută firmă, domeniu, telefon sau adresă..." />
-          <select id="leadCountyFilter">
-            <option value="">Toate județele</option>
-            <option value="Vrancea">Vrancea</option>
-            <option value="Buzău">Buzău</option>
-            <option value="Brăila">Brăila</option>
-            <option value="Galați">Galați</option>
-            <option value="Bacău">Bacău</option>
-          </select>
-          <select id="leadStatusFilter">
-            <option value="">Toate statusurile</option>
-            <option value="De sunat">De sunat</option>
-            <option value="Contactat">Contactat</option>
-            <option value="Site Trimis">Site Trimis</option>
-            <option value="Interesat">Interesat</option>
-            <option value="Client">Client</option>
-            <option value="Refuzat">Refuzat</option>
-          </select>
-          <span class="hint" id="leadsSummaryStats">0 firme</span>
-        </div>
-
-        <div class="leads-table-wrap">
-          <table class="leads-table">
-            <thead>
-              <tr>
-                <th>Firmă & Adresă</th>
-                <th>Județ / Oraș</th>
-                <th>Domeniu</th>
-                <th>Telefon</th>
-                <th>Status</th>
-                <th>Acțiuni rapide</th>
-              </tr>
-            </thead>
-            <tbody id="leadsTableBody"></tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-
-    <!-- ================================================================ -->
-    <!-- MODUL 4: CATALOG EXEMPLE AUTOMATIZĂRI                            -->
-    <!-- ================================================================ -->
-    <div class="module-view" id="view-automations">
-      <div class="full-workspace">
-        <div class="leads-header-card">
-          <div>
-            <h2>⚡ Catalog Automatizări — Exemple concrete pentru firme</h2>
-            <p class="modal-sub">Soluții practice care elimină munca repetitivă, economisesc ore zilnic și păstrează toate informațiile în siguranță. Le poți adăuga cu 1 click în site sau trimite clienților.</p>
-          </div>
-          <div class="leads-actions">
-            <button type="button" class="btn btn-primary" id="btnAddAllAutosToSite">+ Adaugă top 3 în Site</button>
-          </div>
-        </div>
-
-        <div class="leads-filters-bar">
-          <input type="text" id="autoSearchInput" placeholder="Caută exemplu (ex: WhatsApp, CUI, programări, Excel, facturi, raport)..." />
-          <div class="auto-filter-pills" id="autoCategoryFilters">
-            <button type="button" class="device-btn active" data-auto-cat="">Toate</button>
-            <button type="button" class="device-btn" data-auto-cat="leaduri">Lead-uri &amp; Clienți</button>
-            <button type="button" class="device-btn" data-auto-cat="programari">Programări</button>
-            <button type="button" class="device-btn" data-auto-cat="acte">Facturi &amp; Acte</button>
-            <button type="button" class="device-btn" data-auto-cat="organizare">Rapoarte &amp; Organizare</button>
-            <button type="button" class="device-btn" data-auto-cat="securitate">Cybersecurity &amp; SEO</button>
-          </div>
-        </div>
-
-        <div class="autos-catalog-grid" id="autosCatalogGrid"></div>
-      </div>
-    </div>
-
-    <!-- Bară de stare stil software -->
-    <footer class="app-statusbar">
-      <div class="status-left">
-        <span class="status-item"><span class="dot-online" id="serverDot"></span> <span id="serverModeLabel">Server local conectat</span></span>
-        <span class="status-sep">|</span>
-        <span class="status-item">Temă: <strong id="statusThemeName">Nordic Curat</strong></span>
-        <span class="status-sep">|</span>
-        <span class="status-item">Aplicații: <strong id="statusAppsCount">0</strong></span>
-        <span class="status-sep">|</span>
-        <button type="button" class="status-sync-btn" id="btnTriggerGithubSync" title="Trimite acum backup către GitHub (POST /actualizeaza)">
-          ☁️ <span id="githubStatusLabel">GitHub Sync: local</span>
-        </button>
-      </div>
-      <div class="status-right">
-        <span class="status-item">Dimensiune site: <strong id="statusHtmlSize">0 KB</strong></span>
-        <span class="status-sep">|</span>
-        <span class="status-item">Atelierul Web v2.0</span>
-        <span class="status-sep">|</span>
-        <a href="/studio/logout" class="status-sync-btn" style="text-decoration:none" data-sansai-skip="1" title="Ieșire din Studio">Deconectare</a>
-      </div>
-    </footer>
   </div>
 
   <!-- Modal Proiecte Salvate -->
@@ -576,7 +951,7 @@
       <div class="modal-head">
         <div>
           <h2 id="projectsModalTitle">Proiecte salvate</h2>
-          <p class="modal-sub">Site-urile create de echipă în Atelierul Web</p>
+          <p class="modal-sub">Site-urile și demo-urile create de echipă</p>
         </div>
         <button type="button" class="icon-close" data-close-modal="projectsModal" aria-label="Închide">&times;</button>
       </div>
@@ -589,17 +964,15 @@
     <div class="modal-box modal-wide">
       <div class="modal-head">
         <div>
-          <h2 id="codeModalTitle">Cod HTML complet (gata de publicare)</h2>
-          <p class="modal-sub">Un singur fișier autonom — poate fi urcat pe orice server web</p>
+          <h2 id="codeModalTitle">Cod HTML complet</h2>
+          <p class="modal-sub">Fișier autonom gata de publicare</p>
         </div>
         <div class="modal-head-actions">
           <button type="button" class="btn btn-primary btn-sm" id="btnCopyCode">Copiază codul</button>
           <button type="button" class="icon-close" data-close-modal="codeModal" aria-label="Închide">&times;</button>
         </div>
       </div>
-      <div class="modal-body">
-        <pre class="code-viewer" id="codeViewer"></pre>
-      </div>
+      <div class="modal-body"><pre class="code-viewer" id="codeViewer"></pre></div>
     </div>
   </div>
 
@@ -608,46 +981,31 @@
     <div class="modal-box">
       <div class="modal-head">
         <div>
-          <h2 id="addLeadTitle">Adaugă firmă (Lead nou)</h2>
-          <p class="modal-sub">Se salvează imediat în lista echipei</p>
+          <h2 id="addLeadTitle">Adaugă firmă țintă (Lead nou)</h2>
+          <p class="modal-sub">Scorul și oferta potențială se calculează automat</p>
         </div>
         <button type="button" class="icon-close" data-close-modal="addLeadModal" aria-label="Închide">&times;</button>
       </div>
       <form class="modal-body add-lead-form" id="addLeadForm">
-        <div class="field">
-          <label for="newLeadName">Nume firmă *</label>
-          <input type="text" id="newLeadName" required placeholder="Ex: Service Auto Rapid" />
-        </div>
+        <div class="field"><label for="newLeadName">Nume firmă *</label><input type="text" id="newLeadName" required placeholder="Ex: Service Auto Rapid" /></div>
         <div class="field-row">
           <div class="field">
             <label for="newLeadCounty">Județ</label>
             <select id="newLeadCounty">
-              <option>Vrancea</option>
-              <option>Buzău</option>
-              <option>Brăila</option>
-              <option>Galați</option>
-              <option>Bacău</option>
+              <option>Vrancea</option><option>Buzău</option><option>Brăila</option><option>Galați</option><option>Bacău</option>
             </select>
           </div>
-          <div class="field">
-            <label for="newLeadCity">Localitate</label>
-            <input type="text" id="newLeadCity" placeholder="Ex: Focșani" />
-          </div>
+          <div class="field"><label for="newLeadCity">Localitate</label><input type="text" id="newLeadCity" placeholder="Ex: Focșani" /></div>
         </div>
         <div class="field-row">
-          <div class="field">
-            <label for="newLeadDomain">Domeniu</label>
-            <input type="text" id="newLeadDomain" placeholder="Ex: Salon / Service Auto / Clinică" />
-          </div>
-          <div class="field">
-            <label for="newLeadPhone">Telefon</label>
-            <input type="text" id="newLeadPhone" placeholder="07xx xxx xxx" />
-          </div>
+          <div class="field"><label for="newLeadDomain">Domeniu</label><input type="text" id="newLeadDomain" placeholder="Ex: Salon / Service Auto / Clinică" /></div>
+          <div class="field"><label for="newLeadPhone">Telefon</label><input type="text" id="newLeadPhone" placeholder="07xx xxx xxx" /></div>
         </div>
-        <div class="field">
-          <label for="newLeadAddress">Adresă</label>
-          <input type="text" id="newLeadAddress" placeholder="Strada, nr., oraș" />
+        <div class="field-row">
+          <div class="field"><label for="newLeadWebsite">Site actual (opțional)</label><input type="text" id="newLeadWebsite" placeholder="https://... (lasă gol dacă nu are)" /></div>
+          <div class="field"><label for="newLeadCui">CUI (opțional)</label><input type="text" id="newLeadCui" placeholder="RO12345678" /></div>
         </div>
+        <div class="field"><label for="newLeadAddress">Adresă</label><input type="text" id="newLeadAddress" placeholder="Strada, nr., oraș" /></div>
         <div class="modal-form-actions">
           <button type="button" class="btn btn-ghost" data-close-modal="addLeadModal">Anulează</button>
           <button type="submit" class="btn btn-primary">Salvează lead-ul</button>
@@ -656,13 +1014,47 @@
     </div>
   </div>
 
+  <!-- Modal Adaugă Client Direct (Gestionare) -->
+  <div class="modal-backdrop hidden" id="addClientModal" role="dialog" aria-modal="true" aria-labelledby="addClientTitle">
+    <div class="modal-box">
+      <div class="modal-head">
+        <div>
+          <h2 id="addClientTitle">Adaugă Client Activ</h2>
+          <p class="modal-sub">Client intrat direct în modulul Gestionare</p>
+        </div>
+        <button type="button" class="icon-close" data-close-modal="addClientModal" aria-label="Închide">&times;</button>
+      </div>
+      <form class="modal-body add-lead-form" id="addClientForm">
+        <div class="field"><label for="newCliName">Nume firmă *</label><input type="text" id="newCliName" required placeholder="Ex: SC Clinica Zâmbet SRL" /></div>
+        <div class="field-row">
+          <div class="field"><label for="newCliCui">CUI</label><input type="text" id="newCliCui" placeholder="RO12345678" /></div>
+          <div class="field"><label for="newCliDomain">Domeniu</label><input type="text" id="newCliDomain" placeholder="Clinică / Salon / Retail" /></div>
+        </div>
+        <div class="field-row">
+          <div class="field"><label for="newCliPhone">Telefon</label><input type="text" id="newCliPhone" placeholder="07xx xxx xxx" /></div>
+          <div class="field"><label for="newCliWeb">Website</label><input type="text" id="newCliWeb" placeholder="https://firma.ro" /></div>
+        </div>
+        <div class="field"><label for="newCliPkg">Pachet contractat</label><input type="text" id="newCliPkg" value="Pachet Creștere IMM" /></div>
+        <div class="field-row">
+          <div class="field"><label for="newCliOne">Valoare One-Time (LEI)</label><input type="number" id="newCliOne" value="1900" /></div>
+          <div class="field"><label for="newCliMrr">Abonament Lunar MRR (LEI)</label><input type="number" id="newCliMrr" value="450" /></div>
+        </div>
+        <div class="modal-form-actions">
+          <button type="button" class="btn btn-ghost" data-close-modal="addClientModal">Anulează</button>
+          <button type="submit" class="btn btn-primary">Adaugă Client</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Notificări Toast -->
   <div class="toast-container" id="toastContainer"></div>
 
-  <script src="sans-ai-map.js"></script>
   <script src="themes.js"></script>
   <script src="automations.js"></script>
   <script src="generator.js"></script>
   <script src="app.js"></script>
+  <script src="suite-extras.js"></script>
+  <script src="sales-ops.js"></script>
 </body>
 </html>
