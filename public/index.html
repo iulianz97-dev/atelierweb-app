@@ -58,6 +58,10 @@
           <span>Pipeline &amp; Lead-uri</span>
           <span class="count-pill" id="leadsNavCount">0</span>
         </button>
+        <button type="button" class="module-btn" data-module="prospect" role="tab" aria-selected="false">
+          <span>Caută Firme (Toată RO)</span>
+          <span class="mini-tag">42 JUD</span>
+        </button>
         <button type="button" class="module-btn" data-module="pitch" role="tab" aria-selected="false">
           <span>Ofertare Automată</span>
           <span class="mini-tag">AUTO</span>
@@ -175,12 +179,7 @@
             <div class="leads-filters-bar">
               <input type="text" id="leadSearchInput" placeholder="Caută firmă, domeniu, CUI, telefon, pachet recomandat..." />
               <select id="leadCountyFilter">
-                <option value="">Toate județele</option>
-                <option value="Vrancea">Vrancea</option>
-                <option value="Buzău">Buzău</option>
-                <option value="Brăila">Brăila</option>
-                <option value="Galați">Galați</option>
-                <option value="Bacău">Bacău</option>
+                <option value="">Toate județele (42 + RO)</option>
                 <option value="Cerere Online">Cereri Landing Page</option>
               </select>
               <select id="leadPriorityFilter">
@@ -201,6 +200,10 @@
                 <option value="Client">Client</option>
                 <option value="Refuzat">Refuzat</option>
               </select>
+              <div class="filter-action-btns">
+                <button type="button" class="btn btn-primary btn-sm" id="btnFilterLeadsNow">Caută</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="btnResetLeadsFilters">Reset</button>
+              </div>
               <span class="hint" id="leadsSummaryStats">0 firme</span>
             </div>
 
@@ -218,6 +221,84 @@
                 </thead>
                 <tbody id="leadsTableBody"></tbody>
               </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ============================================================ -->
+        <!-- VÂNZARE 1B: CĂUTARE NAȚIONALĂ FIRME NOI (TOATĂ ROMÂNIA)      -->
+        <!-- ============================================================ -->
+        <div class="module-view" id="view-prospect">
+          <div class="full-workspace">
+            <div class="editorial-header">
+              <div>
+                <span class="micro-eyebrow">01 / VÂNZARE · PROSPECTARE LIVE NAȚIONALĂ</span>
+                <h1>CAUTĂ FIRME NOI ÎN TOATĂ ROMÂNIA</h1>
+                <p class="header-sub">Alege oricare dintre cele <strong>42 de județe</strong>, un oraș specific și nișa dorită. Motorul găsește firme reale (cu filtru <strong>„Doar fără site web”</strong> &amp; <strong>„Doar cu telefon”</strong>), le calculează scorul de câștig și le importă cu 1 click în CRM.</p>
+              </div>
+              <div class="header-actions">
+                <button type="button" class="btn btn-primary hidden" id="btnImportAllProspects">+ Importă Toate în CRM</button>
+              </div>
+            </div>
+
+            <div class="card-block">
+              <div class="prospect-form-grid">
+                <div class="field">
+                  <label for="prospCounty">Județ (România)</label>
+                  <select id="prospCounty">
+                    <option value="">Toată România (cu cuvânt cheie sau oraș)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="prospCity">Oraș / Localitate (opțional)</label>
+                  <input type="text" id="prospCity" placeholder="Ex: Cluj-Napoca, Brașov, Focșani, Iași..." />
+                </div>
+                <div class="field">
+                  <label for="prospNiche">Domeniu / Nișă</label>
+                  <select id="prospNiche">
+                    <option value="toate">Toate domeniile comerciale</option>
+                    <option value="salon">Saloane, Coafor, Frizerii, Estetică</option>
+                    <option value="auto">Service Auto, Vulcanizare, ITP, Piese</option>
+                    <option value="clinica">Clinici, Stomatologie, Medici, Veterinar</option>
+                    <option value="horeca">Restaurante, Cafenele, Cofetării, Hoteluri</option>
+                    <option value="constructii">Construcții, Instalații, Mobilă, Amenajări</option>
+                    <option value="servicii">Avocatură, Contabilitate, Imobiliare, Birouri</option>
+                    <option value="retail">Magazine Locale, Florării, Bijuterii</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="prospKeyword">Cuvânt cheie nume (opțional)</label>
+                  <input type="text" id="prospKeyword" placeholder="Ex: dental, beauty, auto, pizza..." />
+                </div>
+                <div class="field">
+                  <label for="prospLimit">Max. rezultate</label>
+                  <select id="prospLimit">
+                    <option value="20">20 firme</option>
+                    <option value="35" selected>35 firme</option>
+                    <option value="60">60 firme</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="prospect-controls-row">
+                <div class="prospect-checks">
+                  <label class="toggle-chip"><input type="checkbox" id="prospOnlyNoWeb" checked /> Doar firme FĂRĂ site web</label>
+                  <label class="toggle-chip"><input type="checkbox" id="prospOnlyPhone" /> Doar firme CU număr de telefon</label>
+                </div>
+                <button type="button" class="btn btn-primary" id="btnRunNationalSearch">Caută Firme Noi în România →</button>
+              </div>
+            </div>
+
+            <div class="card-block">
+              <div class="block-head">
+                <h3 id="prospectResultsTitle">Rezultate căutare națională</h3>
+                <span class="hint" id="prospectResultsMeta">Alege un județ / oraș și apasă „Caută Firme Noi în România”</span>
+              </div>
+              <div id="prospectResultsArea">
+                <div class="empty-state">
+                  <p>Selectează un județ (ex. <strong>Cluj, Iași, Brașov, Constanța, București, Vrancea</strong>) și o nișă, apoi apasă <strong>„Caută Firme Noi în România →”</strong>.</p>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -405,7 +486,12 @@
         <!-- GESTIONARE 2: CONSTRUCTOR SITE-URI                           -->
         <!-- ============================================================ -->
         <div class="module-view" id="view-builder">
-          <div class="workspace-main">
+          <!-- Comutator rapid pe telefon: Configurator vs Previzualizare -->
+          <div class="mobile-builder-switch" id="mobileBuilderSwitch">
+            <button type="button" class="mob-b-btn active" data-mob-builder="editor">1. Configurator</button>
+            <button type="button" class="mob-b-btn" data-mob-builder="preview">2. Previzualizare &amp; Editare Directă</button>
+          </div>
+          <div class="workspace-main" id="builderWorkspaceMain">
             <aside class="builder-panel">
               <nav class="step-tabs" role="tablist" aria-label="Secțiuni configurator">
                 <button type="button" class="step-tab active" data-tab="afacere" role="tab" aria-selected="true">
@@ -573,6 +659,19 @@
                       </div>
                     </div>
                   </div>
+
+                  <div class="card-block">
+                    <div class="block-head">
+                      <h3>Poziție Secțiuni &amp; Editare Liberă</h3>
+                      <button type="button" class="btn btn-primary btn-sm" id="btnAddCustomBlock">+ Secțiune Liberă</button>
+                    </div>
+                    <p class="small-note" style="margin-bottom:10px">Mută orice secțiune mai sus/jos, ascunde ce nu vrei, inversează stânga/dreapta sau dă click direct pe orice text în Previzualizare.</p>
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
+                      <button type="button" class="btn btn-secondary btn-sm" id="btnFlipHero">⇄ Inversează Hero (Stânga/Dreapta)</button>
+                      <button type="button" class="btn btn-ghost btn-sm" id="btnResetDirectEdits">Resetează texte editate</button>
+                    </div>
+                    <div id="sectionsOrderEditor" class="sec-order-list"></div>
+                  </div>
                 </section>
 
                 <!-- TAB 3: APLICAȚII DE BAZĂ -->
@@ -686,8 +785,9 @@
                   <span id="previewUrlText">https://www.afacereamea.ro</span>
                 </div>
                 <div class="preview-tools">
-                  <button type="button" class="btn btn-secondary btn-sm" id="btnAuditCurrentSite">Audit Conformitate</button>
-                  <button type="button" class="btn btn-ghost btn-sm" id="btnViewCode">Cod HTML</button>
+                  <button type="button" class="btn btn-primary btn-sm active" id="btnToggleVisualEdit" title="Click direct pe orice text din site pentru editare și mutare secțiuni">✏️ Editare Directă: ON</button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btnAuditCurrentSite">Audit</button>
+                  <button type="button" class="btn btn-ghost btn-sm" id="btnViewCode">HTML</button>
                 </div>
               </div>
               <div class="preview-canvas-wrap">

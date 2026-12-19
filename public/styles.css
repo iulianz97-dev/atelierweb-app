@@ -1305,13 +1305,164 @@ textarea { resize: vertical; }
   margin-top: 14px;
 }
 
-/* ====== RESPONSIVE ====== */
+/* ====== PROSPECTARE NAȚIONALĂ & EDITOR POZIȚIE SECȚIUNI ====== */
+.prospect-form-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+.prospect-controls-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--hair);
+}
+.prospect-checks { display: flex; flex-wrap: wrap; gap: 8px; }
+.filter-action-btns { display: flex; gap: 6px; }
+.leads-filters-bar {
+  grid-template-columns: 1.5fr 1fr 0.9fr 0.9fr auto auto;
+}
+
+.sec-order-list { display: flex; flex-direction: column; gap: 6px; }
+.sec-order-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border: 1px solid var(--hair);
+  background: var(--soft);
+  font-size: 12px;
+}
+.sec-order-row.is-hidden { opacity: 0.5; text-decoration: line-through; }
+.sec-order-label { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sec-order-btns { display: flex; gap: 4px; flex-shrink: 0; }
+.sec-order-btns .btn-sm { padding: 4px 7px; font-size: 11px; }
+
+.mobile-builder-switch {
+  display: none;
+  grid-template-columns: 1fr 1fr;
+  border-bottom: 1px solid var(--ink);
+  background: var(--paper);
+  position: sticky;
+  top: 0;
+  z-index: 25;
+}
+.mob-b-btn {
+  padding: 12px 10px;
+  border: none;
+  background: var(--soft);
+  color: var(--muted);
+  font-family: var(--font-display);
+  font-size: 13px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.mob-b-btn.active { background: var(--ink); color: var(--paper); }
+
+/* ====== RESPONSIVE TABLET & TELEFON (10/10 MOBILE UX) ====== */
 @media (max-width: 1100px) {
-  .app-shell { grid-template-columns: 1fr; height: auto; overflow: visible; }
-  .side-rail { border-right: none; border-bottom: 1px solid var(--hair); }
-  .split-pillar-switch { flex-direction: row; }
+  .app-shell { grid-template-columns: 1fr; height: auto; min-height: 100vh; overflow: visible; }
+  .side-rail {
+    border-right: none;
+    border-bottom: 1px solid var(--ink);
+    padding: 12px 14px;
+    position: sticky;
+    top: 0;
+    z-index: 50;
+  }
+  .rail-brand { padding-bottom: 10px; margin-bottom: 10px; }
+  .rail-brand-title { font-size: 16px; }
+  .split-pillar-switch { flex-direction: row; gap: 6px; margin-bottom: 10px; }
+  .split-pillar-btn { padding: 9px 10px; gap: 8px; }
+  .pillar-body small, .pillar-arrow { display: none; }
+  .rail-section-label, .rail-footer { display: none; }
+  .rail-nav-group.active {
+    flex-direction: row;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    gap: 6px;
+    padding-bottom: 4px;
+  }
+  .module-btn {
+    width: auto;
+    flex-shrink: 0;
+    white-space: nowrap;
+    padding: 8px 11px;
+    border: 1px solid var(--hair);
+    background: var(--soft);
+    font-size: 12.5px;
+  }
+  .module-btn.active {
+    background: var(--ink);
+    color: var(--paper);
+    border-color: var(--ink);
+    border-left-width: 1px;
+  }
+  .module-btn.active .count-pill,
+  .module-btn.active .mini-tag { border-color: rgba(255,255,255,0.4); color: #fff; background: transparent; }
+
   .app-main-col { height: auto; overflow: visible; }
-  .kpi-strip { grid-template-columns: repeat(2, 1fr); }
-  .pitch-grid, .clients-split-grid, .compliance-grid, .suite-two-col, .workspace-main, .cli-grid-two { grid-template-columns: 1fr; }
+  .app-topbar { height: auto; padding: 10px 14px; flex-wrap: wrap; }
+  .topbar-actions { width: 100%; overflow-x: auto; padding-bottom: 2px; }
+  .full-workspace { padding: 14px 12px 28px; gap: 14px; }
+  .editorial-header { padding: 16px; }
+  .editorial-header h1 { font-size: 24px; }
+  .kpi-strip { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .kpi-card { padding: 12px 14px; }
+  .kpi-val { font-size: 22px; }
+
+  .pitch-grid, .clients-split-grid, .compliance-grid, .suite-two-col, .cli-grid-two, .batch-grid, .prospect-form-grid {
+    grid-template-columns: 1fr;
+  }
   .leads-filters-bar { grid-template-columns: 1fr 1fr; }
+  .dialer-actions-grid { grid-template-columns: 1fr 1fr; }
+  .field-row, .stats-inputs, .anaf-kv-grid { grid-template-columns: 1fr; }
+
+  /* Constructor pe mobil: comutator curat Configurator vs Previzualizare */
+  .mobile-builder-switch { display: grid; }
+  .workspace-main { grid-template-columns: 1fr; overflow: visible; }
+  .workspace-main .preview-stage { display: none; min-height: 78vh; }
+  .workspace-main.mob-show-preview .builder-panel { display: none; }
+  .workspace-main.mob-show-preview .preview-stage { display: flex; }
+  .preview-toolbar { flex-wrap: wrap; padding: 8px 10px; gap: 6px; }
+  .browser-url-bar { display: none; }
+  .preview-canvas-wrap { padding: 8px; }
+  .preview-frame-shell { min-height: 72vh; }
+}
+
+@media (max-width: 640px) {
+  /* Previne auto-zoom iOS Safari + tap targets >= 42px */
+  input[type="text"], input[type="email"], input[type="tel"], input[type="number"], input[type="date"], select, textarea {
+    font-size: 16px !important;
+    min-height: 42px;
+  }
+  .btn { min-height: 40px; }
+  .btn-sm { min-height: 36px; }
+  .leads-filters-bar { grid-template-columns: 1fr; }
+  .header-actions { width: 100%; }
+  .header-actions .btn { flex: 1 1 auto; }
+  .photo-upload-bar { grid-template-columns: 1fr; }
+  .catalog-filters input { width: 100%; }
+
+  /* Tabel CRM & Căutare Națională -> Carduri stivuite pe telefon (fără scroll orizontal incomod) */
+  .leads-table thead { display: none; }
+  .leads-table, .leads-table tbody, .leads-table tr, .leads-table td { display: block; width: 100%; }
+  .leads-table tr {
+    border-bottom: 2px solid var(--stone);
+    padding: 10px 12px;
+    background: var(--paper);
+  }
+  .leads-table td {
+    border: none;
+    padding: 4px 0;
+  }
+  .lead-row-actions { margin-top: 6px; }
+  .lead-row-actions .btn { flex: 1 1 auto; }
+  .app-statusbar { display: none; }
 }

@@ -60,7 +60,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // =========================================================================
   // 1. COMUTATOR SPLIT: 01 / VÂNZARE  vs  02 / GESTIONARE
   // =========================================================================
-  const VANZARE_MODULES = new Set(['leads', 'pitch']);
+  const VANZARE_MODULES = new Set(['leads', 'prospect', 'pitch']);
   const GESTIONARE_MODULES = new Set(['clients', 'builder', 'docs', 'catalog']);
   const lastModuleByMode = { vanzare: 'leads', gestionare: 'clients' };
 
@@ -87,8 +87,8 @@ document.addEventListener('DOMContentLoaded', () => {
     btn.addEventListener('click', () => setSplitMode(btn.dataset.pillar, true));
   });
 
-  // Legăm și butoanele din sub-meniu ale noilor module (#view-pitch și #view-clients)
-  document.querySelectorAll('.module-btn[data-module="pitch"], .module-btn[data-module="clients"]').forEach(btn => {
+  // Legăm și butoanele din sub-meniu ale noilor module (#view-prospect, #view-pitch și #view-clients)
+  document.querySelectorAll('.module-btn[data-module="prospect"], .module-btn[data-module="pitch"], .module-btn[data-module="clients"]').forEach(btn => {
     btn.addEventListener('click', () => {
       if (window.AtelierBridge) window.AtelierBridge.switchModule(btn.dataset.module);
     });
@@ -1189,9 +1189,185 @@ document.addEventListener('DOMContentLoaded', () => {
     if (e.target.id === 'batchSprintModal') e.target.classList.add('hidden');
   });
 
+  // =========================================================================
+  // 5. CĂUTARE NAȚIONALĂ FIRME ROMÂNIA (42 JUDEȚE) & COMUTATOR MOBIL BUILDER
+  // =========================================================================
+  let lastNationalResults = [];
+
+  async function initNationalProspector() {
+    const prospCounty = document.getElementById('prospCounty');
+    const crmCounty = document.getElementById('leadCountyFilter');
+    const addLeadCounty = document.getElementById('newLeadCounty');
+    try {
+      const meta = await apiJson('/api/prospect/meta');
+      const counties = meta.counties || [];
+      const optsHtml = counties.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+      if (prospCounty) {
+        prospCounty.innerHTML = '<option value="">Toată România (cu cuvânt cheie sau oraș)</option>' + optsHtml;
+      }
+      if (crmCounty) {
+        crmCounty.innerHTML = '<option value="">Toate județele (42 + RO)</option><option value="Cerere Online">Cereri Landing Page</option>' + optsHtml;
+      }
+      if (addLeadCounty) {
+        addLeadCounty.innerHTML = optsHtml;
+        addLeadCounty.value = 'Vrancea';
+      }
+    } catch {}
+  }
+
+  function renderNationalResults(data) {
+    const area = document.getElementById('prospectResultsArea');
+    const title = document.getElementById('prospectResultsTitle');
+    const metaEl = document.getElementById('prospectResultsMeta');
+    const btnAll = document.getElementById('btnImportAllProspects');
+    if (!area) return;
+
+    const list = data.results || [];
+    lastNationalResults = list;
+    if (title) title.textContent = `Rezultate: ${data.queryLabel || 'România'}`;
+    if (metaEl) metaEl.textContent = `${list.length} firme afișate (din ${data.totalFound || list.length} identificate live)`;
+
+    if (!list.length) {
+      if (btnAll) btnAll.classList.add('hidden');
+      area.innerHTML = '<div class="empty-state"><p>Nu s-au găsit firme pentru filtrele exacte. Încearcă să debifezi „Doar cu telefon” sau alege o nișă mai largă (ex. „Toate domeniile”).</p></div>';
+      return;
+    }
+
+    if (btnAll) {
+      btnAll.classList.remove('hidden');
+      btnAll.textContent = `+ Importă Toate în CRM (${list.length} firme)`;
+    }
+
+    area.innerHTML = `
+      <div class="leads-table-wrap">
+        <table class="leads-table">
+          <thead>
+            <tr>
+              <th>Firmă &amp; Adresă</th>
+              <th>Județ / Oraș</th>
+              <th>Ofertă Potențială</th>
+              <th>Telefon &amp; Site</th>
+              <th>Acțiune</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${list.map((f, idx) => `
+              <tr>
+                <td>
+                  <div class="lead-firm-name">
+                    <span>${esc(f.numeFirma)}</span>
+                    <span class="score-pill ${f.winScore >= 80 ? 'score-hot' : 'score-warm'}">${f.winScore}%</span>
+                  </div>
+                  <div class="lead-firm-addr">${esc(f.adresa)} · ${esc(f.domeniu)}</div>
+                </td>
+                <td><strong>${esc(f.judet)}</strong><div class="lead-firm-addr">${esc(f.localitate)}</div></td>
+                <td>
+                  <div class="offer-rec-name">${esc(f.recommendedPackage)}</div>
+                  <div class="offer-rec-val">${(Number(f.estimatedOneTime) || 1900).toLocaleString('ro-RO')} LEI</div>
+                </td>
+                <td>
+                  <div>${f.telefon ? `<a class="mono-link" href="tel:${esc(f.telefon.replace(/\D/g, ''))}">${esc(f.telefon)}</a>` : '<span class="small-note">Fără tel. listat</span>'}</div>
+                  <div class="lead-firm-addr">${esc(f.statusSite)}</div>
+                </td>
+                <td>
+                  <button type="button" class="btn btn-primary btn-sm" data-import-one="${idx}">+ În CRM</button>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+
+    area.querySelectorAll('[data-import-one]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const item = lastNationalResults[Number(btn.dataset.importOne)];
+        if (!item) return;
+        btn.disabled = true;
+        try {
+          const res = await apiJson('/api/leads/bulk-import', {
+            method: 'POST',
+            body: JSON.stringify({ leads: [item] })
+          });
+          btn.textContent = res.added ? '✓ În CRM' : 'Deja în CRM';
+          if (window.AtelierBridge) await window.AtelierBridge.loadLeads();
+          toast(res.added ? `Adăugat în CRM: ${item.numeFirma}` : `${item.numeFirma} exista deja în CRM.`, 'success');
+        } catch (err) {
+          btn.disabled = false;
+          toast(err.message, 'error');
+        }
+      });
+    });
+  }
+
+  document.getElementById('btnRunNationalSearch')?.addEventListener('click', async () => {
+    const btn = document.getElementById('btnRunNationalSearch');
+    const area = document.getElementById('prospectResultsArea');
+    const payload = {
+      county: document.getElementById('prospCounty')?.value || '',
+      city: (document.getElementById('prospCity')?.value || '').trim(),
+      niche: document.getElementById('prospNiche')?.value || 'toate',
+      keyword: (document.getElementById('prospKeyword')?.value || '').trim(),
+      onlyNoWebsite: Boolean(document.getElementById('prospOnlyNoWeb')?.checked),
+      onlyWithPhone: Boolean(document.getElementById('prospOnlyPhone')?.checked),
+      limit: Number(document.getElementById('prospLimit')?.value) || 35
+    };
+    if (!payload.county && !payload.city && !payload.keyword) {
+      return toast('Selectează un județ sau introdu un oraș / cuvânt cheie pentru căutare.', 'error');
+    }
+    btn.disabled = true;
+    btn.textContent = 'Se caută firme live...';
+    if (area) area.innerHTML = '<div class="empty-state"><p>Se interoghează baza de date geografică națională România... (3–8 secunde)</p></div>';
+    try {
+      const data = await apiJson('/api/prospect/search', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+      renderNationalResults(data);
+      toast(`Găsite ${data.results.length} firme în ${data.queryLabel}!`, 'success');
+    } catch (err) {
+      if (area) area.innerHTML = `<div class="empty-state"><p style="color:var(--danger)">${esc(err.message)}</p></div>`;
+      toast(err.message, 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Caută Firme Noi în România →';
+    }
+  });
+
+  document.getElementById('btnImportAllProspects')?.addEventListener('click', async () => {
+    if (!lastNationalResults.length) return;
+    const btn = document.getElementById('btnImportAllProspects');
+    btn.disabled = true;
+    try {
+      const res = await apiJson('/api/leads/bulk-import', {
+        method: 'POST',
+        body: JSON.stringify({ leads: lastNationalResults })
+      });
+      if (window.AtelierBridge) await window.AtelierBridge.loadLeads();
+      toast(`Importate ${res.added} firme noi în CRM (${res.skipped} duplicate ignorate)!`, 'success');
+      setSplitMode('vanzare', false);
+      if (window.AtelierBridge) window.AtelierBridge.switchModule('leads');
+    } catch (err) {
+      toast('Eroare import: ' + err.message, 'error');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  // Comutator rapid pe telefon în Constructor (Configurator vs Previzualizare Live)
+  document.querySelectorAll('[data-mob-builder]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const mode = btn.dataset.mobBuilder;
+      document.querySelectorAll('[data-mob-builder]').forEach(b => b.classList.toggle('active', b === btn));
+      const ws = document.getElementById('builderWorkspaceMain');
+      if (ws) ws.classList.toggle('mob-show-preview', mode === 'preview');
+    });
+  });
+
   // Inițializare Split Mode & module noi
   bindPitchEvents();
   bindClientsEvents();
+  initNationalProspector();
   loadSalesCatalog();
   loadClients().then(loadUpsellRadar);
   loadLiveRadar();

@@ -57,7 +57,28 @@
     return { card: '14px', btn: '10px', pill: '999px' };
   }
 
-  function generateSiteHtml(config) {
+  const DEFAULT_SECTION_ORDER = ['hero', 'statistici', 'servicii', 'despre', 'galerie', 'programari', 'recenzii', 'faq', 'contact'];
+
+  function renderCustomBlockHtml(blk) {
+    if (!blk || !blk.id) return '';
+    const align = blk.align === 'center' ? 'text-align:center;margin-left:auto;margin-right:auto;' : '';
+    const imgHtml = blk.imageUrl ? `<div style="margin-top:20px;border-radius:var(--r-card);overflow:hidden;border:1px solid var(--border)"><img src="${esc(blk.imageUrl)}" alt="${esc(blk.title || '')}" style="width:100%;max-height:420px;object-fit:cover;display:block" /></div>` : '';
+    const btnHtml = blk.btnText ? `<div style="margin-top:18px"><a href="${esc(blk.btnUrl || '#contact')}" class="btn-main">${esc(blk.btnText)}</a></div>` : '';
+    return `
+      <section class="section" id="sec-${esc(blk.id)}">
+        <div class="container">
+          <div style="max-width:780px;${align}">
+            ${blk.eyebrow ? `<span class="eyebrow">${esc(blk.eyebrow)}</span>` : ''}
+            <h2 style="font-family:var(--f-head);font-size:clamp(24px,3.2vw,34px);margin:8px 0 12px">${esc(blk.title || 'Secțiune nouă')}</h2>
+            <p style="color:var(--muted);font-size:15.5px;line-height:1.7;white-space:pre-line">${esc(blk.body || 'Scrie aici orice text, ofertă specială sau informație pentru clienți.')}</p>
+            ${btnHtml}
+            ${imgHtml}
+          </div>
+        </div>
+      </section>`;
+  }
+
+  function generateSiteHtml(config, renderOpts = {}) {
     const theme = (window.ATELIER_THEMES || []).find(t => t.id === config.themeId) || window.ATELIER_THEMES[0];
     const colors = { ...theme.colors };
     if (config.accentColor) {
@@ -450,6 +471,130 @@
     }
     const jsonLdStr = JSON.stringify(ldGraph.length === 1 ? ldGraph[0] : ldGraph).replace(/<\//g, '<\\/');
 
+    const heroFlippedCss = config.heroFlipped
+      ? '.hero-grid > .hero-copy { order: 2; } .hero-grid > .hero-card { order: 1; }'
+      : '';
+    const heroSectionHtml = `
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          ${config.address ? `<div class="hero-pill">📍 ${esc(config.address)}</div>` : ''}
+          <h1>${esc(config.tagline || bizName)}</h1>
+          <p class="hero-sub">${esc(config.subtitle || '')}</p>
+          <div class="hero-cta-row">
+            <a href="${ctaTarget}" class="btn-main">${esc(config.ctaText || 'Contactează-ne')}</a>
+            ${apps.servicii && services.length ? `<a href="#servicii" class="btn-outline">Vezi serviciile</a>` : ''}
+          </div>
+        </div>
+        ${heroAsideHtml}
+      </div>
+    </section>`;
+
+    const customBlocks = Array.isArray(config.customBlocks) ? config.customBlocks : [];
+    const sectionMap = {
+      hero: heroSectionHtml,
+      statistici: statsHtml,
+      servicii: servicesHtml,
+      despre: aboutHtml,
+      galerie: galleryHtml,
+      programari: bookingHtml,
+      recenzii: reviewsHtml,
+      faq: faqHtml,
+      contact: contactHtml
+    };
+    customBlocks.forEach(blk => {
+      if (blk && blk.id) sectionMap[`custom_${blk.id}`] = renderCustomBlockHtml(blk);
+    });
+
+    const hiddenSet = new Set(Array.isArray(config.hiddenSections) ? config.hiddenSections : []);
+    const baseOrder = Array.isArray(config.sectionOrder) && config.sectionOrder.length
+      ? [...config.sectionOrder]
+      : [...DEFAULT_SECTION_ORDER];
+    Object.keys(sectionMap).forEach(k => {
+      if (!baseOrder.includes(k)) baseOrder.push(k);
+    });
+
+    const renderedSectionsHtml = baseOrder
+      .filter(k => !hiddenSet.has(k) && sectionMap[k] && String(sectionMap[k]).trim())
+      .map(k => `<div class="aw-sec-wrap" data-aw-sec="${esc(k)}">${sectionMap[k]}</div>`)
+      .join('\n');
+
+    const overridesJson = JSON.stringify(config.directTextOverrides || {}).replace(/</g, '\\u003c');
+    const visualEditMode = Boolean(renderOpts && renderOpts.visualEdit);
+    const visualEditorBoot = `
+      (function () {
+        var OVERRIDES = ${overridesJson};
+        var EDIT_MODE = ${visualEditMode ? 'true' : 'false'};
+        var EDITABLE_SEL = 'h1,h2,h3,h4,p,.hero-pill,.eyebrow,.btn-main,.btn-outline,.price-tag,.stat-val,.stat-label,.card-link';
+        var secLabels = {
+          hero: 'Hero (Principal)', statistici: 'Cifre cheie', servicii: 'Servicii & Prețuri',
+          despre: 'Despre noi', galerie: 'Galerie foto', programari: 'Programări',
+          recenzii: 'Recenzii', faq: 'Întrebări FAQ', contact: 'Contact & Hartă'
+        };
+
+        document.querySelectorAll('.aw-sec-wrap').forEach(function (wrap) {
+          var secId = wrap.getAttribute('data-aw-sec') || 'sec';
+          wrap.querySelectorAll(EDITABLE_SEL).forEach(function (el, idx) {
+            var key = secId + '__' + idx;
+            el.setAttribute('data-aw-key', key);
+            if (OVERRIDES[key] !== undefined && OVERRIDES[key] !== null) {
+              el.textContent = OVERRIDES[key];
+            }
+          });
+        });
+
+        if (!EDIT_MODE) return;
+
+        var st = document.createElement('style');
+        st.textContent =
+          '.aw-sec-wrap{position:relative;transition:outline .15s}' +
+          '.aw-sec-wrap:hover{outline:2px dashed #141414;outline-offset:-2px}' +
+          '.aw-sec-bar{position:absolute;top:8px;right:12px;z-index:999;display:flex;flex-wrap:wrap;gap:4px;background:#141414;padding:4px 6px;box-shadow:0 8px 20px rgba(0,0,0,.22);opacity:.92}' +
+          '.aw-sec-bar span{color:#d4d0c8;font:600 10.5px/1 Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;padding:4px 6px}' +
+          '.aw-sec-bar button{border:1px solid rgba(255,255,255,.3);background:#27272a;color:#fff;font:600 10.5px/1 Inter,sans-serif;padding:5px 7px;cursor:pointer}' +
+          '.aw-sec-bar button:hover{background:#fff;color:#111}' +
+          '[data-aw-key]{cursor:text;transition:background .12s,outline .12s}' +
+          '[data-aw-key]:hover{outline:1px dashed rgba(20,20,20,.55);outline-offset:2px}' +
+          '[data-aw-key]:focus{outline:2px solid #2563eb;outline-offset:2px;background:rgba(37,99,235,.07)}';
+        document.head.appendChild(st);
+
+        document.querySelectorAll('.aw-sec-wrap').forEach(function (wrap) {
+          var secId = wrap.getAttribute('data-aw-sec');
+          var bar = document.createElement('div');
+          bar.className = 'aw-sec-bar';
+          bar.innerHTML =
+            '<span>' + (secLabels[secId] || 'Secțiune liberă') + '</span>' +
+            '<button type="button" data-act="up">▲ Sus</button>' +
+            '<button type="button" data-act="down">▼ Jos</button>' +
+            (secId === 'hero' ? '<button type="button" data-act="flip">⇄ Stânga/Dreapta</button>' : '') +
+            '<button type="button" data-act="hide">✕ Ascunde</button>';
+          bar.querySelectorAll('button').forEach(function (b) {
+            b.addEventListener('click', function (ev) {
+              ev.preventDefault();
+              ev.stopPropagation();
+              window.parent.postMessage({ type: 'AW_SECTION_ACTION', secId: secId, action: b.dataset.act }, '*');
+            });
+          });
+          wrap.insertBefore(bar, wrap.firstChild);
+
+          wrap.querySelectorAll('[data-aw-key]').forEach(function (el) {
+            el.setAttribute('contenteditable', 'true');
+            el.setAttribute('spellcheck', 'false');
+            el.addEventListener('click', function (ev) {
+              if (el.tagName === 'A' || el.closest('a')) ev.preventDefault();
+            });
+            el.addEventListener('blur', function () {
+              window.parent.postMessage({
+                type: 'AW_TEXT_EDIT',
+                key: el.getAttribute('data-aw-key'),
+                value: el.textContent
+              }, '*');
+            });
+          });
+        });
+      })();
+    `;
+
     return `<!DOCTYPE html>
 <html lang="ro">
 <head>
@@ -478,6 +623,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="${fonts.importUrl}" rel="stylesheet" />
   <style>
+    ${heroFlippedCss}
     :root {
       --bg: ${colors.bg};
       --surface: ${colors.surface};
@@ -729,29 +875,7 @@
   </header>
 
   <main>
-    <section class="hero">
-      <div class="container hero-grid">
-        <div class="hero-copy">
-          ${config.address ? `<div class="hero-pill">📍 ${esc(config.address)}</div>` : ''}
-          <h1>${esc(config.tagline || bizName)}</h1>
-          <p class="hero-sub">${esc(config.subtitle || '')}</p>
-          <div class="hero-cta-row">
-            <a href="${ctaTarget}" class="btn-main">${esc(config.ctaText || 'Contactează-ne')}</a>
-            ${apps.servicii && services.length ? `<a href="#servicii" class="btn-outline">Vezi serviciile</a>` : ''}
-          </div>
-        </div>
-        ${heroAsideHtml}
-      </div>
-    </section>
-
-    ${statsHtml}
-    ${servicesHtml}
-    ${aboutHtml}
-    ${galleryHtml}
-    ${bookingHtml}
-    ${reviewsHtml}
-    ${faqHtml}
-    ${contactHtml}
+    ${renderedSectionsHtml}
   </main>
 
   <footer class="site-footer">
@@ -880,6 +1004,7 @@
         legalClose.addEventListener('click', function () { legalBg.hidden = true; });
         legalBg.addEventListener('click', function (e) { if (e.target === legalBg) legalBg.hidden = true; });
       }
+      ${visualEditorBoot}
     })();
   </script>
 </body>

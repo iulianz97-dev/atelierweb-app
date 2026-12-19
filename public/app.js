@@ -13,6 +13,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let lastGeneratedHtml = '';
   let lastAuditReport = null;
   let previewTimer = null;
+  let visualEditActive = true; // Editare directă pe pagină activă implicit!
 
   const IMM_COMPLIANCE_ITEMS = [
     { id: 'c_gdpr_doc', text: 'Documentație GDPR internă & informare clienți / angajați' },
@@ -50,6 +51,11 @@ document.addEventListener('DOMContentLoaded', () => {
       fontStyle: theme.defaultFont || 'modern',
       radiusStyle: 'rotunjit',
       heroLayout: 'impartit',
+      heroFlipped: false,
+      sectionOrder: ['hero', 'statistici', 'servicii', 'despre', 'galerie', 'programari', 'recenzii', 'faq', 'contact'],
+      hiddenSections: [],
+      customBlocks: [],
+      directTextOverrides: {},
       aboutText: preset.data.aboutText,
       stats: JSON.parse(JSON.stringify(preset.data.stats)),
       services: JSON.parse(JSON.stringify(preset.data.services)),
@@ -535,9 +541,101 @@ document.addEventListener('DOMContentLoaded', () => {
     previewTimer = setTimeout(updatePreview, 120);
   }
 
+  const SECTION_NAMES = {
+    hero: 'Hero (Secțiune Principală)',
+    statistici: 'Cifre cheie / Statistici',
+    servicii: 'Servicii & Prețuri',
+    despre: 'Despre noi',
+    galerie: 'Galerie foto',
+    programari: 'Programări online',
+    recenzii: 'Recenzii clienți',
+    faq: 'Întrebări frecvente (FAQ)',
+    contact: 'Contact & Hartă'
+  };
+
+  function ensureSectionArrays() {
+    if (!Array.isArray(state.sectionOrder) || !state.sectionOrder.length) {
+      state.sectionOrder = ['hero', 'statistici', 'servicii', 'despre', 'galerie', 'programari', 'recenzii', 'faq', 'contact'];
+    }
+    if (!Array.isArray(state.hiddenSections)) state.hiddenSections = [];
+    if (!Array.isArray(state.customBlocks)) state.customBlocks = [];
+    if (!state.directTextOverrides || typeof state.directTextOverrides !== 'object') state.directTextOverrides = {};
+    state.customBlocks.forEach(b => {
+      const k = `custom_${b.id}`;
+      if (!state.sectionOrder.includes(k)) state.sectionOrder.push(k);
+    });
+  }
+
+  function moveSectionInOrder(secId, dir) {
+    ensureSectionArrays();
+    const idx = state.sectionOrder.indexOf(secId);
+    if (idx < 0) return;
+    const targetIdx = dir === 'up' ? idx - 1 : idx + 1;
+    if (targetIdx < 0 || targetIdx >= state.sectionOrder.length) return;
+    const copy = [...state.sectionOrder];
+    [copy[idx], copy[targetIdx]] = [copy[targetIdx], copy[idx]];
+    state.sectionOrder = copy;
+    renderSectionsOrderEditor();
+    markDirty();
+  }
+
+  function renderSectionsOrderEditor() {
+    const box = document.getElementById('sectionsOrderEditor');
+    if (!box) return;
+    ensureSectionArrays();
+    const hiddenSet = new Set(state.hiddenSections);
+
+    box.innerHTML = state.sectionOrder.map((secId, idx) => {
+      const isCustom = secId.startsWith('custom_');
+      const customBlk = isCustom ? state.customBlocks.find(b => `custom_${b.id}` === secId) : null;
+      const label = isCustom ? (customBlk ? `Bloc liber: ${customBlk.title}` : 'Bloc liber') : (SECTION_NAMES[secId] || secId);
+      const isHidden = hiddenSet.has(secId);
+      return `
+        <div class="sec-order-row ${isHidden ? 'is-hidden' : ''}">
+          <span class="sec-order-label">${idx + 1}. ${escapeAttr(label)}</span>
+          <div class="sec-order-btns">
+            <button type="button" class="btn btn-ghost btn-sm" data-sec-up="${secId}" ${idx === 0 ? 'disabled' : ''} title="Mută sus">▲</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-sec-down="${secId}" ${idx === state.sectionOrder.length - 1 ? 'disabled' : ''} title="Mută jos">▼</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-sec-toggle="${secId}" title="${isHidden ? 'Afișează' : 'Ascunde'}">${isHidden ? 'Afișează' : 'Ascunde'}</button>
+            ${isCustom ? `<button type="button" class="btn btn-ghost btn-sm" data-sec-del="${secId}" title="Șterge bloc">✕</button>` : ''}
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    box.querySelectorAll('[data-sec-up]').forEach(b => b.addEventListener('click', () => moveSectionInOrder(b.dataset.secUp, 'up')));
+    box.querySelectorAll('[data-sec-down]').forEach(b => b.addEventListener('click', () => moveSectionInOrder(b.dataset.secDown, 'down')));
+    box.querySelectorAll('[data-sec-toggle]').forEach(b => {
+      b.addEventListener('click', () => {
+        const id = b.dataset.secToggle;
+        if (state.hiddenSections.includes(id)) state.hiddenSections = state.hiddenSections.filter(x => x !== id);
+        else state.hiddenSections.push(id);
+        renderSectionsOrderEditor();
+        markDirty();
+      });
+    });
+    box.querySelectorAll('[data-sec-del]').forEach(b => {
+      b.addEventListener('click', () => {
+        const id = b.dataset.secDel;
+        const rawId = id.replace(/^custom_/, '');
+        state.customBlocks = state.customBlocks.filter(x => x.id !== rawId);
+        state.sectionOrder = state.sectionOrder.filter(x => x !== id);
+        state.hiddenSections = state.hiddenSections.filter(x => x !== id);
+        renderSectionsOrderEditor();
+        markDirty();
+      });
+    });
+
+    const flipBtn = document.getElementById('btnFlipHero');
+    if (flipBtn) flipBtn.classList.toggle('active', Boolean(state.heroFlipped));
+  }
+
   function updatePreview() {
-    lastGeneratedHtml = window.generateSiteHtml(state);
-    els.previewFrame.srcdoc = lastGeneratedHtml;
+    ensureSectionArrays();
+    lastGeneratedHtml = window.generateSiteHtml(state, { visualEdit: false });
+    els.previewFrame.srcdoc = visualEditActive
+      ? window.generateSiteHtml(state, { visualEdit: true })
+      : lastGeneratedHtml;
 
     const theme = window.ATELIER_THEMES.find(t => t.id === state.themeId) || window.ATELIER_THEMES[0];
     const activeApps = Object.values(state.apps || {}).filter(Boolean).length;
@@ -551,6 +649,7 @@ document.addEventListener('DOMContentLoaded', () => {
     els.statusHtmlSize.textContent = `${kb} KB`;
     updateLogoPreview();
     updateChecklist();
+    renderSectionsOrderEditor();
   }
 
   // ====== PROIECTE & SERVER ======
@@ -1286,12 +1385,86 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   els.btnPrintAuditReport.addEventListener('click', openPrintableAuditReport);
 
+  // Editare vizuală directă în iframe (Click pe text + Mută secțiuni sus/jos/ascunde)
+  window.addEventListener('message', (e) => {
+    const msg = e.data;
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.type === 'AW_TEXT_EDIT' && msg.key) {
+      ensureSectionArrays();
+      state.directTextOverrides[msg.key] = String(msg.value || '');
+      lastGeneratedHtml = window.generateSiteHtml(state, { visualEdit: false });
+      els.saveStatusDot.classList.add('dirty');
+      els.saveStatusText.textContent = 'Nesalvat';
+      saveDraft();
+    } else if (msg.type === 'AW_SECTION_ACTION' && msg.secId) {
+      ensureSectionArrays();
+      if (msg.action === 'up' || msg.action === 'down') {
+        moveSectionInOrder(msg.secId, msg.action);
+        showToast('Poziția secțiunii a fost schimbată.', 'success');
+      } else if (msg.action === 'flip') {
+        state.heroFlipped = !state.heroFlipped;
+        markDirty();
+        showToast('Poziția Hero (stânga/dreapta) a fost inversată.', 'success');
+      } else if (msg.action === 'hide') {
+        if (!state.hiddenSections.includes(msg.secId)) state.hiddenSections.push(msg.secId);
+        renderSectionsOrderEditor();
+        markDirty();
+        showToast('Secțiune ascunsă (o poți reactiva din Tab 2 → Poziție Secțiuni).');
+      }
+    }
+  });
+
+  const btnToggleVisual = document.getElementById('btnToggleVisualEdit');
+  if (btnToggleVisual) {
+    btnToggleVisual.addEventListener('click', () => {
+      visualEditActive = !visualEditActive;
+      btnToggleVisual.classList.toggle('active', visualEditActive);
+      btnToggleVisual.textContent = visualEditActive ? '✏️ Editare Directă: ON' : '✏️ Editare Directă: OFF';
+      updatePreview();
+      showToast(visualEditActive ? 'Mod Editare Directă activ: dă click pe orice text din site sau mută secțiunile!' : 'Mod Previzualizare Curată activ.');
+    });
+  }
+
+  document.getElementById('btnFlipHero')?.addEventListener('click', () => {
+    state.heroFlipped = !state.heroFlipped;
+    markDirty();
+    showToast('Hero inversat stânga / dreapta.', 'success');
+  });
+
+  document.getElementById('btnAddCustomBlock')?.addEventListener('click', () => {
+    ensureSectionArrays();
+    const id = 'blk_' + String(Date.now()).slice(-5);
+    const title = prompt('Titlul noii secțiuni (ex: Ofertă Specială / Echipa Noastră / Garanții):', 'Ofertă Specială');
+    if (!title) return;
+    const body = prompt('Textul secțiunii:', 'Scrie aici descrierea completă. Poți edita orice text și direct cu click pe previzualizare!') || '';
+    const btnText = prompt('Text buton (opțional — lasă gol dacă nu vrei buton):', 'Solicită ofertă') || '';
+    state.customBlocks.push({ id, eyebrow: 'SECȚIUNE PERSONALIZATĂ', title, body, btnText, btnUrl: '#contact', align: 'left' });
+    state.sectionOrder.splice(2, 0, `custom_${id}`);
+    renderSectionsOrderEditor();
+    markDirty();
+    showToast(`Secțiunea „${title}” a fost adăugată! O poți muta sus/jos oriunde.`, 'success');
+  });
+
+  document.getElementById('btnResetDirectEdits')?.addEventListener('click', () => {
+    state.directTextOverrides = {};
+    markDirty();
+    showToast('Modificările directe de text au fost resetate la câmpurile din formular.');
+  });
+
   // Leads actions
   els.leadSearchInput.addEventListener('input', renderLeadsTable);
   els.leadCountyFilter.addEventListener('change', renderLeadsTable);
   els.leadStatusFilter.addEventListener('change', renderLeadsTable);
   const leadPriorityFilter = document.getElementById('leadPriorityFilter');
   if (leadPriorityFilter) leadPriorityFilter.addEventListener('change', renderLeadsTable);
+  document.getElementById('btnFilterLeadsNow')?.addEventListener('click', renderLeadsTable);
+  document.getElementById('btnResetLeadsFilters')?.addEventListener('click', () => {
+    els.leadSearchInput.value = '';
+    els.leadCountyFilter.value = '';
+    els.leadStatusFilter.value = '';
+    if (leadPriorityFilter) leadPriorityFilter.value = '';
+    renderLeadsTable();
+  });
   document.getElementById('btnExportLeadsCsv').addEventListener('click', exportLeadsCsv);
   document.getElementById('btnOpenAddLead').addEventListener('click', () => {
     els.addLeadModal.classList.remove('hidden');

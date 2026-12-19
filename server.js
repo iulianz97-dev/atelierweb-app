@@ -64,6 +64,11 @@ const growthWeapons = requireOptional(['./lib/growth-weapons', './growth-weapons
   renderClientPortalHtml: () => '<html><body>Portal Client</body></html>',
   analyzeClientUpsells: () => ({ untappedMrr: 0, untappedOneTime: 0, opportunities: [] })
 });
+const prospector = requireOptional(['./lib/prospector', './prospector'], {
+  RO_COUNTIES: [],
+  NICHE_QUERIES: {},
+  searchNationalBusinesses: async () => ({ queryLabel: 'România', totalFound: 0, results: [] })
+});
 
 const PORT = process.env.PORT || 3050;
 const STUDIO_PASSWORD = (process.env.STUDIO_PASSWORD || 'atelier2026').trim();
@@ -1178,6 +1183,91 @@ const server = http.createServer(async (req, res) => {
     writeJsonSafe(LEADS_FILE, leads.filter(l => l.id !== id));
     scheduleGitHubBackup(`Ștergere lead ${id}`);
     return sendJson(res, 200, { success: true });
+  }
+
+  // ====== CĂUTARE NAȚIONALĂ FIRME ROMÂNIA (42 JUDEȚE + IMPORT BULK ÎN CRM) ======
+  if (pathname === '/api/prospect/meta' && req.method === 'GET') {
+    return sendJson(res, 200, {
+      success: true,
+      counties: prospector.RO_COUNTIES,
+      niches: Object.entries(prospector.NICHE_QUERIES).map(([id, v]) => ({ id, label: v.label }))
+    });
+  }
+
+  if (pathname === '/api/prospect/search' && req.method === 'POST') {
+    try {
+      const body = await readBody(req);
+      const data = await prospector.searchNationalBusinesses({
+        county: body.county || '',
+        city: body.city || '',
+        niche: body.niche || 'toate',
+        keyword: body.keyword || '',
+        onlyNoWebsite: body.onlyNoWebsite !== false,
+        onlyWithPhone: Boolean(body.onlyWithPhone),
+        limit: Number(body.limit) || 30
+      });
+      return sendJson(res, 200, { success: true, ...data });
+    } catch (err) {
+      return sendJson(res, 500, { success: false, error: 'Căutarea live a eșuat: ' + err.message });
+    }
+  }
+
+  if (pathname === '/api/leads/bulk-import' && req.method === 'POST') {
+    try {
+      const body = await readBody(req);
+      const items = Array.isArray(body.leads) ? body.leads.slice(0, 100) : [];
+      if (!items.length) return sendJson(res, 400, { success: false, error: 'Lista de firme este goală.' });
+
+      const leads = readJsonSafe(LEADS_FILE, []);
+      const existingKeys = new Set(leads.map(l => `${String(l.numeFirma || '').toLowerCase().trim()}|${String(l.localitate || '').toLowerCase().trim()}`));
+      let added = 0;
+      const now = new Date().toISOString();
+
+      for (const raw of items) {
+        const name = String(raw.numeFirma || '').trim();
+        if (!name) continue;
+        const loc = String(raw.localitate || '').trim();
+        const key = `${name.toLowerCase()}|${loc.toLowerCase()}`;
+        if (existingKeys.has(key)) continue;
+        existingKeys.add(key);
+
+        const base = {
+          id: 'lead_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          judet: String(raw.judet || 'România').trim(),
+          localitate: loc,
+          numeFirma: name,
+          domeniu: String(raw.domeniu || 'Servicii locale').trim(),
+          telefon: String(raw.telefon || '').trim(),
+          email: String(raw.email || '').trim(),
+          websiteUrl: String(raw.websiteUrl || '').trim(),
+          adresa: String(raw.adresa || loc).trim(),
+          statusSite: String(raw.statusSite || (raw.websiteUrl ? 'Are site' : 'Fără site propriu')).trim(),
+          temaRecomandata: 'Editorial Minimalist',
+          statusLead: 'De sunat',
+          note: raw.schedule ? `Program: ${raw.schedule}` : '',
+          createdAt: now,
+          updatedAt: now
+        };
+        const diag = salesEngine.diagnoseLead(base);
+        leads.unshift({
+          ...base,
+          winScore: diag.score,
+          priority: diag.priority,
+          recommendedPackage: diag.recommendedPackage,
+          estimatedOneTime: diag.estimatedOneTime,
+          estimatedMrr: diag.estimatedMrr
+        });
+        added++;
+      }
+
+      if (added > 0) {
+        writeJsonSafe(LEADS_FILE, leads);
+        scheduleGitHubBackup(`Import național ${added} firme noi`);
+      }
+      return sendJson(res, 200, { success: true, added, skipped: items.length - added, totalLeads: leads.length });
+    } catch (err) {
+      return sendJson(res, 500, { success: false, error: err.message });
+    }
   }
 
   // ====== MOTOR VÂNZARE: DIAGNOZĂ, EXTRACTOR BRAND, GENERATOR OFERTE & OUTREACH ======
