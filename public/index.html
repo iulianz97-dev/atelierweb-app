@@ -136,9 +136,21 @@
                 <p class="header-sub">Fiecare firmă primește automat scor de probabilitate, pachet recomandat și valoare estimată. Apasă <strong>„Ofertă”</strong> pentru a genera instant demo + propunere PDF personalizată, sau <strong>„✓ Client”</strong> la închiderea vânzării.</p>
               </div>
               <div class="header-actions">
-                <button type="button" class="btn btn-secondary" id="btnExportLeadsCsv">Export CSV</button>
-                <button type="button" class="btn btn-primary" id="btnOpenAddLead">+ Adaugă Lead</button>
+                <button type="button" class="btn btn-primary" id="btnOpenPowerDialer">▶ Power Dialer (Banii de Azi)</button>
+                <button type="button" class="btn btn-secondary" id="btnBatchPitchSprint">⚡ Sprint Batch (5 Oferte + Demo)</button>
+                <button type="button" class="btn btn-ghost" id="btnExportLeadsCsv">Export CSV</button>
+                <button type="button" class="btn btn-secondary" id="btnOpenAddLead">+ Adaugă Lead</button>
               </div>
+            </div>
+
+            <!-- RADAR LIVE VIZUALIZĂRI OFERTE (CINE CITEȘTE ACUM) -->
+            <div class="radar-banner" id="liveRadarStrip">
+              <div class="radar-head">
+                <span class="radar-dot"></span>
+                <strong>RADAR VIZUALIZĂRI LIVE</strong>
+                <span class="hint" id="liveRadarSummary">Monitorizare activă oferte trimise — când un prospect deschide oferta, apare aici instant ca să îl suni în 2 minute.</span>
+              </div>
+              <div class="radar-items" id="liveRadarItems"></div>
             </div>
 
             <div class="kpi-strip">
@@ -361,6 +373,15 @@
                 <span class="kpi-label">SCADENȚE ÎN ≤30 ZILE</span>
                 <strong class="kpi-val" id="kpiClientsExpiring">0</strong>
               </div>
+            </div>
+
+            <!-- RADAR UPSELL & MRR NEACTIVAT -->
+            <div class="radar-banner" id="upsellRadarStrip">
+              <div class="radar-head">
+                <strong>RADAR UPSELL &amp; VENIT NEACTIVAT</strong>
+                <span class="hint" id="upsellRadarSummary">Analizează automat ce clienți nu au încă abonament lunar MRR, automatizări sau Cybersecurity 10/10.</span>
+              </div>
+              <div class="radar-items" id="upsellRadarItems"></div>
             </div>
 
             <div class="clients-split-grid">
@@ -1044,6 +1065,34 @@
           <button type="submit" class="btn btn-primary">Adaugă Client</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- Modal Power Dialer ("Banii de Azi") -->
+  <div class="modal-backdrop hidden" id="powerDialerModal" role="dialog" aria-modal="true" aria-labelledby="powerDialerTitle">
+    <div class="modal-box modal-wide">
+      <div class="modal-head">
+        <div>
+          <h2 id="powerDialerTitle">▶ POWER DIALER — BANII DE AZI</h2>
+          <p class="modal-sub" id="powerDialerCounter">Coadă prioritizată: Vizualizări Live → Follow-up Azi → Scor Maxim</p>
+        </div>
+        <button type="button" class="icon-close" data-close-modal="powerDialerModal" aria-label="Închide">&times;</button>
+      </div>
+      <div class="modal-body" id="powerDialerBody"></div>
+    </div>
+  </div>
+
+  <!-- Modal Sprint Batch Ofertare (Power Sender Queue) -->
+  <div class="modal-backdrop hidden" id="batchSprintModal" role="dialog" aria-modal="true" aria-labelledby="batchSprintTitle">
+    <div class="modal-box modal-wide">
+      <div class="modal-head">
+        <div>
+          <h2 id="batchSprintTitle">⚡ FABRICA DE OFERTARE — SPRINT BATCH</h2>
+          <p class="modal-sub">Demo Site Live + Ofertă Interactivă cu ROI &amp; Semnare Online generate automat pentru top 5 prospecți</p>
+        </div>
+        <button type="button" class="icon-close" data-close-modal="batchSprintModal" aria-label="Închide">&times;</button>
+      </div>
+      <div class="modal-body" id="batchSprintBody"></div>
     </div>
   </div>
 

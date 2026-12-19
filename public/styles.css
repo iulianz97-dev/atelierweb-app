@@ -1184,6 +1184,127 @@ textarea { resize: vertical; }
 .toast.success, .toast.toast-success { border-left: 4px solid #22c55e; }
 .toast.error, .toast.toast-error { border-left: 4px solid #ef4444; }
 
+/* ====== RADAR LIVE, POWER DIALER, BATCH FACTORY & PORTAL CLIENT ====== */
+.radar-banner {
+  background: var(--paper);
+  border: 1px solid var(--ink);
+  border-left: 3px solid var(--ink);
+  padding: 14px 18px;
+}
+.radar-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.radar-head strong {
+  font-family: var(--font-display);
+  font-size: 14px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.radar-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--danger);
+  display: inline-block;
+  box-shadow: 0 0 0 4px rgba(153, 27, 27, 0.15);
+}
+.radar-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.radar-items:empty { display: none; }
+.radar-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--hair);
+  background: var(--soft);
+  font-size: 12px;
+}
+.radar-chip.accepted { border-color: var(--success); background: #F0FDF4; }
+.radar-chip strong { font-weight: 600; color: var(--ink); }
+.radar-chip a, .radar-chip button {
+  font-family: var(--font-display);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border: 1px solid var(--ink);
+  background: var(--ink);
+  color: #fff;
+  text-decoration: none;
+  cursor: pointer;
+}
+.radar-chip a.sec { background: #fff; color: var(--ink); }
+
+.dialer-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.dialer-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--hair);
+  flex-wrap: wrap;
+}
+.dialer-top h3 {
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.dialer-phone {
+  font-family: var(--font-mono);
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: none;
+  border-bottom: 1px solid var(--ink);
+}
+.dialer-script-box {
+  background: var(--soft);
+  border: 1px solid var(--hair);
+  border-left: 3px solid var(--ink);
+  padding: 14px 16px;
+  font-size: 13px;
+  white-space: pre-wrap;
+  line-height: 1.6;
+}
+.dialer-actions-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.batch-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--hair);
+  background: var(--soft);
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+.batch-row.sent { opacity: 0.58; border-left: 3px solid var(--success); }
+.portal-inbox-box {
+  border: 1px solid var(--ink);
+  background: #FAF9F6;
+  padding: 14px 16px;
+  margin-top: 14px;
+}
+
 /* ====== RESPONSIVE ====== */
 @media (max-width: 1100px) {
   .app-shell { grid-template-columns: 1fr; height: auto; overflow: visible; }

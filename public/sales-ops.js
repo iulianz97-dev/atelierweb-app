@@ -701,6 +701,8 @@ document.addEventListener('DOMContentLoaded', () => {
           <p class="cli-subline">${esc(c.domeniu || 'Servicii')} · ${esc(c.localitate || c.judet || '')} · Tel: ${esc(c.telefon || '—')}</p>
         </div>
         <div class="cli-quick-btns">
+          ${c.portalToken ? `<a class="btn btn-primary btn-sm" href="/portal/${esc(c.portalToken)}" target="_blank" rel="noopener">↗ Portal Client</a>` : ''}
+          ${c.portalToken ? `<button type="button" class="btn btn-secondary btn-sm" id="btnCopyPortalLink">Copiază Link Portal</button>` : ''}
           <button type="button" class="btn btn-secondary btn-sm" id="btnCliOpenBuilder">Constructor Site</button>
           <button type="button" class="btn btn-secondary btn-sm" id="btnCliOpenAudit">Audit Cyber/GDPR</button>
           <button type="button" class="btn btn-secondary btn-sm" id="btnCliOpenDocs">Acte &amp; Contracte</button>
@@ -708,6 +710,13 @@ document.addEventListener('DOMContentLoaded', () => {
           ${c.demoUrl ? `<a class="btn btn-ghost btn-sm" href="${esc(c.demoUrl)}" target="_blank" rel="noopener">↗ Demo</a>` : ''}
         </div>
       </div>
+
+      ${(c.clientMaterials || (c.upsellRequests && c.upsellRequests.length)) ? `
+      <div class="portal-inbox-box" style="margin-bottom:14px">
+        <span class="micro-eyebrow">PRIMIT DIRECT DIN PORTALUL CLIENTULUI</span>
+        ${c.clientMaterials ? `<div style="font-size:12.5px;margin-top:4px"><strong>Program:</strong> ${esc(c.clientMaterials.schedule || '—')} · <strong>Servicii:</strong> ${esc(c.clientMaterials.servicesText || '—')} · <strong>Link poze/Note:</strong> ${esc(c.clientMaterials.notes || '—')}</div>` : ''}
+        ${(c.upsellRequests && c.upsellRequests.length) ? `<div style="font-size:12.5px;margin-top:6px;color:var(--success)"><strong>💰 Cereri Upsell din Portal:</strong> ${c.upsellRequests.map(u => esc(u.serviceName)).join(', ')}</div>` : ''}
+      </div>` : ''}
 
       <div class="cli-grid-two">
         <div class="cli-panel">
@@ -797,6 +806,11 @@ document.addEventListener('DOMContentLoaded', () => {
     `;
 
     // Evenimente fișă client
+    document.getElementById('btnCopyPortalLink')?.addEventListener('click', async () => {
+      const url = `${location.origin}/portal/${c.portalToken}`;
+      try { await navigator.clipboard.writeText(url); } catch {}
+      toast(`Link Portal Client copiat: ${url}`, 'success');
+    });
     document.getElementById('btnCliOpenBuilder')?.addEventListener('click', () => {
       window.AtelierBridge.loadEntityIntoBuilder(c);
       window.AtelierBridge.switchModule('builder');
@@ -935,11 +949,253 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // =========================================================================
+  // 4. RADAR LIVE VIZUALIZĂRI, RADAR UPSELL, POWER DIALER & FABRICA BATCH
+  // =========================================================================
+  async function loadLiveRadar() {
+    const sumEl = document.getElementById('liveRadarSummary');
+    const itemsEl = document.getElementById('liveRadarItems');
+    if (!sumEl || !itemsEl) return;
+    try {
+      const data = await apiJson('/api/sales/radar');
+      if (!data.hot || !data.hot.length) {
+        sumEl.textContent = `${data.totalOffers || 0} oferte generate · Monitorizare activă: când un prospect deschide oferta, apare aici instant.`;
+        itemsEl.innerHTML = '';
+        return;
+      }
+      sumEl.innerHTML = `<strong>${data.totalViews}</strong> vizualizări totale · <strong>${data.totalAccepted}</strong> acceptate online — sună prospecții calzi în primele 5 minute:`;
+      itemsEl.innerHTML = data.hot.slice(0, 6).map(o => {
+        const digits = String(o.telefon || '').replace(/\D/g, '');
+        const waNum = digits.startsWith('0') ? '4' + digits : digits;
+        const when = o.lastViewedAt ? new Date(o.lastViewedAt).toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' }) : '';
+        return `
+          <div class="radar-chip ${o.accepted ? 'accepted' : ''}">
+            <div>
+              <strong>${o.accepted ? '✓ ACCEPTAT: ' : '🔥 '}${esc(o.numeFirma)}</strong>
+              <span style="color:var(--muted);margin-left:6px">${o.views || 1}× viz.${o.demoClicks ? ` · ${o.demoClicks}× demo` : ''}${when ? ` · ${when}` : ''}</span>
+            </div>
+            ${digits.length >= 9 ? `<a href="tel:${esc(digits)}">Sună ACUM</a>` : ''}
+            ${waNum.length >= 10 ? `<a class="sec" href="https://wa.me/${esc(waNum)}?text=${encodeURIComponent(`Bună ziua! Am văzut că ați analizat propunerea pentru ${o.numeFirma}. Aveți 2 minute să vedem ce ar merita ajustat?`)}" target="_blank" rel="noopener">WA</a>` : ''}
+            <a class="sec" href="${esc(o.offerUrl)}" target="_blank" rel="noopener">Ofertă</a>
+          </div>
+        `;
+      }).join('');
+    } catch {}
+  }
+
+  async function loadUpsellRadar() {
+    const sumEl = document.getElementById('upsellRadarSummary');
+    const itemsEl = document.getElementById('upsellRadarItems');
+    if (!sumEl || !itemsEl) return;
+    try {
+      const data = await apiJson('/api/clients/upsell-radar');
+      if (!data.opportunities || !data.opportunities.length) {
+        sumEl.textContent = 'Toți clienții activi au acoperire optimă sau nu există clienți activi încă.';
+        itemsEl.innerHTML = '';
+        return;
+      }
+      sumEl.innerHTML = `Potențial imediat din portofoliul actual: <strong>+${data.untappedMrr.toLocaleString('ro-RO')} LEI/lună MRR</strong> și <strong>+${data.untappedOneTime.toLocaleString('ro-RO')} LEI unic</strong>`;
+      itemsEl.innerHTML = data.opportunities.slice(0, 6).map(op => `
+        <div class="radar-chip">
+          <div><strong>${esc(op.numeFirma)}</strong> · ${esc(op.label)} (<strong>+${op.valueLei.toLocaleString('ro-RO')} LEI ${op.unit}</strong>)</div>
+          <button type="button" data-focus-cli="${esc(op.clientId)}">Deschide →</button>
+        </div>
+      `).join('');
+      itemsEl.querySelectorAll('[data-focus-cli]').forEach(b => {
+        b.addEventListener('click', () => {
+          selectedClientId = b.dataset.focusCli;
+          renderClientsView();
+        });
+      });
+    } catch {}
+  }
+
+  // POWER DIALER — "BANII DE AZI"
+  let dialerQueue = [];
+  let dialerIndex = 0;
+
+  function buildDialerQueue() {
+    const leads = window.AtelierBridge ? window.AtelierBridge.getLeads() : [];
+    const todayIso = new Date().toISOString().slice(0, 10);
+    return leads
+      .filter(l => l.statusLead !== 'Client' && l.statusLead !== 'Refuzat')
+      .map(l => {
+        let rank = Number(l.winScore) || 60;
+        if (l.offerViews > 0) rank += 40;
+        if (l.nextFollowUp && l.nextFollowUp <= todayIso) rank += 25;
+        if (l.statusLead === 'Interesat') rank += 20;
+        return { ...l, _rank: rank };
+      })
+      .sort((a, b) => b._rank - a._rank);
+  }
+
+  function renderDialerCard() {
+    const body = document.getElementById('powerDialerBody');
+    const counter = document.getElementById('powerDialerCounter');
+    if (!body) return;
+    if (!dialerQueue.length || dialerIndex >= dialerQueue.length) {
+      if (counter) counter.textContent = 'Coadă finalizată';
+      body.innerHTML = '<div class="empty-state"><p>Toți prospecții din coada de azi au fost procesați! Excelent ritm.</p></div>';
+      return;
+    }
+    const l = dialerQueue[dialerIndex];
+    if (counter) counter.textContent = `Prospect ${dialerIndex + 1} din ${dialerQueue.length} · Scor ${l.winScore || 70}% · Estimat ${(Number(l.estimatedOneTime) || 1900).toLocaleString('ro-RO')} LEI`;
+    const digits = String(l.telefon || '').replace(/\D/g, '');
+    const waNum = digits.startsWith('0') ? '4' + digits : digits;
+    const absOffer = l.offerUrl ? `${location.origin}${l.offerUrl}` : '';
+    const absDemo = l.demoUrl ? `${location.origin}${l.demoUrl}` : '';
+    const waMsg = `Bună ziua! Sunt de la Atelier Web. Am pregătit o propunere personalizată pentru ${l.numeFirma} (${l.localitate || l.judet})${absDemo ? '\n• Demo site: ' + absDemo : ''}${absOffer ? '\n• Propunere interactivă: ' + absOffer : ''}\nVă pot suna 3 minute azi?`;
+    const script = `[0–15s] „Bună ziua! Nu sun să vând la rece — am pregătit deja o schiță și un diagnostic scurt pentru ${l.numeFirma}. Pe ce număr de WhatsApp vi le pot trimite ca să le vedeți 2 minute?”\n[15–45s] „Am estimat pachetul ${l.recommendedPackage || 'Start Local'} (${(Number(l.estimatedOneTime) || 1900).toLocaleString('ro-RO')} LEI). ${l.offerViews ? 'Am văzut că ați deschis deja propunerea — ce vi s-a părut cel mai util?' : 'Vă trimit acum link-ul direct cu calculatorul de recuperare a investiției.'}”`;
+
+    body.innerHTML = `
+      <div class="dialer-card">
+        <div class="dialer-top">
+          <div>
+            <span class="micro-eyebrow">${esc(l.judet)} · ${esc(l.localitate || '')} · ${esc(l.domeniu || '')} ${l.offerViews ? '· 🔥 A DESCHIS OFERTA!' : ''}</span>
+            <h3>${esc(l.numeFirma)}</h3>
+            <div class="small-note">${esc(l.adresa || '')} · Pachet: <strong>${esc(l.recommendedPackage || 'Start Local')}</strong></div>
+          </div>
+          <div style="text-align:right">
+            <a class="dialer-phone" href="tel:${esc(digits)}">${esc(l.telefon || 'Fără telefon')}</a>
+            <div style="margin-top:8px;display:flex;gap:6px;justify-content:flex-end">
+              ${l.offerUrl ? `<a class="btn btn-secondary btn-sm" href="${esc(l.offerUrl)}" target="_blank">↗ Ofertă</a>` : `<button type="button" class="btn btn-secondary btn-sm" id="dialerMakePitch">Generează Ofertă</button>`}
+              ${l.demoUrl ? `<a class="btn btn-ghost btn-sm" href="${esc(l.demoUrl)}" target="_blank">↗ Demo</a>` : ''}
+            </div>
+          </div>
+        </div>
+        <div class="dialer-script-box">${esc(script)}</div>
+        <div class="dialer-actions-grid">
+          <button type="button" class="btn btn-ghost" id="dialerNoAnswer">Nu răspunde (+2 zile)</button>
+          <button type="button" class="btn btn-secondary" id="dialerSentWa">Trimite WA (+2 zile)</button>
+          <button type="button" class="btn btn-primary" id="dialerInterested">Interesat (Mâine)</button>
+          <button type="button" class="btn btn-outline-win" id="dialerWon">✓ Vândut → Client</button>
+        </div>
+      </div>
+    `;
+
+    const plusDaysIso = (d) => new Date(Date.now() + d * 86400000).toISOString().slice(0, 10);
+    const patchAndNext = async (patch, msg) => {
+      try {
+        await apiJson(`/api/leads/${encodeURIComponent(l.id)}`, { method: 'PATCH', body: JSON.stringify(patch) });
+        toast(msg, 'success');
+      } catch {}
+      dialerIndex++;
+      renderDialerCard();
+      if (window.AtelierBridge) window.AtelierBridge.loadLeads();
+    };
+
+    document.getElementById('dialerMakePitch')?.addEventListener('click', () => {
+      document.getElementById('powerDialerModal')?.classList.add('hidden');
+      window.dispatchEvent(new CustomEvent('atelier:open-pitch', { detail: { lead: l } }));
+    });
+    document.getElementById('dialerNoAnswer')?.addEventListener('click', () => {
+      patchAndNext({ statusLead: 'Follow-up', nextFollowUp: plusDaysIso(2) }, 'Reprogramat peste 2 zile.');
+    });
+    document.getElementById('dialerSentWa')?.addEventListener('click', () => {
+      if (waNum.length >= 10) window.open(`https://wa.me/${waNum}?text=${encodeURIComponent(waMsg)}`, '_blank', 'noopener');
+      patchAndNext({ statusLead: 'Ofertă Trimisă', nextFollowUp: plusDaysIso(2) }, 'Marcat Ofertă Trimisă + Follow-up peste 2 zile.');
+    });
+    document.getElementById('dialerInterested')?.addEventListener('click', () => {
+      patchAndNext({ statusLead: 'Interesat', nextFollowUp: plusDaysIso(1) }, 'Marcat Interesat — reminder mâine.');
+    });
+    document.getElementById('dialerWon')?.addEventListener('click', async () => {
+      try {
+        await apiJson(`/api/leads/${encodeURIComponent(l.id)}/convert`, { method: 'POST', body: JSON.stringify({}) });
+        toast(`🎉 ${l.numeFirma} convertit în Client Activ cu Portal privat!`, 'success');
+        await loadClients();
+        if (window.AtelierBridge) await window.AtelierBridge.loadLeads();
+      } catch (err) { toast(err.message, 'error'); }
+      dialerIndex++;
+      renderDialerCard();
+    });
+  }
+
+  // FABRICA DE OFERTARE — SPRINT BATCH (5 FIRME ÎN 1 CLICK)
+  async function runBatchPitchSprint() {
+    const modal = document.getElementById('batchSprintModal');
+    const body = document.getElementById('batchSprintBody');
+    if (!modal || !body) return;
+    const leads = window.AtelierBridge ? window.AtelierBridge.getLeads() : [];
+    const targets = leads
+      .filter(l => l.statusLead !== 'Client' && l.statusLead !== 'Refuzat' && !l.offerUrl)
+      .sort((a, b) => (Number(b.winScore) || 0) - (Number(a.winScore) || 0))
+      .slice(0, 5);
+
+    if (!targets.length) {
+      return toast('Toți prospecții activi au deja oferte generate!', 'info');
+    }
+
+    modal.classList.remove('hidden');
+    body.innerHTML = `<div class="empty-state"><p>Se generează automat <strong>${targets.length} Site-uri Demo + ${targets.length} Oferte Interactive cu Calculator ROI &amp; Semnare Online</strong>...</p></div>`;
+
+    const generated = [];
+    for (const lead of targets) {
+      try {
+        let demoUrl = lead.demoUrl || '';
+        if (window.AtelierBridge) {
+          const pub = await window.AtelierBridge.publishDemoForLead(lead, { themeId: 'editorial-minimalist' });
+          if (pub && pub.publishedUrl) demoUrl = pub.publishedUrl;
+        }
+        const res = await apiJson('/api/sales/generate-offer', {
+          method: 'POST',
+          body: JSON.stringify({ lead, demoUrl, agency: getAgencyProfile() })
+        });
+        generated.push({ lead, res });
+      } catch {}
+    }
+
+    if (window.AtelierBridge) await window.AtelierBridge.loadLeads();
+    loadLiveRadar();
+
+    body.innerHTML = `
+      <p class="small-note" style="margin-bottom:12px">Gata! <strong>${generated.length} pachete personalizate</strong> sunt live și monitorizate de Radarul de Vizualizări. Apasă pe rând <strong>Trimite WA</strong> ca să le expediezi în 60 de secunde:</p>
+      ${generated.map(({ lead, res }, idx) => `
+        <div class="batch-row" id="batchRow_${idx}">
+          <div>
+            <strong>${idx + 1}. ${esc(lead.numeFirma)}</strong>
+            <div class="small-note">${esc(lead.localitate || lead.judet)} · ${esc(res.diagnosis?.recommendedPackage || '')} · <strong>${(res.diagnosis?.estimatedOneTime || 1900).toLocaleString('ro-RO')} LEI</strong></div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <a class="btn btn-secondary btn-sm" href="${esc(res.offerUrl)}" target="_blank">↗ Ofertă</a>
+            ${res.demoAbsUrl ? `<a class="btn btn-ghost btn-sm" href="${esc(res.demoAbsUrl)}" target="_blank">↗ Demo</a>` : ''}
+            ${res.outreach?.whatsappLink ? `<a class="btn btn-primary btn-sm" data-batch-sent="${idx}" data-batch-lead="${esc(lead.id)}" href="${esc(res.outreach.whatsappLink)}" target="_blank" rel="noopener">Trimite WA #${idx + 1} →</a>` : ''}
+          </div>
+        </div>
+      `).join('')}
+    `;
+
+    body.querySelectorAll('[data-batch-sent]').forEach(a => {
+      a.addEventListener('click', () => {
+        document.getElementById(`batchRow_${a.dataset.batchSent}`)?.classList.add('sent');
+        apiJson(`/api/leads/${encodeURIComponent(a.dataset.batchLead)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ statusLead: 'Ofertă Trimisă' })
+        }).catch(() => {});
+      });
+    });
+  }
+
+  document.getElementById('btnOpenPowerDialer')?.addEventListener('click', () => {
+    dialerQueue = buildDialerQueue();
+    dialerIndex = 0;
+    renderDialerCard();
+    document.getElementById('powerDialerModal')?.classList.remove('hidden');
+  });
+  document.getElementById('btnBatchPitchSprint')?.addEventListener('click', runBatchPitchSprint);
+  document.getElementById('powerDialerModal')?.addEventListener('click', (e) => {
+    if (e.target.id === 'powerDialerModal') e.target.classList.add('hidden');
+  });
+  document.getElementById('batchSprintModal')?.addEventListener('click', (e) => {
+    if (e.target.id === 'batchSprintModal') e.target.classList.add('hidden');
+  });
+
   // Inițializare Split Mode & module noi
   bindPitchEvents();
   bindClientsEvents();
   loadSalesCatalog();
-  loadClients();
+  loadClients().then(loadUpsellRadar);
+  loadLiveRadar();
+  setInterval(loadLiveRadar, 25000);
   // Pornim pe 01 / VÂNZARE (Pipeline & Lead-uri) pentru un flux comercial imediat
   setSplitMode('vanzare', true);
 });
