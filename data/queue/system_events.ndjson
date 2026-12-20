@@ -1,0 +1,2 @@
+{"at":"2026-12-20T06:14:12.480Z","type":"SHRINK_GUARD_BACKUP","file":"clients.json","prevSize":2414,"newSize":2}
+{"at":"2026-12-20T06:14:24.397Z","type":"DAILY_CRON_SWEEP","retryRes":{"processed":0,"remaining":1,"dlqMoved":0},"ofertaVieCount":0,"slaEscalationsCount":0,"churnAlertsCount":0,"mrrAtRisk":0}

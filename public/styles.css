@@ -1305,6 +1305,103 @@ textarea { resize: vertical; }
   margin-top: 14px;
 }
 
+/* ====== GUVERNANȚĂ, RBAC & ASISTENT INTERN AI READ-ONLY ====== */
+.role-badge {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  padding: 2px 8px;
+  border: 1px solid var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+  letter-spacing: 0.08em;
+}
+.role-badge.role-emp { background: var(--soft); color: var(--ink); }
+
+.gov-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--hair);
+  background: var(--soft);
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+.proof-card {
+  border: 1px solid var(--hair);
+  background: var(--soft);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.gov-health-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.gov-health-grid > div {
+  border: 1px solid var(--hair);
+  background: var(--soft);
+  padding: 9px 11px;
+}
+.gov-health-grid span { display: block; font-size: 10.5px; color: var(--muted); text-transform: uppercase; }
+.gov-health-grid strong { font-size: 12.5px; }
+
+.team-ai-drawer {
+  position: fixed;
+  right: 20px;
+  bottom: 40px;
+  width: min(400px, calc(100vw - 24px));
+  height: min(560px, calc(100vh - 80px));
+  background: var(--paper);
+  border: 1px solid var(--ink);
+  box-shadow: 0 24px 60px rgba(20, 20, 20, 0.22);
+  display: flex;
+  flex-direction: column;
+  z-index: 1500;
+}
+.ai-drawer-head {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--ink);
+  background: var(--soft);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.ai-drawer-head strong { font-family: var(--font-display); font-size: 17px; letter-spacing: 0.12em; }
+.ai-quick-chips {
+  display: flex;
+  gap: 5px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--hair);
+  overflow-x: auto;
+  flex-shrink: 0;
+}
+.ai-quick-chips button {
+  padding: 4px 8px;
+  border: 1px solid var(--hair);
+  background: var(--soft);
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ai-quick-chips button:hover { border-color: var(--ink); }
+.ai-feed {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ai-msg { padding: 10px 12px; border: 1px solid var(--hair); font-size: 12.5px; line-height: 1.5; }
+.ai-user { background: var(--ink); color: var(--paper); align-self: flex-end; max-width: 88%; }
+.ai-bot { background: var(--soft); color: var(--ink); align-self: flex-start; max-width: 94%; }
+.ai-sources { margin-top: 6px; padding-top: 5px; border-top: 1px solid var(--hair); font-size: 11px; color: var(--muted); }
+.ai-form { display: flex; gap: 6px; padding: 10px 12px; border-top: 1px solid var(--hair); background: var(--paper); }
+
 /* ====== PROSPECTARE NAȚIONALĂ & EDITOR POZIȚIE SECȚIUNI ====== */
 .prospect-form-grid {
   display: grid;

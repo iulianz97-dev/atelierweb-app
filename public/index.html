@@ -93,6 +93,10 @@
         <button type="button" class="module-btn" data-module="compliance" role="tab" aria-selected="false">
           <span>Conformitate &amp; Cyber 10/10</span>
         </button>
+        <button type="button" class="module-btn" data-module="governance" role="tab" aria-selected="false">
+          <span>Guvernanță, SLA &amp; KPI</span>
+          <span class="mini-tag">SYS</span>
+        </button>
       </nav>
 
       <div class="rail-footer">
@@ -107,8 +111,10 @@
     <div class="app-main-col">
       <!-- Bară superioară minimalistă -->
       <header class="app-topbar">
-        <div class="topbar-context">
+        <div class="topbar-context" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
           <span class="pillar-context-label" id="activePillarHeading">01 / VÂNZARE — PIPELINE &amp; OFERTARE</span>
+          <span class="role-badge" id="studioRoleBadge">ROL: ADMIN</span>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnOpenTeamAi" title="Asistent intern Read-Only peste procedurile data/knowledge/">Asistent AI Echipă</button>
         </div>
 
         <div class="topbar-actions" id="builderTopActions">
@@ -1040,6 +1046,82 @@
             <div id="catalogGrid" class="catalog-grid"></div>
           </div>
         </div>
+        <!-- ============================================================ -->
+        <!-- GESTIONARE 6: GUVERNANȚĂ, SLA, CHURN, DOVEZI & KNOWLEDGE SOP -->
+        <!-- ============================================================ -->
+        <div class="module-view" id="view-governance">
+          <div class="full-workspace" id="govContentArea">
+            <div class="editorial-header">
+              <div>
+                <span class="micro-eyebrow">02 / GESTIONARE · SISTEME INTEGRATE &amp; REZILIENȚĂ</span>
+                <h1>GUVERNANȚĂ, SCUT SLA, CHURN &amp; KPI EXECUTIVE</h1>
+                <p class="header-sub">Tablou complet pentru Anti-Fricțiune la Semnare (<code>SIGNED_UNPAID → PAID_ONBOARDING</code>), Scut SLA, Radar de Churn, Oferta Vie &amp; Frigider (30/60/90z), Fabrica de Dovezi, Baza de Cunoștințe SOP și sănătatea infrastructurii.</p>
+              </div>
+              <div class="header-actions">
+                <button type="button" class="btn btn-primary" id="btnRunDailySweep" data-admin-only="1">⚡ Rulează Sweep Zilnic (Oferta Vie + SLA + Retry)</button>
+              </div>
+            </div>
+
+            <div class="kpi-strip">
+              <div class="kpi-card"><span class="kpi-label">OFERTE INTENȚIE MARE</span><strong class="kpi-val" id="govKpiIntent">0</strong></div>
+              <div class="kpi-card"><span class="kpi-label">RATĂ ACCEPT → PLĂTIT</span><strong class="kpi-val" id="govKpiAcceptPaid">0%</strong></div>
+              <div class="kpi-card"><span class="kpi-label">PROIECTE BLOCATE (CLIENT-WAIT)</span><strong class="kpi-val" id="govKpiBlocked">0</strong></div>
+              <div class="kpi-card"><span class="kpi-label">MRR LA RISC (RADAR CHURN)</span><strong class="kpi-val" id="govKpiChurn">0 LEI</strong></div>
+            </div>
+
+            <div class="suite-two-col">
+              <div class="card-block">
+                <div class="block-head"><h3>Scut de Livrare &amp; SLA / Confirmări Plată</h3></div>
+                <div id="govSlaList"></div>
+              </div>
+              <div class="card-block">
+                <div class="block-head"><h3>Radar de Churn &amp; Salvare MRR</h3></div>
+                <div id="govChurnList"></div>
+              </div>
+            </div>
+
+            <div class="card-block">
+              <div class="block-head"><h3>Oferta Vie (&gt;14z) &amp; Reactivare „Frigider” (30 / 60 / 90 zile)</h3></div>
+              <div id="govOfertaVieBox"></div>
+            </div>
+
+            <div class="card-block">
+              <div class="block-head"><h3>Fabrica de Dovezi (Studii de Caz Anonimizate pentru Vânzări)</h3></div>
+              <div id="govProofCards" class="autos-catalog-grid"></div>
+            </div>
+
+            <div class="card-block">
+              <div class="block-head"><h3>Cele 5 Lanțuri High-Ticket pentru Clienți (Vândute ca MRR)</h3></div>
+              <div id="govHighTicketList" class="autos-catalog-grid"></div>
+            </div>
+
+            <div class="suite-two-col" data-admin-only="1">
+              <div class="card-block">
+                <div class="block-head"><h3>Baza de Cunoștințe SOP (<code>data/knowledge/</code>)</h3></div>
+                <div id="govKnowledgeList" style="margin-bottom:14px"></div>
+                <form id="kbSaveForm">
+                  <div class="field-row">
+                    <div class="field"><label>Nume fișier (.md)</label><input type="text" id="kbFileName" required placeholder="ex: politica_garantie.md" /></div>
+                    <div class="field"><label>Titlu regulă</label><input type="text" id="kbTitle" required placeholder="Politică garanție & suport" /></div>
+                  </div>
+                  <div class="field-row">
+                    <div class="field"><label>Status</label><select id="kbStatus"><option value="active">active</option><option value="inactive">inactive</option></select></div>
+                    <div class="field"><label>Vizibil pentru</label><select id="kbRole"><option value="all">Toată echipa (Admin + Angajat)</option><option value="admin">Strict Admin</option></select></div>
+                  </div>
+                  <div class="field"><label>Conținut procedură (Markdown)</label><textarea id="kbBody" rows="4" required placeholder="Scrie pașii clari ai procedurii..."></textarea></div>
+                  <button type="submit" class="btn btn-primary btn-sm">Salvează Regulă SOP</button>
+                </form>
+              </div>
+
+              <div class="card-block">
+                <div class="block-head"><h3>Întrebări Fără Răspuns AI &amp; Sănătate Sistem</h3></div>
+                <div id="govHealthBox" style="margin-bottom:14px"></div>
+                <h4 style="font-family:var(--font-display);letter-spacing:0.12em;text-transform:uppercase;margin-bottom:8px">Jurnal Întrebări Fără Răspuns (<code>unanswered_questions.ndjson</code>)</h4>
+                <div id="govUnansweredList"></div>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
 
       <!-- Bară de stare minimalistă -->
@@ -1196,6 +1278,31 @@
     </div>
   </div>
 
+  <!-- Drawer Asistent Intern AI Read-Only (doar Echipă: Admin & Angajat) -->
+  <aside class="team-ai-drawer hidden" id="teamAiDrawer" aria-label="Asistent Intern AI Read-Only">
+    <div class="ai-drawer-head">
+      <div>
+        <span class="micro-eyebrow">STRICT READ-ONLY · CITARE SURSĂ</span>
+        <strong>ASISTENT INTERN ECHIPĂ</strong>
+      </div>
+      <button type="button" class="icon-close" id="btnCloseTeamAi" aria-label="Închide">&times;</button>
+    </div>
+    <div class="ai-quick-chips">
+      <button type="button" data-ai-quick="Cum răspund dacă clientul zice că are deja site?">Obiecție: are deja site</button>
+      <button type="button" data-ai-quick="Ce fac când clientul cere modificări pe WhatsApp în afara portalului?">Modificări WhatsApp</button>
+      <button type="button" data-ai-quick="Ce fac la apel nepreluat în Power Dialer?">Apel nepreluat</button>
+    </div>
+    <div class="ai-feed" id="teamAiFeed">
+      <div class="ai-msg ai-bot">
+        <div class="ai-msg-text">Întreabă-mă orice despre proceduri, pachete, obiecții sau stadiul unui client/lead. Citez strict fișierele active din <code>data/knowledge/</code> și nu pot modifica date.</div>
+      </div>
+    </div>
+    <form class="ai-form" id="teamAiForm">
+      <input type="text" id="teamAiInput" placeholder="Întreabă o regulă sau nume client..." autocomplete="off" />
+      <button type="submit" class="btn btn-primary btn-sm">Întreabă</button>
+    </form>
+  </aside>
+
   <!-- Notificări Toast -->
   <div class="toast-container" id="toastContainer"></div>
 
@@ -1205,5 +1312,6 @@
   <script src="app.js"></script>
   <script src="suite-extras.js"></script>
   <script src="sales-ops.js"></script>
+  <script src="governance.js"></script>
 </body>
 </html>

@@ -61,7 +61,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // 1. COMUTATOR SPLIT: 01 / VÂNZARE  vs  02 / GESTIONARE
   // =========================================================================
   const VANZARE_MODULES = new Set(['leads', 'prospect', 'pitch']);
-  const GESTIONARE_MODULES = new Set(['clients', 'builder', 'docs', 'catalog']);
+  const GESTIONARE_MODULES = new Set(['clients', 'builder', 'docs', 'catalog', 'governance']);
   const lastModuleByMode = { vanzare: 'leads', gestionare: 'clients' };
 
   function setSplitMode(mode, switchToDefaultModule = true) {
@@ -701,6 +701,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <p class="cli-subline">${esc(c.domeniu || 'Servicii')} · ${esc(c.localitate || c.judet || '')} · Tel: ${esc(c.telefon || '—')}</p>
         </div>
         <div class="cli-quick-btns">
+          ${c.paymentState === 'SIGNED_UNPAID' ? `<button type="button" class="btn btn-outline-win btn-sm" id="btnCliConfirmPayment">✓ Confirmă Plată &amp; Deblochează Portal</button>` : ''}
           ${c.portalToken ? `<a class="btn btn-primary btn-sm" href="/portal/${esc(c.portalToken)}" target="_blank" rel="noopener">↗ Portal Client</a>` : ''}
           ${c.portalToken ? `<button type="button" class="btn btn-secondary btn-sm" id="btnCopyPortalLink">Copiază Link Portal</button>` : ''}
           <button type="button" class="btn btn-secondary btn-sm" id="btnCliOpenBuilder">Constructor Site</button>
@@ -806,6 +807,13 @@ document.addEventListener('DOMContentLoaded', () => {
     `;
 
     // Evenimente fișă client
+    document.getElementById('btnCliConfirmPayment')?.addEventListener('click', async () => {
+      try {
+        await apiJson(`/api/clients/${encodeURIComponent(c.id)}/confirm-payment`, { method: 'POST', body: '{}' });
+        toast('Plată confirmată! Portalul clientului a fost deblocat complet și cronometrul SLA a pornit.', 'success');
+        await loadClients();
+      } catch (err) { toast(err.message, 'error'); }
+    });
     document.getElementById('btnCopyPortalLink')?.addEventListener('click', async () => {
       const url = `${location.origin}/portal/${c.portalToken}`;
       try { await navigator.clipboard.writeText(url); } catch {}

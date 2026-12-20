@@ -69,9 +69,14 @@ const prospector = requireOptional(['./lib/prospector', './prospector'], {
   NICHE_QUERIES: {},
   searchNationalBusinesses: async () => ({ queryLabel: 'România', totalFound: 0, results: [] })
 });
+const opsCore = requireOptional(['./lib/ops-core', './ops-core'], null);
+const lifecycle = requireOptional(['./lib/lifecycle-engine', './lifecycle-engine'], null);
+const teamAssistant = requireOptional(['./lib/team-assistant', './team-assistant'], null);
 
 const PORT = process.env.PORT || 3050;
 const STUDIO_PASSWORD = (process.env.STUDIO_PASSWORD || 'atelier2026').trim();
+const EMPLOYEE_PASSWORD = (process.env.EMPLOYEE_PASSWORD || 'echipa2026').trim();
+const CRON_SECRET = (process.env.CRON_SECRET || '').trim();
 const SESSION_SECRET = process.env.STUDIO_SECRET || crypto.createHash('sha256').update('aw_secret_' + STUDIO_PASSWORD).digest('hex');
 const SESSION_COOKIE = 'aw_studio_session';
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 14; // 14 zile
@@ -125,35 +130,44 @@ function parseCookies(req) {
   return map;
 }
 
-function createSessionToken() {
+function createSessionToken(role = 'admin') {
   const exp = Date.now() + SESSION_TTL_MS;
-  const payload = Buffer.from(JSON.stringify({ role: 'studio', exp })).toString('base64url');
+  const payload = Buffer.from(JSON.stringify({ role, exp })).toString('base64url');
   const sig = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
   return `${payload}.${sig}`;
 }
 
-function isStudioAuthenticated(req) {
+function getStudioSession(req) {
   const cookies = parseCookies(req);
   const token = cookies[SESSION_COOKIE];
-  if (!token || !token.includes('.')) return false;
+  if (!token || !token.includes('.')) return null;
   const [payload, sig] = token.split('.');
   const expected = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
   const a = Buffer.from(sig);
   const b = Buffer.from(expected);
-  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return false;
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
   try {
     const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
-    return Boolean(data && data.role === 'studio' && data.exp && Date.now() < data.exp);
+    if (data && (data.role === 'studio' || data.role === 'admin' || data.role === 'angajat') && data.exp && Date.now() < data.exp) {
+      return { role: data.role === 'angajat' ? 'angajat' : 'admin', exp: data.exp };
+    }
+    return null;
   } catch {
-    return false;
+    return null;
   }
 }
 
-function verifyPasswordSafe(input) {
+function isStudioAuthenticated(req) {
+  return Boolean(getStudioSession(req));
+}
+
+function verifyPasswordRole(input) {
   const a = Buffer.from(String(input || '').trim());
-  const b = Buffer.from(STUDIO_PASSWORD);
-  if (a.length !== b.length) return false;
-  return crypto.timingSafeEqual(a, b);
+  const adminBuf = Buffer.from(STUDIO_PASSWORD);
+  if (a.length === adminBuf.length && crypto.timingSafeEqual(a, adminBuf)) return 'admin';
+  const empBuf = Buffer.from(EMPLOYEE_PASSWORD);
+  if (EMPLOYEE_PASSWORD && a.length === empBuf.length && crypto.timingSafeEqual(a, empBuf)) return 'angajat';
+  return null;
 }
 
 function renderStudioLoginPage() {
@@ -315,7 +329,21 @@ function readJsonSafe(filePath, fallback = []) {
 }
 
 function writeJsonSafe(filePath, data) {
-  fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf8');
+  if (opsCore && opsCore.writeJsonAtomic) {
+    opsCore.writeJsonAtomic(filePath, data, { guardShrink: true });
+  } else {
+    fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf8');
+  }
+}
+
+function notifyWithRetry(payload, { bypassQuietHours = false } = {}) {
+  if (!bypassQuietHours && opsCore && opsCore.isQuietHours()) {
+    opsCore.enqueueRetry('notify', payload, 'Quiet Hours (20:30–08:30) — programat pentru dimineață');
+    return;
+  }
+  leadNotifier.notifyNewLead(payload).catch(err => {
+    if (opsCore) opsCore.enqueueRetry('notify', payload, err.message);
+  });
 }
 
 function sendJson(res, status, data, extraHeaders = {}, req = null) {
@@ -626,23 +654,31 @@ const server = http.createServer(async (req, res) => {
 
   // Portal privat auto-servire client (/portal/<token>)
   if (pathname.startsWith('/portal/') && req.method === 'GET') {
-    const token = pathname.replace(/^\/portal\//, '').replace(/\/.*$/, '').trim();
+    const rawTok = pathname.replace(/^\/portal\//, '').replace(/\/.*$/, '').trim();
+    const token = opsCore ? opsCore.sanitizeToken(rawTok) : rawTok;
     const clients = readJsonSafe(CLIENTS_FILE, []);
     const client = clients.find(c => c.portalToken && c.portalToken === token);
     if (!client) {
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
       return res.end('Portalul nu a fost găsit sau link-ul a expirat.');
     }
-    const html = growthWeapons.renderClientPortalHtml(client, salesEngine.SERVICE_CATALOG);
+    const flags = opsCore ? opsCore.getFeatureFlags() : {};
+    const sla = lifecycle ? lifecycle.evaluateClientSla(client) : null;
+    const contracts = opsCore ? opsCore.listContractSnapshots(client.id) : [];
+    const html = growthWeapons.renderClientPortalHtml(client, salesEngine.SERVICE_CATALOG, {}, {
+      paymentGateEnabled: Boolean(flags.ENABLE_PORTAL_PAYMENT_GATE),
+      sla,
+      contracts
+    });
     res.writeHead(200, { ...security.getSecurityHeaders(req), 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
     return res.end(html);
   }
 
-  // Telemetrie LIVE vizualizare ofertă (Radar Fierbinte)
+  // Telemetrie LIVE vizualizare ofertă (Radarul de Tăcere + Scor Intenție + De-escaladare Scroll)
   if (pathname === '/api/public/offer-event' && req.method === 'POST') {
     try {
       const body = await readBody(req);
-      const slug = String(body.slug || '').trim();
+      const slug = opsCore ? opsCore.sanitizeSlug(body.slug) : String(body.slug || '').trim();
       const ev = String(body.event || 'open').trim();
       if (!slug) return sendJson(res, 200, { ok: true });
 
@@ -651,36 +687,42 @@ const server = http.createServer(async (req, res) => {
       const now = new Date().toISOString();
       if (idx >= 0) {
         const o = offers[idx];
-        const prevViewedAt = o.lastViewedAt ? new Date(o.lastViewedAt).getTime() : 0;
-        if (ev === 'open') o.views = (Number(o.views) || 0) + 1;
-        if (ev === 'demo_click') o.demoClicks = (Number(o.demoClicks) || 0) + 1;
-        if (ev === 'engaged_25s') o.engaged = true;
-        o.lastEvent = ev;
-        o.lastViewedAt = now;
+        const flags = opsCore ? opsCore.getFeatureFlags() : {};
+        const evalRes = lifecycle
+          ? lifecycle.evaluateOfferTelemetry(o, {
+            event: ev,
+            meta: body.meta || {},
+            ip: clientIp,
+            userAgent: req.headers['user-agent'] || '',
+            filterBots: Boolean(flags.ENABLE_BOT_RADAR_FILTER)
+          })
+          : { isBot: false, shouldAlert: ev === 'open', intentScore: 50, surgicalHint: '' };
+
         writeJsonSafe(OFFERS_FILE, offers);
 
-        // Actualizează și lead-ul în CRM cu semnalul de deschidere live
-        if (o.leadId) {
+        if (!evalRes.isBot && o.leadId) {
           const leads = readJsonSafe(LEADS_FILE, []);
           const lIdx = leads.findIndex(l => l.id === o.leadId);
           if (lIdx >= 0) {
             leads[lIdx].offerViews = o.views || 1;
             leads[lIdx].lastViewedAt = now;
+            leads[lIdx].intentScore = evalRes.intentScore || 0;
+            leads[lIdx].surgicalHint = evalRes.surgicalHint || '';
             if (ev === 'demo_click') leads[lIdx].demoClicks = (Number(leads[lIdx].demoClicks) || 0) + 1;
-            if ((leads[lIdx].winScore || 65) < 92) leads[lIdx].winScore = Math.min(98, (leads[lIdx].winScore || 70) + 12);
+            if ((leads[lIdx].winScore || 65) < 92) leads[lIdx].winScore = Math.min(98, (leads[lIdx].winScore || 70) + 10);
             writeJsonSafe(LEADS_FILE, leads);
           }
         }
 
-        // Notificare instant pe telefon dacă nu am alertat deja în ultimele 15 min
-        if (ev === 'open' && Date.now() - prevViewedAt > 15 * 60 * 1000) {
-          leadNotifier.notifyNewLead({
-            numeFirma: `🔥 RADAR LIVE: ${o.numeFirma} CITEȘTE OFERTA ACUM!`,
-            persoanaContact: `Deschidere #${o.views || 1} — sună-i în următoarele 5 min`,
-            telefon: '',
+        if (evalRes.shouldAlert) {
+          notifyWithRetry({
+            numeFirma: `🔥 INTENȚIE REALĂ (${evalRes.intentScore}%): ${o.numeFirma}`,
+            persoanaContact: evalRes.surgicalHint || `Eveniment ${ev} — sună acum`,
+            telefon: o.telefon || '',
             note: `Ofertă: ${o.offerUrl}`
-          }).catch(() => {});
+          });
         }
+        return sendJson(res, 200, { ok: true, isBot: evalRes.isBot, intentScore: evalRes.intentScore, state: evalRes.state });
       }
       return sendJson(res, 200, { ok: true });
     } catch {
@@ -688,13 +730,13 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  // Acceptare 1-Click Direct pe Pagina de Ofertă -> Client Activ + Portal Automat
+  // Acceptare 1-Click Direct pe Pagina de Ofertă -> Snapshot Imutabil SHA-256 + SIGNED_UNPAID + Portal
   if (pathname === '/api/public/offer-accept' && req.method === 'POST') {
     const accRl = security.checkRateLimit('offer_accept', clientIp, 10, 15 * 60 * 1000);
     if (!accRl.allowed) return sendJson(res, 429, { success: false, error: 'Prea multe cereri.' });
     try {
       const body = await readBody(req);
-      const slug = String(body.slug || '').trim();
+      const slug = opsCore ? opsCore.sanitizeSlug(body.slug) : String(body.slug || '').trim();
       const contactName = String(body.contactName || '').trim().slice(0, 100);
       const phone = String(body.phone || '').trim().slice(0, 30);
       const cui = String(body.cui || '').trim().slice(0, 32);
@@ -706,7 +748,6 @@ const server = http.createServer(async (req, res) => {
       const oIdx = offers.findIndex(o => o.slug === slug);
       const offer = oIdx >= 0 ? offers[oIdx] : null;
       const now = new Date().toISOString();
-      const receiptHash = crypto.createHash('sha256').update(`${slug}|${contactName}|${phone}|${now}`).digest('hex');
 
       const leads = readJsonSafe(LEADS_FILE, []);
       const lIdx = offer && offer.leadId ? leads.findIndex(l => l.id === offer.leadId) : -1;
@@ -714,6 +755,11 @@ const server = http.createServer(async (req, res) => {
 
       const clients = readJsonSafe(CLIENTS_FILE, []);
       let client = clients.find(c => (offer && offer.leadId && c.sourceLeadId === offer.leadId) || c.acceptedOfferSlug === slug);
+
+      // Idempotență la dublu-click: dacă a fost deja acceptat, returnăm același hash și portal fără duplicare
+      if (client && client.receiptHash) {
+        return sendJson(res, 200, { success: true, idempotent: true, receiptHash: client.receiptHash, portalUrl: `/portal/${client.portalToken}`, paymentState: client.paymentState || 'SIGNED_UNPAID' });
+      }
 
       const chosenServices = Array.isArray(body.services) && body.services.length
         ? body.services.map(s => ({
@@ -726,51 +772,65 @@ const server = http.createServer(async (req, res) => {
         }))
         : [];
 
+      const finalOneTime = body.oneTimeValue !== undefined ? (Number(body.oneTimeValue) || 0) : ((offer && offer.oneTime) || 0);
+      const finalMrr = body.mrrValue !== undefined ? (Number(body.mrrValue) || 0) : ((offer && offer.mrr) || 0);
       const plusDays = (d) => new Date(Date.now() + d * 86400000).toISOString().slice(0, 10);
-      if (!client) {
-        const portalToken = crypto.randomBytes(8).toString('hex');
-        client = {
-          id: 'cli_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
-          portalToken,
-          sourceLeadId: lead.id || '',
-          acceptedOfferSlug: slug,
-          receiptHash,
-          numeFirma: (offer && offer.numeFirma) || lead.numeFirma || contactName,
-          cui: cui || lead.cui || '',
-          domeniu: lead.domeniu || '',
-          judet: lead.judet || '',
-          localitate: lead.localitate || '',
-          adresa: lead.adresa || '',
-          telefon: phone || lead.telefon || '',
-          email: lead.email || '',
-          persoanaContact: contactName,
-          websiteUrl: lead.websiteUrl || '',
-          demoUrl: (offer && offer.demoUrl) || lead.demoUrl || '',
-          offerUrl: (offer && offer.offerUrl) || `/oferte/${slug}/index.html`,
-          statusClient: 'Onboarding',
-          pachet: lead.recommendedPackage || 'Ofertă Acceptată Online',
-          oneTimeValue: body.oneTimeValue !== undefined ? (Number(body.oneTimeValue) || 0) : ((offer && offer.oneTime) || 0),
-          mrrValue: body.mrrValue !== undefined ? (Number(body.mrrValue) || 0) : ((offer && offer.mrr) || 0),
-          services: chosenServices,
-          renewals: { domainExpiry: plusDays(365), sslExpiry: plusDays(90), hostingExpiry: plusDays(365), nextBillingDate: plusDays(30) },
-          checklist: { contractSemnat: true, avansIncasat: false, materialePrimite: false, sitePublicat: false, gdprAnpcVerificat: false, cyber10Activat: false, seoLocalSetat: false, automatizariTestate: false },
-          notes: `Acceptat online de ${contactName} (${phone}) · Cod ${receiptHash.slice(0, 12)}`,
-          activityLog: [{ at: now, text: `🎉 Ofertă acceptată online de ${contactName} (${Number(body.oneTimeValue) || 0} LEI + ${Number(body.mrrValue) || 0} LEI/lună)` }],
-          createdAt: now,
-          updatedAt: now
-        };
-        clients.unshift(client);
-      } else {
-        if (!client.portalToken) client.portalToken = crypto.randomBytes(8).toString('hex');
-        client.updatedAt = now;
-      }
+      const flags = opsCore ? opsCore.getFeatureFlags() : {};
+      const initialPayState = flags.ENABLE_PORTAL_PAYMENT_GATE ? 'SIGNED_UNPAID' : 'PAID_ONBOARDING';
+
+      const portalToken = crypto.randomBytes(8).toString('hex');
+      client = {
+        id: 'cli_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        portalToken,
+        sourceLeadId: lead.id || '',
+        acceptedOfferSlug: slug,
+        paymentState: initialPayState,
+        numeFirma: (offer && offer.numeFirma) || lead.numeFirma || contactName,
+        cui: cui || lead.cui || '',
+        domeniu: lead.domeniu || '',
+        judet: lead.judet || '',
+        localitate: lead.localitate || '',
+        adresa: lead.adresa || '',
+        telefon: phone || lead.telefon || '',
+        email: lead.email || '',
+        persoanaContact: contactName,
+        websiteUrl: lead.websiteUrl || '',
+        demoUrl: (offer && offer.demoUrl) || lead.demoUrl || '',
+        offerUrl: (offer && offer.offerUrl) || `/oferte/${slug}/index.html`,
+        statusClient: 'Onboarding',
+        pachet: lead.recommendedPackage || 'Ofertă Acceptată Online',
+        oneTimeValue: finalOneTime,
+        mrrValue: finalMrr,
+        services: chosenServices,
+        renewals: { domainExpiry: plusDays(365), sslExpiry: plusDays(90), hostingExpiry: plusDays(365), nextBillingDate: plusDays(30) },
+        checklist: { contractSemnat: true, avansIncasat: initialPayState === 'PAID_ONBOARDING', materialePrimite: false, sitePublicat: false, gdprAnpcVerificat: false, cyber10Activat: false, seoLocalSetat: false, automatizariTestate: false },
+        notes: `Acceptat online de ${contactName} (${phone})`,
+        activityLog: [],
+        createdAt: now,
+        updatedAt: now
+      };
+
+      const snap = opsCore && flags.ENABLE_IMMUTABLE_CONTRACTS
+        ? opsCore.saveImmutableContractSnapshot({
+          client, offer, contactName, phone, cui,
+          services: chosenServices, oneTimeValue: finalOneTime, mrrValue: finalMrr,
+          ip: clientIp, userAgent: req.headers['user-agent'] || '', type: 'CONTRACT_INITIAL'
+        })
+        : { sha256: crypto.createHash('sha256').update(`${slug}|${contactName}|${phone}|${now}`).digest('hex') };
+
+      client.receiptHash = snap.sha256;
+      client.notes = `Acceptat online de ${contactName} (${phone}) · SHA ${snap.sha256.slice(0, 12)} · ${initialPayState}`;
+      client.activityLog.unshift({ at: now, text: `🎉 Ofertă acceptată online (${finalOneTime} LEI + ${finalMrr} LEI/l) · Stare: ${initialPayState} · SHA ${snap.sha256.slice(0, 10)}` });
+
+      clients.unshift(client);
       writeJsonSafe(CLIENTS_FILE, clients);
 
       if (oIdx >= 0) {
         offers[oIdx].accepted = true;
+        offers[oIdx].salesState = initialPayState;
         offers[oIdx].acceptedAt = now;
         offers[oIdx].acceptedBy = contactName;
-        offers[oIdx].receiptHash = receiptHash;
+        offers[oIdx].receiptHash = snap.sha256;
         writeJsonSafe(OFFERS_FILE, offers);
       }
       if (lIdx >= 0) {
@@ -780,31 +840,35 @@ const server = http.createServer(async (req, res) => {
         writeJsonSafe(LEADS_FILE, leads);
       }
 
-      leadNotifier.notifyNewLead({
+      notifyWithRetry({
         numeFirma: `🎉 CONTRACT ACCEPTAT ONLINE: ${client.numeFirma}`,
-        persoanaContact: contactName,
+        persoanaContact: `${contactName} (${initialPayState})`,
         telefon: phone,
         cui,
         note: `Valoare: ${client.oneTimeValue} LEI + ${client.mrrValue} LEI/lună`
-      }).catch(() => {});
+      }, { bypassQuietHours: true });
 
       scheduleGitHubBackup(`Contract acceptat online: ${client.numeFirma}`);
-      return sendJson(res, 200, { success: true, receiptHash, portalUrl: `/portal/${client.portalToken}` });
+      return sendJson(res, 200, { success: true, receiptHash: snap.sha256, paymentState: initialPayState, portalUrl: `/portal/${client.portalToken}` });
     } catch (err) {
       return sendJson(res, 500, { success: false, error: err.message });
     }
   }
 
-  // Self-Service Portal: clientul trimite materiale & poze direct în fișa lui
+  // Self-Service Portal: clientul trimite materiale & poze direct în fișa lui (blocat în SIGNED_UNPAID)
   if (pathname.match(/^\/api\/public\/portal\/[^/]+\/materials$/) && req.method === 'POST') {
     try {
-      const token = pathname.split('/')[4];
+      const token = opsCore ? opsCore.sanitizeToken(pathname.split('/')[4]) : pathname.split('/')[4];
       const body = await readBody(req);
       const clients = readJsonSafe(CLIENTS_FILE, []);
       const idx = clients.findIndex(c => c.portalToken && c.portalToken === token);
       if (idx < 0) return sendJson(res, 404, { success: false, error: 'Portal invalid.' });
 
       const c = clients[idx];
+      const flags = opsCore ? opsCore.getFeatureFlags() : {};
+      if (flags.ENABLE_PORTAL_PAYMENT_GATE && c.paymentState === 'SIGNED_UNPAID') {
+        return sendJson(res, 402, { success: false, error: 'Portalul este în mod previzualizare până la confirmarea avansului de către echipă.' });
+      }
       const now = new Date().toISOString();
       c.clientMaterials = {
         cui: String(body.cui || '').trim().slice(0, 40),
@@ -815,7 +879,8 @@ const server = http.createServer(async (req, res) => {
       };
       if (c.clientMaterials.cui && !c.cui) c.cui = c.clientMaterials.cui;
       c.checklist = { ...(c.checklist || {}), materialePrimite: true };
-      c.activityLog = [{ at: now, text: `📥 Clientul a încărcat materiale din Portal (${c.clientMaterials.notes ? c.clientMaterials.notes.slice(0, 80) : 'servicii & program'})` }, ...(c.activityLog || [])].slice(0, 50);
+      c.portalUnreadChange = true;
+      c.activityLog = [{ at: now, text: `📥 PORTAL_ASSETS_COMPLETE: Clientul a încărcat materiale (${c.clientMaterials.notes ? c.clientMaterials.notes.slice(0, 80) : 'servicii & program'})` }, ...(c.activityLog || [])].slice(0, 50);
       c.updatedAt = now;
       writeJsonSafe(CLIENTS_FILE, clients);
       scheduleGitHubBackup(`Materiale primite în portal: ${c.numeFirma}`);
@@ -825,10 +890,34 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  // Self-Service Portal: clientul cere 1-click activarea unui serviciu nou (Upsell)
+  // Self-Service Portal: feedback & router recenzii Google (4-5* -> Google / 1-3* -> alertă internă Admin)
+  if (pathname.match(/^\/api\/public\/portal\/[^/]+\/feedback$/) && req.method === 'POST') {
+    try {
+      const token = opsCore ? opsCore.sanitizeToken(pathname.split('/')[4]) : pathname.split('/')[4];
+      const body = await readBody(req);
+      const stars = Math.max(1, Math.min(5, Number(body.stars) || 5));
+      const clients = readJsonSafe(CLIENTS_FILE, []);
+      const idx = clients.findIndex(c => c.portalToken && c.portalToken === token);
+      if (idx < 0) return sendJson(res, 404, { success: false, error: 'Portal invalid.' });
+      const c = clients[idx];
+      const now = new Date().toISOString();
+      c.lastRating = { stars, at: now };
+      c.activityLog = [{ at: now, text: stars >= 4 ? `⭐ Clientul a acordat ${stars}/5★ în portal (eligibil recenzie Google + referral)` : `⚠️ ALERTĂ FEEDBACK ${stars}/5★ din portal — contactați urgent clientul!` }, ...(c.activityLog || [])].slice(0, 50);
+      c.updatedAt = now;
+      writeJsonSafe(CLIENTS_FILE, clients);
+      if (stars <= 3) {
+        notifyWithRetry({ numeFirma: `⚠️ FEEDBACK ${stars}/5★: ${c.numeFirma}`, persoanaContact: 'Intervenție retenție', telefon: c.telefon || '' }, { bypassQuietHours: true });
+      }
+      return sendJson(res, 200, { success: true, stars });
+    } catch (err) {
+      return sendJson(res, 500, { success: false, error: err.message });
+    }
+  }
+
+  // Self-Service Portal: clientul cere 1-click activarea unui serviciu nou (Upsell -> Act Adițional SHA-256)
   if (pathname.match(/^\/api\/public\/portal\/[^/]+\/upsell$/) && req.method === 'POST') {
     try {
-      const token = pathname.split('/')[4];
+      const token = opsCore ? opsCore.sanitizeToken(pathname.split('/')[4]) : pathname.split('/')[4];
       const body = await readBody(req);
       const clients = readJsonSafe(CLIENTS_FILE, []);
       const idx = clients.findIndex(c => c.portalToken && c.portalToken === token);
@@ -837,17 +926,36 @@ const server = http.createServer(async (req, res) => {
       const c = clients[idx];
       const now = new Date().toISOString();
       const srvName = String(body.serviceName || body.serviceId || 'Serviciu nou').slice(0, 120);
-      c.upsellRequests = [{ at: now, serviceId: String(body.serviceId || ''), serviceName: srvName }, ...(c.upsellRequests || [])].slice(0, 20);
-      c.activityLog = [{ at: now, text: `💰 UPSELL CERUT DIN PORTAL: ${srvName}` }, ...(c.activityLog || [])].slice(0, 50);
+      const srvCatalog = (salesEngine.SERVICE_CATALOG || []).find(s => s.id === body.serviceId);
+      let addendumHash = '';
+      if (opsCore) {
+        const snap = opsCore.saveImmutableContractSnapshot({
+          client: c,
+          contactName: c.persoanaContact || c.numeFirma,
+          phone: c.telefon || '',
+          cui: c.cui || '',
+          services: srvCatalog ? [srvCatalog] : [{ id: String(body.serviceId || ''), name: srvName, oneTime: 0, mrr: 0 }],
+          oneTimeValue: srvCatalog ? srvCatalog.oneTime : 0,
+          mrrValue: srvCatalog ? srvCatalog.mrr : 0,
+          ip: clientIp,
+          userAgent: req.headers['user-agent'] || '',
+          type: 'ADDENDUM_UPSELL_PORTAL',
+          parentHash: c.receiptHash || null
+        });
+        addendumHash = snap.sha256;
+      }
+      c.upsellRequests = [{ at: now, serviceId: String(body.serviceId || ''), serviceName: srvName, classification: 'EXTINDERE_PLATITA', sha256: addendumHash }, ...(c.upsellRequests || [])].slice(0, 20);
+      c.portalUnreadChange = true;
+      c.activityLog = [{ at: now, text: `💰 UPSELL CERUT DIN PORTAL (Extindere plătită): ${srvName}${addendumHash ? ' · SHA ' + addendumHash.slice(0, 8) : ''}` }, ...(c.activityLog || [])].slice(0, 50);
       c.updatedAt = now;
       writeJsonSafe(CLIENTS_FILE, clients);
-      leadNotifier.notifyNewLead({
+      notifyWithRetry({
         numeFirma: `💰 CERERE UPSELL PORTAL: ${c.numeFirma}`,
         persoanaContact: srvName,
         telefon: c.telefon || ''
-      }).catch(() => {});
+      });
       scheduleGitHubBackup(`Cerere upsell: ${c.numeFirma} -> ${srvName}`);
-      return sendJson(res, 200, { success: true });
+      return sendJson(res, 200, { success: true, addendumHash });
     } catch (err) {
       return sendJson(res, 500, { success: false, error: err.message });
     }
@@ -864,14 +972,15 @@ const server = http.createServer(async (req, res) => {
     }
     try {
       const body = await readBody(req);
-      if (!verifyPasswordSafe(body.password)) {
+      const role = verifyPasswordRole(body.password);
+      if (!role) {
         return sendJson(res, 401, { success: false, error: 'Parolă incorectă.' }, {}, req);
       }
-      const token = createSessionToken();
+      const token = createSessionToken(role);
       const maxAge = Math.floor(SESSION_TTL_MS / 1000);
       const isHttps = req.headers['x-forwarded-proto'] === 'https';
       const cookie = `${SESSION_COOKIE}=${encodeURIComponent(token)}; HttpOnly; Path=/; Max-Age=${maxAge}; SameSite=Lax${isHttps ? '; Secure' : ''}`;
-      return sendJson(res, 200, { success: true }, { 'Set-Cookie': cookie }, req);
+      return sendJson(res, 200, { success: true, role }, { 'Set-Cookie': cookie }, req);
     } catch (err) {
       return sendJson(res, 400, { success: false, error: err.message }, {}, req);
     }
@@ -899,10 +1008,22 @@ const server = http.createServer(async (req, res) => {
     return serveStaticFile(res, resolvePublicOrRoot('index.html'), req, { allowSameOriginFrame: true });
   }
 
-  // ====== 3. API-URI INTERNE PROTEJATE (DOAR ECHIPA AUTENTIFICATÄ‚) ======
+  // ====== 3. API-URI INTERNE PROTEJATE (DOAR ECHIPA AUTENTIFICATĂ: ADMIN / ANGAJAT) ======
   const isProtectedApi = pathname.startsWith('/api/') || pathname === '/actualizeaza';
-  if (isProtectedApi && !isStudioAuthenticated(req)) {
-    return sendJson(res, 401, { success: false, error: 'Acces restricÈ›ionat. AutentificaÈ›i-vÄƒ Ã®n /studio.' });
+  const studioSession = getStudioSession(req);
+  const hasCronToken = Boolean(CRON_SECRET && req.headers['x-cron-secret'] === CRON_SECRET);
+  if (isProtectedApi && !studioSession && !(pathname === '/api/governance/daily-sweep' && hasCronToken)) {
+    return sendJson(res, 401, { success: false, error: 'Acces restricționat. Autentificați-vă în /studio.' });
+  }
+  const currentRole = studioSession ? studioSession.role : (hasCronToken ? 'admin' : 'angajat');
+
+  if (pathname === '/api/studio/me' && req.method === 'GET') {
+    return sendJson(res, 200, {
+      success: true,
+      role: currentRole,
+      isAdmin: currentRole === 'admin',
+      flags: opsCore ? opsCore.getFeatureFlags() : {}
+    });
   }
 
   if (pathname === '/api/sans-ai/font-bundle' && req.method === 'GET') {
@@ -1022,6 +1143,12 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req);
       if (!body.numeFirma || !String(body.numeFirma).trim()) return sendJson(res, 400, { error: 'Numele firmei este obligatoriu.' });
       const leads = readJsonSafe(LEADS_FILE, []);
+      if (lifecycle && !body.allowDuplicate) {
+        const dup = lifecycle.findDuplicateLead(leads, body);
+        if (dup.duplicate) {
+          return sendJson(res, 409, { success: false, duplicate: true, reason: dup.reason, error: `Lead duplicat detectat după ${dup.reason}: ${dup.match.numeFirma}.`, existing: dup.match });
+        }
+      }
       const baseEntry = {
         id: 'lead_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
         judet: String(body.judet || 'Vrancea').trim(),
@@ -1042,10 +1169,14 @@ const server = http.createServer(async (req, res) => {
         updatedAt: new Date().toISOString()
       };
       const diag = salesEngine.diagnoseLead(baseEntry);
+      const qInfo = lifecycle ? lifecycle.assessLeadQuarantine(baseEntry) : { quarantined: false, reasons: [] };
       const entry = {
         ...baseEntry,
+        quarantine: qInfo.quarantined,
+        quarantineReasons: qInfo.reasons,
+        manual_override: Boolean(body.manual_override),
         winScore: Number(body.winScore) || diag.score,
-        priority: body.priority || diag.priority,
+        priority: qInfo.quarantined ? 'Carantină' : (body.priority || diag.priority),
         recommendedPackage: body.recommendedPackage || diag.recommendedPackage,
         estimatedOneTime: Number(body.estimatedOneTime) || diag.estimatedOneTime,
         estimatedMrr: Number(body.estimatedMrr) || diag.estimatedMrr
@@ -1429,11 +1560,179 @@ const server = http.createServer(async (req, res) => {
   if (pathname === '/api/clients' && req.method === 'GET') {
     const clients = readJsonSafe(CLIENTS_FILE, []);
     let changed = false;
-    clients.forEach(c => {
+    const enriched = clients.map(c => {
       if (!c.portalToken) { c.portalToken = crypto.randomBytes(8).toString('hex'); changed = true; }
+      const sla = lifecycle ? lifecycle.evaluateClientSla(c) : null;
+      const semaphore = lifecycle ? lifecycle.computeBillingSemaphore(c) : null;
+      const arbiter = lifecycle ? lifecycle.decideNextClientMessage(c) : null;
+      const out = { ...c, sla, semaphore, arbiter };
+      // RBAC: Angajatul vede masa de lucru, fără sumele financiare sensibile / hash-uri de contract
+      if (currentRole === 'angajat') {
+        out.oneTimeValue = null;
+        out.mrrValue = null;
+        out.receiptHash = null;
+      }
+      return out;
     });
     if (changed) writeJsonSafe(CLIENTS_FILE, clients);
-    return sendJson(res, 200, { clients });
+    return sendJson(res, 200, { clients: enriched, role: currentRole });
+  }
+
+  // Confirmare plată (SIGNED_UNPAID -> PAID_ONBOARDING) & deblocare Portal Client (strict Admin)
+  if (pathname.match(/^\/api\/clients\/[^/]+\/confirm-payment$/) && req.method === 'POST') {
+    if (currentRole !== 'admin') return sendJson(res, 403, { success: false, error: 'Doar Adminul poate confirma încasarea și debloca portalul.' });
+    const id = pathname.split('/')[3];
+    const clients = readJsonSafe(CLIENTS_FILE, []);
+    const idx = clients.findIndex(c => c.id === id);
+    if (idx < 0) return sendJson(res, 404, { success: false, error: 'Client negăsit.' });
+    const now = new Date().toISOString();
+    clients[idx].paymentState = 'PAID_ONBOARDING';
+    clients[idx].paidAt = now;
+    clients[idx].checklist = { ...(clients[idx].checklist || {}), avansIncasat: true };
+    clients[idx].activityLog = [{ at: now, text: '✅ Plată avans confirmată (Admin) → Portal deblocat complet & cronometru SLA pornit.' }, ...(clients[idx].activityLog || [])].slice(0, 50);
+    clients[idx].updatedAt = now;
+    writeJsonSafe(CLIENTS_FILE, clients);
+
+    const offers = readJsonSafe(OFFERS_FILE, []);
+    const oIdx = offers.findIndex(o => o.slug === clients[idx].acceptedOfferSlug);
+    if (oIdx >= 0) {
+      offers[oIdx].salesState = 'PAID_ONBOARDING';
+      writeJsonSafe(OFFERS_FILE, offers);
+    }
+    scheduleGitHubBackup(`Plată confirmată: ${clients[idx].numeFirma}`);
+    return sendJson(res, 200, { success: true, client: clients[idx] });
+  }
+
+  // Act adițional incremental legat de hash-ul părinte SHA-256 (strict Admin)
+  if (pathname.match(/^\/api\/clients\/[^/]+\/addendum$/) && req.method === 'POST') {
+    if (currentRole !== 'admin') return sendJson(res, 403, { success: false, error: 'Doar Adminul poate emite acte adiționale.' });
+    try {
+      const id = pathname.split('/')[3];
+      const body = await readBody(req);
+      const clients = readJsonSafe(CLIENTS_FILE, []);
+      const idx = clients.findIndex(c => c.id === id);
+      if (idx < 0) return sendJson(res, 404, { success: false, error: 'Client negăsit.' });
+      const c = clients[idx];
+      const title = String(body.title || 'Modificare scope / serviciu adițional').trim().slice(0, 140);
+      const deltaOne = Number(body.oneTimeValue) || 0;
+      const deltaMrr = Number(body.mrrValue) || 0;
+      const snap = opsCore.saveImmutableContractSnapshot({
+        client: c,
+        contactName: c.persoanaContact || c.numeFirma,
+        phone: c.telefon || '',
+        cui: c.cui || '',
+        services: [{ id: 'addendum', name: title, oneTime: deltaOne, mrr: deltaMrr }],
+        oneTimeValue: deltaOne,
+        mrrValue: deltaMrr,
+        ip: clientIp,
+        userAgent: req.headers['user-agent'] || '',
+        type: 'ACT_ADITIONAL',
+        parentHash: c.receiptHash || null
+      });
+      const now = new Date().toISOString();
+      c.oneTimeValue = (Number(c.oneTimeValue) || 0) + deltaOne;
+      c.mrrValue = (Number(c.mrrValue) || 0) + deltaMrr;
+      c.activityLog = [{ at: now, text: `📜 Act adițional SHA ${snap.sha256.slice(0, 10)}: ${title} (+${deltaOne} LEI / +${deltaMrr} LEI/l)` }, ...(c.activityLog || [])].slice(0, 50);
+      c.updatedAt = now;
+      writeJsonSafe(CLIENTS_FILE, clients);
+      return sendJson(res, 200, { success: true, snapshot: snap.record, client: c });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
+  // ====== GUVERNANȚĂ, KPI EXECUTIVE, CHURN, SLA, DOVEZI, KNOWLEDGE & ASISTENT AI INTERN ======
+  if (pathname === '/api/governance/overview' && req.method === 'GET') {
+    const leads = readJsonSafe(LEADS_FILE, []);
+    const clients = readJsonSafe(CLIENTS_FILE, []);
+    const offers = readJsonSafe(OFFERS_FILE, []);
+    const audits = readJsonSafe(AUDITS_FILE, []);
+    const sweep = lifecycle ? lifecycle.runDailySweep({ leads, clients, offers }) : {};
+    const proofCards = lifecycle ? lifecycle.buildProofCards(clients, audits) : [];
+    const health = opsCore ? opsCore.getSystemHealth() : {};
+    const isAdmin = currentRole === 'admin';
+    return sendJson(res, 200, {
+      success: true,
+      role: currentRole,
+      isAdmin,
+      executiveKpis: sweep.executiveKpis || {},
+      slaEscalations: sweep.slaEscalations || [],
+      churn: isAdmin ? (sweep.churn || { count: 0, mrrAtRisk: 0, alerts: [] }) : { count: (sweep.churn && sweep.churn.count) || 0, mrrAtRisk: null, alerts: [] },
+      ofertaVie: sweep.ofertaVieCandidates || [],
+      fridge: sweep.fridge || { d30: 0, d60: 0, d90: 0, samples: [] },
+      proofCards,
+      highTicketChains: lifecycle ? lifecycle.HIGH_TICKET_CHAINS : [],
+      health,
+      unansweredQuestions: isAdmin && opsCore ? opsCore.readNdjson(opsCore.UNANSWERED_FILE, 25) : [],
+      dlq: isAdmin && opsCore ? opsCore.readNdjson(opsCore.DLQ_FILE, 20) : [],
+      contracts: isAdmin && opsCore ? opsCore.listContractSnapshots().slice(0, 20) : []
+    });
+  }
+
+  if (pathname === '/api/governance/daily-sweep' && req.method === 'POST') {
+    if (currentRole !== 'admin') return sendJson(res, 403, { success: false, error: 'Doar Adminul poate rula sweep-ul zilnic.' });
+    const leads = readJsonSafe(LEADS_FILE, []);
+    const clients = readJsonSafe(CLIENTS_FILE, []);
+    const offers = readJsonSafe(OFFERS_FILE, []);
+    const retryRes = opsCore
+      ? await opsCore.processRetryQueue({ notify: async (p) => leadNotifier.notifyNewLead(p) })
+      : { processed: 0, remaining: 0, dlqMoved: 0 };
+    const sweep = lifecycle ? lifecycle.runDailySweep({ leads, clients, offers }) : {};
+    // Auto-aplicăm statusul BLOCKED_BY_CLIENT pentru proiectele care au depășit pragul SLA Nivel 2
+    let autoBlocked = 0;
+    if (opsCore && opsCore.getFeatureFlags().ENABLE_SLA_SHIELD && Array.isArray(sweep.slaEscalations)) {
+      for (const esc of sweep.slaEscalations) {
+        if (esc.slaStatus === 'BLOCKED_BY_CLIENT') {
+          const c = clients.find(x => x.id === esc.clientId);
+          if (c && c.statusClient !== 'Așteptare client') {
+            c.statusClient = 'Așteptare client';
+            c.activityLog = [{ at: new Date().toISOString(), text: `🛡️ Scut SLA Nivel ${esc.level}: Status trecut automat în Așteptare client (SLA intern înghețat).` }, ...(c.activityLog || [])].slice(0, 50);
+            autoBlocked++;
+          }
+        }
+      }
+      if (autoBlocked > 0) writeJsonSafe(CLIENTS_FILE, clients);
+    }
+    return sendJson(res, 200, { success: true, retryRes, autoBlocked, sweep });
+  }
+
+  // Baza de cunoștințe SOP (data/knowledge/*.md) — strict Admin
+  if (pathname === '/api/knowledge' && req.method === 'GET') {
+    if (currentRole !== 'admin') return sendJson(res, 403, { success: false, error: 'Doar Adminul poate administra baza de cunoștințe.' });
+    return sendJson(res, 200, { success: true, files: teamAssistant ? teamAssistant.listAllKnowledgeFilesForAdmin() : [] });
+  }
+
+  if (pathname === '/api/knowledge' && req.method === 'POST') {
+    if (currentRole !== 'admin') return sendJson(res, 403, { success: false, error: 'Doar Adminul poate salva reguli în baza de cunoștințe.' });
+    try {
+      const body = await readBody(req);
+      const saved = teamAssistant.saveKnowledgeFileForAdmin(body);
+      return sendJson(res, 200, { success: true, saved });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
+  // ASISTENT INTERN AI READ-ONLY PENTRU ECHIPĂ (Admin + Angajat, izolat de Portal Client)
+  if (pathname === '/api/team-ai/ask' && req.method === 'POST') {
+    const flags = opsCore ? opsCore.getFeatureFlags() : {};
+    if (!flags.ENABLE_TEAM_AI_CHAT) {
+      return sendJson(res, 403, { success: false, error: 'Asistentul Intern AI este dezactivat (ENABLE_TEAM_AI_CHAT=false).' });
+    }
+    try {
+      const body = await readBody(req);
+      const leads = readJsonSafe(LEADS_FILE, []);
+      const clients = readJsonSafe(CLIENTS_FILE, []);
+      const reply = await teamAssistant.askTeamAssistant({
+        question: body.question || '',
+        role: currentRole,
+        leads,
+        clients
+      });
+      return sendJson(res, 200, { success: true, role: currentRole, ...reply });
+    } catch (err) {
+      return sendJson(res, 500, { success: false, error: err.message });
+    }
   }
 
   if (pathname === '/api/clients' && req.method === 'POST') {
@@ -1552,9 +1851,12 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req);
       const cuiRaw = String(body.cui || '').trim();
       if (!cuiRaw) return sendJson(res, 400, { success: false, error: 'Introduceți un CUI.' });
+      const cached = opsCore ? opsCore.getCachedAnaf(cuiRaw) : null;
+      if (cached) return sendJson(res, 200, { success: true, company: cached, cached: true });
       const data = await anaf.lookup(cuiRaw);
       if (!data) return sendJson(res, 404, { success: false, error: 'Firma nu a fost găsită în registrul ANAF.' });
-      return sendJson(res, 200, { success: true, company: data });
+      if (opsCore) opsCore.setCachedAnaf(cuiRaw, data);
+      return sendJson(res, 200, { success: true, company: data, cached: false });
     } catch (err) {
       return sendJson(res, 400, { success: false, error: err.message });
     }
@@ -1691,7 +1993,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (!fs.existsSync(targetPublic)) {
     const allowedRootAssets = new Set([
-      'landing.html', 'styles.css', 'app.js', 'automations.js', 'suite-extras.js', 'sales-ops.js', 'generator.js', 'themes.js', 'sans-ai-map.js',
+      'landing.html', 'styles.css', 'app.js', 'automations.js', 'suite-extras.js', 'sales-ops.js', 'governance.js', 'generator.js', 'themes.js', 'sans-ai-map.js',
       'sans-ai-regular.ttf', 'sans-ai-bold.ttf'
     ]);
     const baseName = path.basename(safePublic);

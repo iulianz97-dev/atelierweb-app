@@ -1,0 +1,73 @@
+[
+  {
+    "id": "cli_1797747252215_sgc",
+    "portalToken": "a9c7c901bfcbb4a6",
+    "sourceLeadId": "lead_1797747252078_cig",
+    "acceptedOfferSlug": "blueprint-test-srl-2105",
+    "paymentState": "PAID_ONBOARDING",
+    "numeFirma": "Blueprint Test SRL",
+    "cui": "RO77665544",
+    "domeniu": "Clinică",
+    "judet": "Vrancea",
+    "localitate": "Focșani",
+    "adresa": "",
+    "telefon": "0741222333",
+    "email": "",
+    "persoanaContact": "Ion Popescu",
+    "websiteUrl": "",
+    "demoUrl": "",
+    "offerUrl": "/oferte/blueprint-test-srl-2105/index.html",
+    "statusClient": "Onboarding",
+    "pachet": "Pachet Creștere IMM — Site + Programări & WhatsApp",
+    "oneTimeValue": 2750,
+    "mrrValue": 350,
+    "services": [],
+    "renewals": {
+      "domainExpiry": "2027-12-20",
+      "sslExpiry": "2027-03-20",
+      "hostingExpiry": "2027-12-20",
+      "nextBillingDate": "2027-01-19"
+    },
+    "checklist": {
+      "contractSemnat": true,
+      "avansIncasat": true,
+      "materialePrimite": true,
+      "sitePublicat": false,
+      "gdprAnpcVerificat": false,
+      "cyber10Activat": false,
+      "seoLocalSetat": false,
+      "automatizariTestate": false
+    },
+    "notes": "Acceptat online de Ion Popescu (0741222333) · SHA f03535eda6ba · SIGNED_UNPAID",
+    "activityLog": [
+      {
+        "at": "2026-12-20T06:14:12.335Z",
+        "text": "📜 Act adițional SHA 926161037e: Modul Recenzii Google (+850 LEI / +0 LEI/l)"
+      },
+      {
+        "at": "2026-12-20T06:14:12.324Z",
+        "text": "📥 PORTAL_ASSETS_COMPLETE: Clientul a încărcat materiale (servicii & program)"
+      },
+      {
+        "at": "2026-12-20T06:14:12.308Z",
+        "text": "✅ Plată avans confirmată (Admin) → Portal deblocat complet & cronometru SLA pornit."
+      },
+      {
+        "at": "2026-12-20T06:14:12.213Z",
+        "text": "🎉 Ofertă acceptată online (1900 LEI + 350 LEI/l) · Stare: SIGNED_UNPAID · SHA f03535eda6"
+      }
+    ],
+    "createdAt": "2026-12-20T06:14:12.213Z",
+    "updatedAt": "2026-12-20T06:14:12.335Z",
+    "receiptHash": "f03535eda6baa44170304151df9eef9333e8b6883eb3e9bec927d965d9db3370",
+    "paidAt": "2026-12-20T06:14:12.308Z",
+    "clientMaterials": {
+      "cui": "RO77665544",
+      "schedule": "L-V 9-18",
+      "servicesText": "Consult 200 LEI",
+      "notes": "",
+      "updatedAt": "2026-12-20T06:14:12.324Z"
+    },
+    "portalUnreadChange": true
+  }
+]
