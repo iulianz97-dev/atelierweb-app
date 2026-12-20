@@ -72,6 +72,7 @@ const prospector = requireOptional(['./lib/prospector', './prospector'], {
 const opsCore = requireOptional(['./lib/ops-core', './ops-core'], null);
 const lifecycle = requireOptional(['./lib/lifecycle-engine', './lifecycle-engine'], null);
 const teamAssistant = requireOptional(['./lib/team-assistant', './team-assistant'], null);
+const videoStudio = requireOptional(['./lib/video-studio', './video-studio'], null);
 
 const PORT = process.env.PORT || 3050;
 const STUDIO_PASSWORD = (process.env.STUDIO_PASSWORD || 'atelier2026').trim();
@@ -116,7 +117,9 @@ const MIME_TYPES = {
   '.webp': 'image/webp',
   '.ico': 'image/x-icon',
   '.ttf': 'font/ttf',
-  '.woff2': 'font/woff2'
+  '.woff2': 'font/woff2',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm'
 };
 
 // ====== AUTENTIFICARE STUDIO ECHIPÄ‚ (COOKIE SEMNAT HMAC) ======
@@ -653,6 +656,21 @@ const server = http.createServer(async (req, res) => {
       return res.end('Acces interzis');
     }
     return serveStaticFile(res, targetFile);
+  }
+
+  // Videoclipuri randate de Studio Reclame Video (/videos/<fisier>.mp4|.webm)
+  if (pathname.startsWith('/videos/') && videoStudio && videoStudio.VIDEOS_DIR) {
+    const relPath = pathname.replace(/^\/videos\//, '');
+    const safePath = path.normalize(relPath).replace(/^(\.\.(\/|\\|$))+/, '');
+    const targetFile = path.join(videoStudio.VIDEOS_DIR, safePath);
+    const isInside = opsCore && opsCore.isPathInside
+      ? opsCore.isPathInside(videoStudio.VIDEOS_DIR, targetFile)
+      : targetFile.startsWith(videoStudio.VIDEOS_DIR);
+    if (!isInside || !fs.existsSync(targetFile) || fs.statSync(targetFile).isDirectory()) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      return res.end('Video negăsit.');
+    }
+    return serveStaticFile(res, targetFile, req);
   }
 
   // Portal privat auto-servire client (/portal/<token>)
@@ -1786,6 +1804,66 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  // ====== STUDIO RECLAME VIDEO MINIMALISTE (AI Creative Director + Stock B-Roll + 3-Tier Render) ======
+  if (pathname === '/api/video/status' && req.method === 'GET') {
+    if (!videoStudio) return sendJson(res, 503, { success: false, error: 'Modulul video-studio lipsește.' });
+    return sendJson(res, 200, {
+      success: true,
+      ...videoStudio.getVideoStudioStatus(),
+      jobs: videoStudio.listJobs()
+    });
+  }
+
+  if (pathname === '/api/video/variants' && req.method === 'POST') {
+    if (!videoStudio) return sendJson(res, 503, { success: false, error: 'Modulul video-studio lipsește.' });
+    const status = videoStudio.getVideoStudioStatus();
+    if (!status.enabled) return sendJson(res, 403, { success: false, error: 'Studio Reclame Video este dezactivat (ENABLE_VIDEO_STUDIO=false).' });
+    try {
+      const body = await readBody(req);
+      const result = await videoStudio.generateMinimalistVariants(body);
+      return sendJson(res, 200, { success: true, ...result });
+    } catch (err) {
+      return sendJson(res, 500, { success: false, error: err.message });
+    }
+  }
+
+  if (pathname === '/api/video/broll' && req.method === 'POST') {
+    if (!videoStudio) return sendJson(res, 503, { success: false, error: 'Modulul video-studio lipsește.' });
+    try {
+      const body = await readBody(req);
+      const result = await videoStudio.searchStockBroll(body.query || '', body.format || '9:16', body.perPage || 6);
+      return sendJson(res, 200, { success: true, ...result });
+    } catch (err) {
+      return sendJson(res, 500, { success: false, error: err.message });
+    }
+  }
+
+  if (pathname === '/api/video/render' && req.method === 'POST') {
+    if (!videoStudio) return sendJson(res, 503, { success: false, error: 'Modulul video-studio lipsește.' });
+    const status = videoStudio.getVideoStudioStatus();
+    if (!status.enabled) return sendJson(res, 403, { success: false, error: 'Studio Reclame Video este dezactivat.' });
+    try {
+      const body = await readBody(req);
+      const job = videoStudio.startRenderJob(body);
+      return sendJson(res, 200, { success: true, job });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
+  if (pathname === '/api/video/jobs' && req.method === 'GET') {
+    if (!videoStudio) return sendJson(res, 503, { success: false, error: 'Modulul video-studio lipsește.' });
+    return sendJson(res, 200, { success: true, jobs: videoStudio.listJobs() });
+  }
+
+  if (pathname.match(/^\/api\/video\/jobs\/[^/]+$/) && req.method === 'GET') {
+    if (!videoStudio) return sendJson(res, 503, { success: false, error: 'Modulul video-studio lipsește.' });
+    const id = pathname.split('/')[4];
+    const job = videoStudio.getJob(id);
+    if (!job) return sendJson(res, 404, { success: false, error: 'Job video negăsit.' });
+    return sendJson(res, 200, { success: true, job });
+  }
+
   if (pathname === '/api/clients' && req.method === 'POST') {
     try {
       const body = await readBody(req);
@@ -2044,7 +2122,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (!fs.existsSync(targetPublic)) {
     const allowedRootAssets = new Set([
-      'landing.html', 'styles.css', 'app.js', 'automations.js', 'suite-extras.js', 'sales-ops.js', 'governance.js', 'generator.js', 'themes.js', 'sans-ai-map.js',
+      'landing.html', 'styles.css', 'app.js', 'automations.js', 'suite-extras.js', 'sales-ops.js', 'governance.js', 'video-studio.js', 'generator.js', 'themes.js', 'sans-ai-map.js',
       'sans-ai-regular.ttf', 'sans-ai-bold.ttf'
     ]);
     const baseName = path.basename(safePublic);

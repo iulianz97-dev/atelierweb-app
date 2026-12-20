@@ -61,7 +61,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // 1. COMUTATOR SPLIT: 01 / VÂNZARE  vs  02 / GESTIONARE
   // =========================================================================
   const VANZARE_MODULES = new Set(['leads', 'prospect', 'pitch']);
-  const GESTIONARE_MODULES = new Set(['clients', 'builder', 'docs', 'catalog', 'governance']);
+  const GESTIONARE_MODULES = new Set(['clients', 'builder', 'video', 'docs', 'catalog', 'governance']);
   const lastModuleByMode = { vanzare: 'leads', gestionare: 'clients' };
 
   function setSplitMode(mode, switchToDefaultModule = true) {
@@ -87,8 +87,8 @@ document.addEventListener('DOMContentLoaded', () => {
     btn.addEventListener('click', () => setSplitMode(btn.dataset.pillar, true));
   });
 
-  // Legăm și butoanele din sub-meniu ale noilor module (#view-prospect, #view-pitch și #view-clients)
-  document.querySelectorAll('.module-btn[data-module="prospect"], .module-btn[data-module="pitch"], .module-btn[data-module="clients"]').forEach(btn => {
+  // Legăm și butoanele din sub-meniu ale noilor module (#view-prospect, #view-pitch, #view-clients și #view-video)
+  document.querySelectorAll('.module-btn[data-module="prospect"], .module-btn[data-module="pitch"], .module-btn[data-module="clients"], .module-btn[data-module="video"]').forEach(btn => {
     btn.addEventListener('click', () => {
       if (window.AtelierBridge) window.AtelierBridge.switchModule(btn.dataset.module);
     });
@@ -1201,6 +1201,42 @@ document.addEventListener('DOMContentLoaded', () => {
   // 5. CĂUTARE NAȚIONALĂ FIRME ROMÂNIA (42 JUDEȚE) & COMUTATOR MOBIL BUILDER
   // =========================================================================
   let lastNationalResults = [];
+  let nationalCurrentPage = 1;
+
+  async function executeNationalSearch(pageNum = 1) {
+    const btn = document.getElementById('btnRunNationalSearch');
+    const area = document.getElementById('prospectResultsArea');
+    const payload = {
+      county: document.getElementById('prospCounty')?.value || '',
+      city: (document.getElementById('prospCity')?.value || '').trim(),
+      niche: document.getElementById('prospNiche')?.value || 'toate',
+      keyword: (document.getElementById('prospKeyword')?.value || '').trim(),
+      onlyNoWebsite: Boolean(document.getElementById('prospOnlyNoWeb')?.checked),
+      onlyWithPhone: Boolean(document.getElementById('prospOnlyPhone')?.checked),
+      excludeExisting: document.getElementById('prospExcludeCrm')?.checked !== false,
+      page: pageNum,
+      limit: Number(document.getElementById('prospLimit')?.value) || 35
+    };
+    if (!payload.county && !payload.city && !payload.keyword) {
+      return toast('Selectează un județ sau introdu un oraș / cuvânt cheie pentru căutare.', 'error');
+    }
+    nationalCurrentPage = pageNum;
+    if (btn) { btn.disabled = true; btn.textContent = 'Se caută firme live...'; }
+    if (area) area.innerHTML = '<div class="empty-state"><p>Se interoghează baza națională România... (2–8 secunde)</p></div>';
+    try {
+      const data = await apiJson('/api/prospect/search', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+      renderNationalResults(data);
+      toast(`Pagina ${data.page}/${data.totalPages}: ${data.results.length} firme noi în ${data.queryLabel}!`, 'success');
+    } catch (err) {
+      if (area) area.innerHTML = `<div class="empty-state"><p style="color:var(--danger)">${esc(err.message)}</p></div>`;
+      toast(err.message, 'error');
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = 'Caută Firme Noi în România →'; }
+    }
+  }
 
   async function initNationalProspector() {
     const prospCounty = document.getElementById('prospCounty');
@@ -1223,6 +1259,63 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch {}
   }
 
+  const CRM_TAGS = [
+    'Fierbinte · Fără Site',
+    'Site Vechi / Neconform',
+    'Automatizări / Programări',
+    'SEO Local / Ads',
+    'De sunat / Standard'
+  ];
+
+  async function refreshDiscardedBadge() {
+    try {
+      const d = await apiJson('/api/prospect/discarded');
+      const el = document.getElementById('discardedCountBadge');
+      if (el) el.textContent = String(d.count || 0);
+    } catch {}
+  }
+
+  async function openDiscardedModal() {
+    const modal = document.getElementById('discardedModal');
+    const listEl = document.getElementById('discardedModalList');
+    if (!modal || !listEl) return;
+    modal.classList.remove('hidden');
+    listEl.innerHTML = '<div class="empty-state"><p>Se încarcă lista firmelor invalidate...</p></div>';
+    try {
+      const data = await apiJson('/api/prospect/discarded');
+      const items = data.discarded || [];
+      const bEl = document.getElementById('discardedCountBadge');
+      if (bEl) bEl.textContent = String(data.count || 0);
+      if (!items.length) {
+        listEl.innerHTML = '<div class="empty-state"><p>Nicio firmă aruncată/invalidată încă.</p></div>';
+        return;
+      }
+      listEl.innerHTML = items.map(it => `
+        <div class="gov-row" id="discRow_${esc(it.id)}">
+          <div>
+            <strong>${esc(it.numeFirma)}</strong>
+            <span class="small-note"> · ${esc(it.localitate || it.judet || 'RO')} · ${esc(it.reason || 'Invalidată')}</span>
+            <div class="small-note">Aruncată la: ${new Date(it.discardedAt).toLocaleDateString('ro-RO')}</div>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" data-restore-disc="${esc(it.id)}">Restaurează</button>
+        </div>
+      `).join('');
+      listEl.querySelectorAll('[data-restore-disc]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const id = btn.dataset.restoreDisc;
+          try {
+            const res = await apiJson(`/api/prospect/discarded/${encodeURIComponent(id)}`, { method: 'DELETE' });
+            document.getElementById(`discRow_${id}`)?.remove();
+            if (bEl) bEl.textContent = String(res.count || 0);
+            toast('Firmă restaurată — poate reapărea la căutare.', 'success');
+          } catch (err) { toast(err.message, 'error'); }
+        });
+      });
+    } catch (err) {
+      listEl.innerHTML = `<div class="empty-state"><p>${esc(err.message)}</p></div>`;
+    }
+  }
+
   function renderNationalResults(data) {
     const area = document.getElementById('prospectResultsArea');
     const title = document.getElementById('prospectResultsTitle');
@@ -1232,18 +1325,23 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const list = data.results || [];
     lastNationalResults = list;
-    if (title) title.textContent = `Rezultate: ${data.queryLabel || 'România'}`;
-    if (metaEl) metaEl.textContent = `${list.length} firme afișate (din ${data.totalFound || list.length} identificate live)`;
+    let remainingInLot = list.length;
+
+    if (title) title.textContent = `Lot Triaj: ${data.queryLabel || 'România'} (${list.length} firme noi de verificat)`;
+    const skipParts = [];
+    if (data.skippedInCrm) skipParts.push(`${data.skippedInCrm} deja în CRM`);
+    if (data.skippedDiscarded) skipParts.push(`${data.skippedDiscarded} aruncate permanent`);
+    if (metaEl) metaEl.textContent = `${data.totalAvailable || list.length} firme rămase neprocesate${skipParts.length ? ` · Ascunse automat: ${skipParts.join(', ')}` : ''}`;
 
     if (!list.length) {
       if (btnAll) btnAll.classList.add('hidden');
-      area.innerHTML = '<div class="empty-state"><p>Nu s-au găsit firme pentru filtrele exacte. Încearcă să debifezi „Doar cu telefon” sau alege o nișă mai largă (ex. „Toate domeniile”).</p></div>';
+      area.innerHTML = '<div class="empty-state"><p>Nu mai sunt firme noi neprocesate pentru filtrele exacte (toate au fost deja puse în CRM sau aruncate). Schimbă nișa, orașul sau județul.</p></div>';
       return;
     }
 
     if (btnAll) {
       btnAll.classList.remove('hidden');
-      btnAll.textContent = `+ Importă Toate în CRM (${list.length} firme)`;
+      btnAll.textContent = `+ Importă Lotul în CRM (${list.length})`;
     }
 
     area.innerHTML = `
@@ -1251,55 +1349,121 @@ document.addEventListener('DOMContentLoaded', () => {
         <table class="leads-table">
           <thead>
             <tr>
-              <th>Firmă &amp; Adresă</th>
-              <th>Județ / Oraș</th>
-              <th>Ofertă Potențială</th>
-              <th>Telefon &amp; Site</th>
-              <th>Acțiune</th>
+              <th>Firmă &amp; Verificare Rapidă</th>
+              <th>Zonă &amp; Contact</th>
+              <th>Etichetă CRM</th>
+              <th>Decizie Triaj</th>
             </tr>
           </thead>
-          <tbody>
-            ${list.map((f, idx) => `
-              <tr>
+          <tbody id="prospectTriageTbody">
+            ${list.map((f, idx) => {
+              const gQuery = encodeURIComponent(`"${f.numeFirma}" ${f.localitate || f.judet || ''}`);
+              const mQuery = encodeURIComponent(`${f.numeFirma} ${f.adresa || f.localitate || ''}`);
+              const defaultTag = f.websiteUrl ? 'Site Vechi / Neconform' : 'Fierbinte · Fără Site';
+              return `
+              <tr id="prospRow_${idx}">
                 <td>
                   <div class="lead-firm-name">
                     <span>${esc(f.numeFirma)}</span>
                     <span class="score-pill ${f.winScore >= 80 ? 'score-hot' : 'score-warm'}">${f.winScore}%</span>
                   </div>
                   <div class="lead-firm-addr">${esc(f.adresa)} · ${esc(f.domeniu)}</div>
-                </td>
-                <td><strong>${esc(f.judet)}</strong><div class="lead-firm-addr">${esc(f.localitate)}</div></td>
-                <td>
-                  <div class="offer-rec-name">${esc(f.recommendedPackage)}</div>
-                  <div class="offer-rec-val">${(Number(f.estimatedOneTime) || 1900).toLocaleString('ro-RO')} LEI</div>
-                </td>
-                <td>
-                  <div>${f.telefon ? `<a class="mono-link" href="tel:${esc(f.telefon.replace(/\D/g, ''))}">${esc(f.telefon)}</a>` : '<span class="small-note">Fără tel. listat</span>'}</div>
-                  <div class="lead-firm-addr">${esc(f.statusSite)}</div>
+                  <div class="lead-links-inline">
+                    <a href="https://www.google.com/search?q=${gQuery}" target="_blank" rel="noopener">↗ Verifică pe Google</a>
+                    <a href="https://www.google.com/maps/search/?api=1&query=${mQuery}" target="_blank" rel="noopener">↗ Google Maps</a>
+                    ${f.websiteUrl ? `<a href="${esc(f.websiteUrl)}" target="_blank" rel="noopener">↗ Site listat</a>` : ''}
+                  </div>
                 </td>
                 <td>
-                  <button type="button" class="btn btn-primary btn-sm" data-import-one="${idx}">+ În CRM</button>
+                  <strong>${esc(f.localitate || f.judet)}</strong>
+                  <div class="lead-firm-addr">${f.telefon ? `<a class="mono-link" href="tel:${esc(f.telefon.replace(/\D/g, ''))}">${esc(f.telefon)}</a>` : 'Fără tel. în OSM (verifică Google)'}</div>
+                  <div class="lead-firm-addr">${esc(f.recommendedPackage)} (${(Number(f.estimatedOneTime) || 1900).toLocaleString('ro-RO')} LEI)</div>
                 </td>
-              </tr>
-            `).join('')}
+                <td>
+                  <select class="lead-status-select" id="prospTag_${idx}">
+                    ${CRM_TAGS.map(t => `<option value="${esc(t)}" ${t === defaultTag ? 'selected' : ''}>${esc(t)}</option>`).join('')}
+                  </select>
+                </td>
+                <td>
+                  <div class="lead-row-actions">
+                    <button type="button" class="btn btn-outline-win btn-sm" data-import-one="${idx}">✓ În CRM</button>
+                    <button type="button" class="btn btn-ghost btn-sm" data-discard-one="${idx}" title="Invalidează definitiv — nu mai apare niciodată">✕ Aruncă</button>
+                  </div>
+                </td>
+              </tr>`;
+            }).join('')}
           </tbody>
         </table>
       </div>
+      <div id="prospLotDoneBox" class="empty-state hidden" style="margin-top:12px">
+        <p style="margin-bottom:10px"><strong>Lot verificat 100%!</strong> Toate firmele au fost fie adăugate în CRM cu etichetă, fie aruncate permanent.</p>
+        <button type="button" class="btn btn-primary" id="btnLoadNextFreshLot">Încarcă următorul lot de firme noi →</button>
+      </div>
+      ${(data.totalPages || 1) > 1 ? `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:14px;flex-wrap:wrap">
+        <button type="button" class="btn btn-secondary btn-sm" id="btnProspPrevPage" ${(data.page || 1) <= 1 ? 'disabled' : ''}>← Lot anterior</button>
+        <span class="hint">Lot <strong>${data.page}</strong> din <strong>${data.totalPages}</strong> (${data.totalAvailable} firme noi disponibile)</span>
+        <button type="button" class="btn btn-primary btn-sm" id="btnProspNextPage" ${!data.hasNextPage ? 'disabled' : ''}>Următorul lot →</button>
+      </div>` : ''}
     `;
+
+    function checkLotCompleted() {
+      remainingInLot--;
+      if (remainingInLot <= 0) {
+        document.getElementById('prospLotDoneBox')?.classList.remove('hidden');
+      }
+    }
+
+    document.getElementById('btnLoadNextFreshLot')?.addEventListener('click', () => executeNationalSearch(1));
+    document.getElementById('btnProspPrevPage')?.addEventListener('click', () => executeNationalSearch(Math.max(1, (data.page || 1) - 1)));
+    document.getElementById('btnProspNextPage')?.addEventListener('click', () => executeNationalSearch((data.page || 1) + 1));
 
     area.querySelectorAll('[data-import-one]').forEach(btn => {
       btn.addEventListener('click', async () => {
-        const item = lastNationalResults[Number(btn.dataset.importOne)];
+        const idx = Number(btn.dataset.importOne);
+        const item = lastNationalResults[idx];
         if (!item) return;
+        const tag = document.getElementById(`prospTag_${idx}`)?.value || 'De sunat / Standard';
         btn.disabled = true;
         try {
           const res = await apiJson('/api/leads/bulk-import', {
             method: 'POST',
-            body: JSON.stringify({ leads: [item] })
+            body: JSON.stringify({ leads: [{ ...item, eticheta: tag }] })
           });
-          btn.textContent = res.added ? '✓ În CRM' : 'Deja în CRM';
+          document.getElementById(`prospRow_${idx}`)?.remove();
+          checkLotCompleted();
           if (window.AtelierBridge) await window.AtelierBridge.loadLeads();
-          toast(res.added ? `Adăugat în CRM: ${item.numeFirma}` : `${item.numeFirma} exista deja în CRM.`, 'success');
+          toast(res.added ? `✓ În CRM [${tag}]: ${item.numeFirma}` : `${item.numeFirma} exista deja în CRM.`, 'success');
+        } catch (err) {
+          btn.disabled = false;
+          toast(err.message, 'error');
+        }
+      });
+    });
+
+    area.querySelectorAll('[data-discard-one]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const idx = Number(btn.dataset.discardOne);
+        const item = lastNationalResults[idx];
+        if (!item) return;
+        btn.disabled = true;
+        try {
+          const res = await apiJson('/api/prospect/discard', {
+            method: 'POST',
+            body: JSON.stringify({
+              osmId: item.osmId || '',
+              numeFirma: item.numeFirma,
+              judet: item.judet,
+              localitate: item.localitate,
+              telefon: item.telefon,
+              reason: 'Aruncată la verificare'
+            })
+          });
+          document.getElementById(`prospRow_${idx}`)?.remove();
+          const bEl = document.getElementById('discardedCountBadge');
+          if (bEl) bEl.textContent = String(res.count || 0);
+          checkLotCompleted();
+          toast(`Aruncată permanent (nu va mai reapărea): ${item.numeFirma}`);
         } catch (err) {
           btn.disabled = false;
           toast(err.message, 'error');
@@ -1308,53 +1472,28 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  document.getElementById('btnRunNationalSearch')?.addEventListener('click', async () => {
-    const btn = document.getElementById('btnRunNationalSearch');
-    const area = document.getElementById('prospectResultsArea');
-    const payload = {
-      county: document.getElementById('prospCounty')?.value || '',
-      city: (document.getElementById('prospCity')?.value || '').trim(),
-      niche: document.getElementById('prospNiche')?.value || 'toate',
-      keyword: (document.getElementById('prospKeyword')?.value || '').trim(),
-      onlyNoWebsite: Boolean(document.getElementById('prospOnlyNoWeb')?.checked),
-      onlyWithPhone: Boolean(document.getElementById('prospOnlyPhone')?.checked),
-      limit: Number(document.getElementById('prospLimit')?.value) || 35
-    };
-    if (!payload.county && !payload.city && !payload.keyword) {
-      return toast('Selectează un județ sau introdu un oraș / cuvânt cheie pentru căutare.', 'error');
-    }
-    btn.disabled = true;
-    btn.textContent = 'Se caută firme live...';
-    if (area) area.innerHTML = '<div class="empty-state"><p>Se interoghează baza de date geografică națională România... (3–8 secunde)</p></div>';
-    try {
-      const data = await apiJson('/api/prospect/search', {
-        method: 'POST',
-        body: JSON.stringify(payload)
-      });
-      renderNationalResults(data);
-      toast(`Găsite ${data.results.length} firme în ${data.queryLabel}!`, 'success');
-    } catch (err) {
-      if (area) area.innerHTML = `<div class="empty-state"><p style="color:var(--danger)">${esc(err.message)}</p></div>`;
-      toast(err.message, 'error');
-    } finally {
-      btn.disabled = false;
-      btn.textContent = 'Caută Firme Noi în România →';
-    }
+  document.getElementById('btnOpenDiscardedModal')?.addEventListener('click', openDiscardedModal);
+  document.getElementById('discardedModal')?.addEventListener('click', (e) => {
+    if (e.target.id === 'discardedModal') e.target.classList.add('hidden');
   });
+  document.getElementById('btnRunNationalSearch')?.addEventListener('click', () => executeNationalSearch(1));
 
   document.getElementById('btnImportAllProspects')?.addEventListener('click', async () => {
-    if (!lastNationalResults.length) return;
+    const remaining = lastNationalResults
+      .map((item, idx) => ({ item, row: document.getElementById(`prospRow_${idx}`), tag: document.getElementById(`prospTag_${idx}`)?.value || 'Fierbinte · Fără Site' }))
+      .filter(x => x.row)
+      .map(x => ({ ...x.item, eticheta: x.tag }));
+    if (!remaining.length) return toast('Nu mai sunt firme rămase în lot.');
     const btn = document.getElementById('btnImportAllProspects');
     btn.disabled = true;
     try {
       const res = await apiJson('/api/leads/bulk-import', {
         method: 'POST',
-        body: JSON.stringify({ leads: lastNationalResults })
+        body: JSON.stringify({ leads: remaining })
       });
       if (window.AtelierBridge) await window.AtelierBridge.loadLeads();
-      toast(`Importate ${res.added} firme noi în CRM (${res.skipped} duplicate ignorate)!`, 'success');
-      setSplitMode('vanzare', false);
-      if (window.AtelierBridge) window.AtelierBridge.switchModule('leads');
+      toast(`Importate ${res.added} firme în CRM cu etichetele alese!`, 'success');
+      executeNationalSearch(1);
     } catch (err) {
       toast('Eroare import: ' + err.message, 'error');
     } finally {
@@ -1376,6 +1515,7 @@ document.addEventListener('DOMContentLoaded', () => {
   bindPitchEvents();
   bindClientsEvents();
   initNationalProspector();
+  refreshDiscardedBadge();
   loadSalesCatalog();
   loadClients().then(loadUpsellRadar);
   loadLiveRadar();

@@ -84,6 +84,10 @@
         <button type="button" class="module-btn" data-module="builder" role="tab" aria-selected="false">
           <span>Constructor Site-uri</span>
         </button>
+        <button type="button" class="module-btn" data-module="video" role="tab" aria-selected="false">
+          <span>Studio Reclame Video</span>
+          <span class="mini-tag">VIDEO</span>
+        </button>
         <button type="button" class="module-btn" data-module="docs" role="tab" aria-selected="false">
           <span>Acte Tip &amp; Contracte</span>
         </button>
@@ -243,7 +247,8 @@
                 <p class="header-sub">Alege oricare dintre cele <strong>42 de județe</strong>, un oraș specific și nișa dorită. Motorul găsește firme reale (cu filtru <strong>„Doar fără site web”</strong> &amp; <strong>„Doar cu telefon”</strong>), le calculează scorul de câștig și le importă cu 1 click în CRM.</p>
               </div>
               <div class="header-actions">
-                <button type="button" class="btn btn-primary hidden" id="btnImportAllProspects">+ Importă Toate în CRM</button>
+                <button type="button" class="btn btn-ghost" id="btnOpenDiscardedModal">Aruncate / Invalidate (<span id="discardedCountBadge">0</span>)</button>
+                <button type="button" class="btn btn-primary hidden" id="btnImportAllProspects">+ Importă Lotul în CRM</button>
               </div>
             </div>
 
@@ -277,11 +282,11 @@
                   <input type="text" id="prospKeyword" placeholder="Ex: dental, beauty, auto, pizza..." />
                 </div>
                 <div class="field">
-                  <label for="prospLimit">Max. rezultate</label>
+                  <label for="prospLimit">Lot triaj</label>
                   <select id="prospLimit">
-                    <option value="20">20 firme</option>
-                    <option value="35" selected>35 firme</option>
-                    <option value="60">60 firme</option>
+                    <option value="10">10 firme / lot</option>
+                    <option value="12" selected>12 firme / lot (recomandat)</option>
+                    <option value="15">15 firme / lot</option>
                   </select>
                 </div>
               </div>
@@ -290,6 +295,7 @@
                 <div class="prospect-checks">
                   <label class="toggle-chip"><input type="checkbox" id="prospOnlyNoWeb" checked /> Doar firme FĂRĂ site web</label>
                   <label class="toggle-chip"><input type="checkbox" id="prospOnlyPhone" /> Doar firme CU număr de telefon</label>
+                  <label class="toggle-chip"><input type="checkbox" id="prospExcludeCrm" checked /> Ascunde firmele deja în CRM (doar firme noi)</label>
                 </div>
                 <button type="button" class="btn btn-primary" id="btnRunNationalSearch">Caută Firme Noi în România →</button>
               </div>
@@ -1122,6 +1128,118 @@
             </div>
           </div>
         </div>
+
+        <!-- ============================================================ -->
+        <!-- GESTIONARE 7: STUDIO RECLAME VIDEO MINIMALISTE               -->
+        <!-- ============================================================ -->
+        <div class="module-view" id="view-video">
+          <div class="full-workspace">
+            <div class="editorial-header">
+              <div>
+                <span class="micro-eyebrow">02 / GESTIONARE · MONTAJ AUTOMAT · ZERO CHATBOT</span>
+                <h1>STUDIO RECLAME VIDEO MINIMALISTE</h1>
+                <p class="header-sub">Alegi firma, primești 3 variante minimaliste cu impact create de AI, atașezi B-Roll liber (Pexels / Pixabay) sau poze reale din locație și exporți instant video HD.</p>
+              </div>
+              <div class="vid-engine-bar" id="vidEngineStatusBar">
+                <span class="vid-pill">Se încarcă motorul video...</span>
+              </div>
+            </div>
+
+            <div class="vid-studio-grid">
+              <!-- STÂNGA: BRIEF, 3 VARIANTE & EDITOR SCENE -->
+              <div class="vid-left-col">
+                <div class="card-block">
+                  <div class="block-head">
+                    <h3>1. Brief Rapid Firmă &amp; Direcție Generală</h3>
+                    <span class="hint">Fără prompt engineering complicat</span>
+                  </div>
+                  <div class="field">
+                    <label>Preia automat dintr-un Lead sau Client CRM (opțional)</label>
+                    <select id="vidSourcePick">
+                      <option value="">— Completează manual sau preia un Lead / Client —</option>
+                    </select>
+                  </div>
+                  <div class="field-row">
+                    <div class="field"><label>Nume firmă *</label><input type="text" id="vidFirmName" value="Atelier Studio" placeholder="ex: Salon Bella Focșani" /></div>
+                    <div class="field"><label>Oraș / Zonă</label><input type="text" id="vidCity" value="Focșani" placeholder="ex: Focșani, Vrancea" /></div>
+                  </div>
+                  <div class="field-row">
+                    <div class="field"><label>Domeniu / Nișă</label><input type="text" id="vidNiche" value="Salon frumusețe & îngrijire" placeholder="ex: Service auto, Clinică, HoReCa" /></div>
+                    <div class="field"><label>Call to Action (CTA final)</label><input type="text" id="vidCta" value="Programează-te acum · Link în bio" placeholder="ex: Sună 07xx xxx xxx" /></div>
+                  </div>
+                  <div class="field">
+                    <label>Prompt general / direcție (opțional)</label>
+                    <textarea id="vidGeneralPrompt" rows="2" placeholder="Ex: accent pe calitate premium, programări rapide online, ton calm și convingător..."></textarea>
+                  </div>
+                  <div class="vid-brief-actions">
+                    <div class="vid-toggle-group">
+                      <button type="button" class="device-btn active" data-vid-format="9:16">9:16 Reels / TikTok</button>
+                      <button type="button" class="device-btn" data-vid-format="16:9">16:9 Site / YouTube</button>
+                    </div>
+                    <div class="vid-toggle-group">
+                      <button type="button" class="device-btn active" data-vid-mood="obsidian">Obsidian Dark</button>
+                      <button type="button" class="device-btn" data-vid-mood="stone">Warm Stone Light</button>
+                    </div>
+                    <button type="button" class="btn btn-primary" id="btnVidGenerateVariants">✦ Propune 3 Variante Minimaliste</button>
+                  </div>
+                </div>
+
+                <div class="card-block">
+                  <div class="block-head">
+                    <h3>2. Alege Varianta Minimalistă</h3>
+                    <span class="hint">Click pe un concept pentru a-l încărca în preview</span>
+                  </div>
+                  <div id="vidVariantsGrid" class="vid-variants-grid"></div>
+                </div>
+
+                <div class="card-block">
+                  <div class="block-head">
+                    <h3>3. Scene &amp; B-Roll Liber (Pexels / Pixabay / Poză Locație)</h3>
+                    <span class="hint">Editează textele, caută clipuri libere sau încarcă poze ale clientului</span>
+                  </div>
+                  <div id="vidScenesList" class="vid-scenes-list"></div>
+                </div>
+              </div>
+
+              <!-- DREAPTA: PREVIZUALIZARE LIVE HD & EXPORT VIDEO -->
+              <div class="vid-right-col">
+                <div class="card-block vid-preview-card">
+                  <div class="block-head">
+                    <h3>Previzualizare Live HD</h3>
+                    <span class="hint mono-text" id="vidTimeLabel">0.0s / 12.0s</span>
+                  </div>
+
+                  <div class="vid-stage-wrap is-vertical" id="vidStageWrap">
+                    <canvas id="vidPreviewCanvas" width="540" height="960"></canvas>
+                  </div>
+
+                  <div class="vid-player-controls">
+                    <button type="button" class="btn btn-secondary btn-sm" id="btnVidPlayPause">⏸ Pauză</button>
+                    <button type="button" class="btn btn-ghost btn-sm" id="btnVidRestart">↺ Restart</button>
+                    <div class="vid-scene-jumps" id="vidSceneJumpBar"></div>
+                  </div>
+
+                  <div class="vid-export-box">
+                    <button type="button" class="btn btn-primary" id="btnVidExportBrowser" style="width:100%">⬇ Exportă Video HD (0 € · Browser)</button>
+                    <button type="button" class="btn btn-secondary" id="btnVidRenderServer" style="width:100%">⚡ Randează MP4 pe Server (Cloud / FFmpeg)</button>
+                    <div class="hint" id="vidExportStatus" style="margin-top:4px;line-height:1.45">
+                      Exportul din browser funcționează imediat (0 €, zero CPU server). Dacă adaugi <code>SHOTSTACK_API_KEY</code> sau <code>CREATOMATE_API_KEY</code> în <code>.env</code>, randarea server MP4 se activează automat.
+                    </div>
+                  </div>
+                </div>
+
+                <div class="card-block">
+                  <div class="block-head">
+                    <h3>Istoric Randări Server</h3>
+                  </div>
+                  <div id="vidJobsList" class="vid-jobs-list">
+                    <div class="hint">Nu există încă randări salvate pe server.</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
 
       <!-- Bară de stare minimalistă -->
@@ -1278,6 +1396,20 @@
     </div>
   </div>
 
+  <!-- Modal Firme Aruncate / Invalidate (Memorie Permanentă) -->
+  <div class="modal-backdrop hidden" id="discardedModal" role="dialog" aria-modal="true" aria-labelledby="discardedModalTitle">
+    <div class="modal-box modal-wide">
+      <div class="modal-head">
+        <div>
+          <h2 id="discardedModalTitle">Firme Aruncate / Invalidate Permanent</h2>
+          <p class="modal-sub">Aceste firme sunt memorate pe server și NU mai apar niciodată în căutările viitoare (decât dacă le restaurezi).</p>
+        </div>
+        <button type="button" class="icon-close" data-close-modal="discardedModal" aria-label="Închide">&times;</button>
+      </div>
+      <div class="modal-body" id="discardedModalList"></div>
+    </div>
+  </div>
+
   <!-- Drawer Asistent Intern AI Read-Only (doar Echipă: Admin & Angajat) -->
   <aside class="team-ai-drawer hidden" id="teamAiDrawer" aria-label="Asistent Intern AI Read-Only">
     <div class="ai-drawer-head">
@@ -1313,5 +1445,6 @@
   <script src="suite-extras.js"></script>
   <script src="sales-ops.js"></script>
   <script src="governance.js"></script>
+  <script src="video-studio.js"></script>
 </body>
 </html>

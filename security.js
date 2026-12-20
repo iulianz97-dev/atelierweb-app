@@ -47,6 +47,7 @@ function getSecurityHeaders(req, options = {}) {
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' data: https://fonts.gstatic.com",
     "img-src 'self' data: blob: https:",
+    "media-src 'self' https: blob: data:",
     "connect-src 'self'",
     "frame-src 'self' blob: data:",
     "object-src 'none'",

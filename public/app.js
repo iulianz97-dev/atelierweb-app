@@ -998,7 +998,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (priorityFilter === 'FollowUp' && (!l.nextFollowUp || l.nextFollowUp > todayIso)) return false;
       if (priorityFilter === 'FaraSite' && l.websiteUrl) return false;
       if (q) {
-        const hay = `${l.numeFirma} ${l.domeniu} ${l.telefon} ${l.adresa} ${l.localitate} ${l.judet} ${l.recommendedPackage || ''} ${l.cui || ''}`.toLowerCase();
+        const hay = `${l.numeFirma} ${l.domeniu} ${l.telefon} ${l.adresa} ${l.localitate} ${l.judet} ${l.recommendedPackage || ''} ${l.cui || ''} ${l.eticheta || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -1028,6 +1028,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <div class="lead-firm-name">
               <span>${escapeAttr(l.numeFirma)}</span>
               <span class="score-pill ${scoreCls}" title="Probabilitate estimată de câștig">${score}%</span>
+              ${l.eticheta ? `<span class="score-pill score-warm">${escapeAttr(l.eticheta)}</span>` : ''}
             </div>
             <div class="lead-firm-addr">${escapeAttr(l.adresa || `${l.localitate}, ${l.judet}`)} · ${escapeAttr(l.statusSite || 'Fără site')}</div>
             <div class="lead-links-inline">
