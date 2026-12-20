@@ -92,6 +92,7 @@ const LEADS_CSV_FILE = path.join(DATA_DIR, 'leaduri_fara_site.csv');
 const AUDITS_FILE = path.join(DATA_DIR, 'audits.json');
 const CLIENTS_FILE = path.join(DATA_DIR, 'clients.json');
 const OFFERS_FILE = path.join(DATA_DIR, 'offers.json');
+const DISCARDED_FILE = path.join(DATA_DIR, 'discarded_prospects.json');
 
 for (const dir of [PUBLIC_DIR, DATA_DIR, SITES_DIR, OFFERS_DIR]) {
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
@@ -100,6 +101,7 @@ if (!fs.existsSync(PROJECTS_FILE)) fs.writeFileSync(PROJECTS_FILE, '[]', 'utf8')
 if (!fs.existsSync(AUDITS_FILE)) fs.writeFileSync(AUDITS_FILE, '[]', 'utf8');
 if (!fs.existsSync(CLIENTS_FILE)) fs.writeFileSync(CLIENTS_FILE, '[]', 'utf8');
 if (!fs.existsSync(OFFERS_FILE)) fs.writeFileSync(OFFERS_FILE, '[]', 'utf8');
+if (!fs.existsSync(DISCARDED_FILE)) fs.writeFileSync(DISCARDED_FILE, '[]', 'utf8');
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -494,6 +496,7 @@ function buildStateSnapshot() {
     leads: readJsonSafe(LEADS_FILE, []),
     clients: readJsonSafe(CLIENTS_FILE, []),
     offers: readJsonSafe(OFFERS_FILE, []).slice(0, 100),
+    discardedProspects: readJsonSafe(DISCARDED_FILE, []).slice(0, 1000),
     audits: readJsonSafe(AUDITS_FILE, []).slice(0, 50)
   };
 }
@@ -1335,12 +1338,59 @@ const server = http.createServer(async (req, res) => {
         keyword: body.keyword || '',
         onlyNoWebsite: body.onlyNoWebsite !== false,
         onlyWithPhone: Boolean(body.onlyWithPhone),
-        limit: Number(body.limit) || 30
+        excludeExisting: body.excludeExisting !== false,
+        existingLeads: readJsonSafe(LEADS_FILE, []),
+        discardedProspects: readJsonSafe(DISCARDED_FILE, []),
+        page: Number(body.page) || 1,
+        limit: Number(body.limit) || 12
       });
       return sendJson(res, 200, { success: true, ...data });
     } catch (err) {
       return sendJson(res, 500, { success: false, error: 'Căutarea live a eșuat: ' + err.message });
     }
+  }
+
+  // Memorie permanentă firme aruncate / invalidate (ca să nu reapară niciodată la căutări viitoare)
+  if (pathname === '/api/prospect/discarded' && req.method === 'GET') {
+    const list = readJsonSafe(DISCARDED_FILE, []);
+    return sendJson(res, 200, { success: true, count: list.length, discarded: list.slice(0, 200) });
+  }
+
+  if (pathname === '/api/prospect/discard' && req.method === 'POST') {
+    try {
+      const body = await readBody(req);
+      const name = String(body.numeFirma || '').trim();
+      if (!name) return sendJson(res, 400, { success: false, error: 'Numele firmei este obligatoriu.' });
+      const list = readJsonSafe(DISCARDED_FILE, []);
+      const loc = String(body.localitate || '').trim();
+      const osmId = String(body.osmId || '').trim();
+      const exists = list.some(d => (osmId && d.osmId === osmId) || (d.numeFirma.toLowerCase() === name.toLowerCase() && (d.localitate || '').toLowerCase() === loc.toLowerCase()));
+      if (!exists) {
+        list.unshift({
+          id: 'disc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+          osmId,
+          numeFirma: name,
+          judet: String(body.judet || '').trim(),
+          localitate: loc,
+          telefon: String(body.telefon || '').trim(),
+          reason: String(body.reason || 'Invalidată la triaj').trim().slice(0, 80),
+          discardedAt: new Date().toISOString()
+        });
+        writeJsonSafe(DISCARDED_FILE, list.slice(0, 2000));
+        scheduleGitHubBackup(`Firmă invalidată: ${name}`);
+      }
+      return sendJson(res, 200, { success: true, count: list.length });
+    } catch (err) {
+      return sendJson(res, 500, { success: false, error: err.message });
+    }
+  }
+
+  if (pathname.startsWith('/api/prospect/discarded/') && req.method === 'DELETE') {
+    const id = pathname.replace('/api/prospect/discarded/', '');
+    const list = readJsonSafe(DISCARDED_FILE, []);
+    const next = list.filter(d => d.id !== id);
+    writeJsonSafe(DISCARDED_FILE, next);
+    return sendJson(res, 200, { success: true, count: next.length });
   }
 
   if (pathname === '/api/leads/bulk-import' && req.method === 'POST') {
@@ -1372,10 +1422,11 @@ const server = http.createServer(async (req, res) => {
           email: String(raw.email || '').trim(),
           websiteUrl: String(raw.websiteUrl || '').trim(),
           adresa: String(raw.adresa || loc).trim(),
+          eticheta: String(raw.eticheta || '').trim(),
           statusSite: String(raw.statusSite || (raw.websiteUrl ? 'Are site' : 'Fără site propriu')).trim(),
           temaRecomandata: 'Editorial Minimalist',
-          statusLead: 'De sunat',
-          note: raw.schedule ? `Program: ${raw.schedule}` : '',
+          statusLead: String(raw.statusLead || 'De sunat').trim(),
+          note: [raw.eticheta ? `Etichetă: ${raw.eticheta}` : '', raw.schedule ? `Program: ${raw.schedule}` : ''].filter(Boolean).join(' · '),
           createdAt: now,
           updatedAt: now
         };
@@ -2014,6 +2065,7 @@ async function initFromGitHubOnStartup() {
     if (Array.isArray(pulled.data.leads) && pulled.data.leads.length > 0) writeJsonSafe(LEADS_FILE, pulled.data.leads);
     if (Array.isArray(pulled.data.clients) && pulled.data.clients.length > 0) writeJsonSafe(CLIENTS_FILE, pulled.data.clients);
     if (Array.isArray(pulled.data.offers) && pulled.data.offers.length > 0) writeJsonSafe(OFFERS_FILE, pulled.data.offers);
+    if (Array.isArray(pulled.data.discardedProspects) && pulled.data.discardedProspects.length > 0) writeJsonSafe(DISCARDED_FILE, pulled.data.discardedProspects);
     if (Array.isArray(pulled.data.audits) && pulled.data.audits.length > 0) writeJsonSafe(AUDITS_FILE, pulled.data.audits);
     console.log('[AtelierGitHubSync] Stare restaurată din GitHub la pornire!');
   }

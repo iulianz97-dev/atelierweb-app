@@ -3,8 +3,23 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Atelier Web — Solicită un site pentru afacerea ta</title>
-  <meta name="description" content="Lasă-ne datele tale și echipa Atelier Web revine rapid cu o propunere clară de site web și conformitate pentru afacerea ta." />
+  <title>Atelier Web — Site-uri Web, Automatizări, SEO &amp; Cybersecurity pentru Afaceri</title>
+  <meta name="description" content="Creăm site-uri curate, rapide și sigure (Cybersecurity 10/10, SEO local, conformitate GDPR/ANPC și automatizări care economisesc timp) pentru firme din Vrancea, Buzău, Brăila, Galați, Bacău și toată România." />
+  <meta name="keywords" content="creare site web focsani, atelier web, automatizari firme, seo local vrancea, cybersecurity imm, conformitate gdpr anpc, site prezentare" />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <meta name="theme-color" content="#111111" />
+  <link rel="canonical" href="https://atelierweb-app.onrender.com/" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.ico" />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="ro_RO" />
+  <meta property="og:site_name" content="Atelier Web" />
+  <meta property="og:title" content="Atelier Web — Site-uri, Automatizări, SEO &amp; Cybersecurity 10/10" />
+  <meta property="og:description" content="Lasă-ne datele tale și revenim cu o propunere clară pentru firma ta: site rapid, conformitate GDPR/ANPC, SEO local și automatizări practice." />
+  <meta property="og:url" content="https://atelierweb-app.onrender.com/" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Atelier Web — Site-uri, Automatizări, SEO &amp; Cybersecurity" />
+  <meta name="twitter:description" content="Site-uri curate, automatizări care elimină munca repetitivă, SEO local și securitate 10/10." />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"ProfessionalService","name":"Atelier Web","description":"Creare site-uri web, automatizări IMM, conformitate GDPR/ANPC, SEO local și cybersecurity 10/10.","url":"https://atelierweb-app.onrender.com/","areaServed":["Vrancea","Buzău","Brăila","Galați","Bacău","România"],"serviceType":["Creare site web","Automatizări procese IMM","SEO Local","Cybersecurity Web","Audit conformitate ANPC și GDPR"]}</script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -51,6 +66,7 @@
       padding: 0 24px;
     }
 
+    /* Header */
     header {
       border-bottom: 1px solid var(--border);
       background: rgba(250, 250, 250, 0.9);
@@ -96,6 +112,7 @@
       color: var(--ink-muted);
     }
 
+    /* Main split layout */
     main {
       flex: 1;
       display: flex;
@@ -171,6 +188,7 @@
       color: var(--ink-secondary);
     }
 
+    /* Form card */
     .form-card {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -321,6 +339,7 @@
       text-underline-offset: 2px;
     }
 
+    /* Success state */
     .success-state {
       text-align: center;
       padding: 24px 8px;
@@ -374,6 +393,7 @@
       border-color: var(--ink);
     }
 
+    /* Footer */
     footer {
       border-top: 1px solid var(--border);
       padding: 20px 0;
@@ -403,6 +423,7 @@
       color: var(--ink);
     }
 
+    /* Modal GDPR */
     .modal-bg {
       position: fixed;
       inset: 0;
@@ -453,7 +474,91 @@
       margin-bottom: 10px;
     }
 
+    /* Catalog minimalist exemple automatizări */
+    .examples-section {
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      padding: 64px 0;
+    }
+
+    .examples-head {
+      max-width: 620px;
+      margin-bottom: 34px;
+    }
+
+    .examples-head h2 {
+      font-size: clamp(22px, 3vw, 28px);
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      margin-bottom: 8px;
+    }
+
+    .examples-head p {
+      font-size: 14.5px;
+      color: var(--ink-secondary);
+    }
+
+    .examples-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+    }
+
+    .ex-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .ex-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11.5px;
+      color: var(--ink-muted);
+      font-weight: 500;
+    }
+
+    .ex-time {
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--ink);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+
+    .ex-card h3 {
+      font-size: 15px;
+      font-weight: 600;
+      line-height: 1.35;
+      letter-spacing: -0.01em;
+    }
+
+    .ex-card p {
+      font-size: 13.5px;
+      color: var(--ink-secondary);
+      line-height: 1.5;
+    }
+
+    .ex-keep {
+      margin-top: auto;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      font-size: 12.5px;
+      color: var(--ink);
+      font-weight: 500;
+    }
+
     @media (max-width: 860px) {
+      .examples-grid {
+        grid-template-columns: 1fr;
+      }
       main {
         padding: 36px 0 48px;
       }
@@ -513,8 +618,15 @@
               <div class="pillar">
                 <span class="pillar-num">03</span>
                 <div>
-                  <strong>Contact rapid cu clienții</strong>
-                  <span>Integrare directă cu WhatsApp, apel rapid, hartă și programări online.</span>
+                  <strong>Cybersecurity 10/10 &amp; SEO Local</strong>
+                  <span>HTTPS/HSTS, antete OWASP, protecție anti-spam, Schema.org și indexare Google curată.</span>
+                </div>
+              </div>
+              <div class="pillar">
+                <span class="pillar-num">04</span>
+                <div>
+                  <strong>Automatizări care economisesc timp</strong>
+                  <span>Lead-uri direct pe WhatsApp, reminder programări, completare CUI și zero informații pierdute.</span>
                 </div>
               </div>
             </div>
@@ -528,6 +640,10 @@
               </div>
 
               <form class="form-body" id="clientLeadForm" novalidate>
+                <div style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden" aria-hidden="true">
+                  <label for="website_url">Website</label>
+                  <input type="text" id="website_url" name="website_url" tabindex="-1" autocomplete="off" />
+                </div>
                 <div class="row-2">
                   <div class="field">
                     <label for="nume">Nume <span class="req-star">*</span></label>
@@ -585,6 +701,75 @@
       </div>
     </main>
 
+    <!-- Catalog minimalist exemple concrete de automatizări -->
+    <section class="examples-section" aria-label="Exemple de automatizări">
+      <div class="container">
+        <div class="examples-head">
+          <span class="eyebrow">Catalog Exemple</span>
+          <h2>Automatizări concrete care elimină munca repetitivă</h2>
+          <p>Fără promisiuni vagi. Iată câteva dintre sistemele simple pe care le configurăm pentru firme ca să economisească timp zilnic și să nu mai piardă nicio informație:</p>
+        </div>
+
+        <div class="examples-grid">
+          <article class="ex-card">
+            <div class="ex-top"><span>Lead-uri &amp; Clienți</span><span class="ex-time">−45 min / zi</span></div>
+            <h3>Cereri din site și reclame direct într-un tabel + alertă WhatsApp</h3>
+            <p>Orice client care lasă datele intră automat într-o listă ordonată, primește confirmare pe loc, iar tu ești anunțat instant pe telefon.</p>
+            <div class="ex-keep">Zero numere de telefon sau cereri uitate.</div>
+          </article>
+
+          <article class="ex-card">
+            <div class="ex-top"><span>Programări</span><span class="ex-time">−1–2 ore / zi</span></div>
+            <h3>Reminder automat programări pe WhatsApp / SMS</h3>
+            <p>Cu 24h și 2h înainte, clientul primește singur ora și adresa pe Google Maps — nu mai suni manual zeci de persoane zilnic.</p>
+            <div class="ex-keep">Scade neprezentările și păstrează istoricul complet.</div>
+          </article>
+
+          <article class="ex-card">
+            <div class="ex-top"><span>Facturi &amp; Acte</span><span class="ex-time">−30–60 min / zi</span></div>
+            <h3>Completare automată firmă după CUI + oferte și contracte PDF</h3>
+            <p>Introduci doar CUI-ul și 3 detalii — sistemul preia datele din ANAF, generează documentul curat și îl arhivează pe client.</p>
+            <div class="ex-keep">Zero greșeli de copiere și arhivă ordonată automat.</div>
+          </article>
+
+          <article class="ex-card">
+            <div class="ex-top"><span>Termene</span><span class="ex-time">−3 ore / săpt.</span></div>
+            <h3>Alerte automate pentru scadențe, ITP, RCA, revizii sau contracte</h3>
+            <p>Sistemul urmărește singur datele de expirare și trimite memento politicos clientului și un rezumat echipei tale înainte de termen.</p>
+            <div class="ex-keep">Nu mai scapă nicio factură sau reînnoire.</div>
+          </article>
+
+          <article class="ex-card">
+            <div class="ex-top"><span>Organizare</span><span class="ex-time">−1 oră / zi</span></div>
+            <h3>Fișă unică de client &amp; raport automat la final de zi</h3>
+            <p>Toate notițele, pozele din teren și promisiunile stau pe fișa clientului, iar la ora 18:00 primești rezumatul zilei pe telefon.</p>
+            <div class="ex-keep">Informația rămâne în firmă, nu în telefoane personale.</div>
+          </article>
+
+          <article class="ex-card">
+            <div class="ex-top"><span>Reputație</span><span class="ex-time">Non-stop 24/7</span></div>
+            <h3>Răspuns automat în afara programului + recenzii Google</h3>
+            <p>Preia automat cererile de seară/weekend, iar după finalizarea lucrării trimite clientului link direct (1 click) pentru recenzie Google.</p>
+            <div class="ex-keep">Captezi clienții noi chiar și când biroul e închis.</div>
+          </article>
+
+          <article class="ex-card">
+            <div class="ex-top"><span>Cybersecurity 10/10</span><span class="ex-time">Protecție 24/7</span></div>
+            <h3>Securizare OWASP A+, Email Firmă (SPF/DKIM/DMARC) &amp; Backup 3-2-1</h3>
+            <p>Antete de securitate HSTS/CSP, protecție anti-brute-force, 2FA, monitorizare uptime și backup automat criptat zilnic.</p>
+            <div class="ex-keep">Zero breșe banale, zero emailuri în Spam, recuperare rapidă.</div>
+          </article>
+
+          <article class="ex-card">
+            <div class="ex-top"><span>SEO Local 10/10</span><span class="ex-time">Trafic organic</span></div>
+            <h3>Date structurate Schema.org, Google Search Console &amp; Viteză Mobil</h3>
+            <p>Canonical, Open Graph pentru share curat pe WhatsApp/Facebook, sitemap automat, robots.txt și optimizare pe telefon.</p>
+            <div class="ex-keep">Te găsesc clienții locali pe Google fără să plătești fiecare click.</div>
+          </article>
+        </div>
+      </div>
+    </section>
+
     <footer>
       <div class="container footer-inner">
         <span>© <span id="yearNow">2026</span> Atelier Web</span>
@@ -597,6 +782,7 @@
     </footer>
   </div>
 
+  <!-- Modal GDPR minimalist -->
   <div class="modal-bg" id="gdprModal" role="dialog" aria-modal="true" aria-labelledby="gdprTitle">
     <div class="modal-box">
       <div class="modal-top">
@@ -630,7 +816,8 @@
           telefon: form.telefon.value.trim(),
           email: form.email.value.trim(),
           numeFirma: form.numeFirma.value.trim(),
-          cui: form.cui.value.trim()
+          cui: form.cui.value.trim(),
+          website_url: form.website_url ? form.website_url.value : ''
         };
 
         if (!payload.nume || !payload.prenume) {
@@ -674,6 +861,7 @@
           successState.classList.add('visible');
           form.reset();
         } catch (err) {
+          // Fallback dacă pagina e deschisă direct fără server local (file://)
           if (location.protocol === 'file:') {
             successName.textContent = payload.prenume;
             formContainer.style.display = 'none';
@@ -694,6 +882,7 @@
         formError.textContent = '';
       });
 
+      // Modal GDPR
       const gdprModal = document.getElementById('gdprModal');
       const openModal = (e) => { e.preventDefault(); gdprModal.classList.add('open'); };
       document.getElementById('openGdpr').addEventListener('click', openModal);
