@@ -2,6 +2,8 @@
 document.addEventListener('DOMContentLoaded', () => {
   let salesCatalog = { services: [], packages: [] };
   let clientsList = [];
+  let clientsRole = 'admin';
+  let clientFilterMode = 'all';
   let selectedClientId = null;
   let activeMode = 'vanzare'; // 'vanzare' | 'gestionare'
 
@@ -87,8 +89,8 @@ document.addEventListener('DOMContentLoaded', () => {
     btn.addEventListener('click', () => setSplitMode(btn.dataset.pillar, true));
   });
 
-  // Legăm și butoanele din sub-meniu ale noilor module (#view-prospect, #view-pitch, #view-clients și #view-video)
-  document.querySelectorAll('.module-btn[data-module="prospect"], .module-btn[data-module="pitch"], .module-btn[data-module="clients"], .module-btn[data-module="video"]').forEach(btn => {
+  // Legăm și butoanele din sub-meniu ale noilor module (#view-prospect, #view-pitch, #view-clients, #view-video și #view-unused)
+  document.querySelectorAll('.module-btn[data-module="prospect"], .module-btn[data-module="pitch"], .module-btn[data-module="clients"], .module-btn[data-module="video"], .module-btn[data-module="unused"]').forEach(btn => {
     btn.addEventListener('click', () => {
       if (window.AtelierBridge) window.AtelierBridge.switchModule(btn.dataset.module);
     });
@@ -533,6 +535,22 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     }
 
+    // Preseturi 1-Click Oferte B2B2B (Contabili, Avocați/Notari, Brokeri, Imobiliare/Fonduri UE)
+    const B2B_PRESETS = {
+      contabil: { numeFirma: 'Cabinet Expertiză Contabilă (Model)', domeniu: 'Contabilitate & Audit Fiscal CECCAR', localitate: 'România', judet: '', telefon: '', statusSite: 'Site existent' },
+      juridic: { numeFirma: 'Cabinet Avocatură / Birou Notarial (Model)', domeniu: 'Avocatură & Notariat (Secret Profesional)', localitate: 'România', judet: '', telefon: '', statusSite: 'Site existent' },
+      broker: { numeFirma: 'Agenție Broker Asigurări & Credite (Model)', domeniu: 'Broker Asigurări RCA CASCO & Credite', localitate: 'România', judet: '', telefon: '', statusSite: 'Site existent' },
+      reprezentare: { numeFirma: 'Agenție Imobiliară / Consultanță Fonduri UE (Model)', domeniu: 'Imobiliare, Fonduri Europene & Administrare Imobile', localitate: 'România', judet: '', telefon: '', statusSite: 'Site existent' }
+    };
+    document.querySelectorAll('[data-b2b-preset]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const preset = B2B_PRESETS[btn.dataset.b2bPreset];
+        if (!preset) return;
+        loadLeadIntoPitch(preset);
+        toast(`Preset încărcat: ${preset.numeFirma}. Înlocuiește doar numele firmei client și apasă Generează!`, 'success');
+      });
+    });
+
     // GENERARE PACHET COMPLET (Demo Site + Ofertă Personalizată PDF + Kit Outreach)
     const btnGen = document.getElementById('btnGenerateFullPitch');
     if (btnGen) {
@@ -594,12 +612,21 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const data = await apiJson('/api/clients');
       clientsList = data.clients || [];
+      clientsRole = data.role || 'admin';
       const cntEl = document.getElementById('clientsNavCount');
       if (cntEl) cntEl.textContent = String(clientsList.length);
       if (!selectedClientId && clientsList.length) selectedClientId = clientsList[0].id;
       renderClientsView();
     } catch {}
   }
+
+  document.querySelectorAll('#clientsStatusFilters [data-cli-filter]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      clientFilterMode = btn.dataset.cliFilter || 'all';
+      document.querySelectorAll('#clientsStatusFilters [data-cli-filter]').forEach(b => b.classList.toggle('active', b === btn));
+      renderClientsView();
+    });
+  });
 
   function daysUntil(dateStr) {
     if (!dateStr) return 999;
@@ -621,8 +648,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const setT = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
     setT('kpiClientsCount', String(activeClients.length));
-    setT('kpiClientsMrr', `${totalMrr.toLocaleString('ro-RO')} LEI`);
-    setT('kpiClientsOneTime', `${totalOneTime.toLocaleString('ro-RO')} LEI`);
+    setT('kpiClientsMrr', clientsRole === 'admin' ? `${totalMrr.toLocaleString('ro-RO')} LEI` : 'Confidențial');
+    setT('kpiClientsOneTime', clientsRole === 'admin' ? `${totalOneTime.toLocaleString('ro-RO')} LEI` : 'Confidențial');
     setT('kpiClientsExpiring', String(expiringCount));
 
     const listEl = document.getElementById('clientsListCol');
@@ -630,13 +657,23 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!listEl || !detailEl) return;
 
     const q = (document.getElementById('clientSearchInput')?.value || '').trim().toLowerCase();
-    const filtered = clientsList.filter(c => !q || `${c.numeFirma} ${c.cui} ${c.domeniu} ${c.pachet}`.toLowerCase().includes(q));
+    const filtered = clientsList.filter(c => {
+      if (q && !`${c.numeFirma} ${c.cui} ${c.domeniu} ${c.pachet} ${c.telefon} ${c.persoanaContact}`.toLowerCase().includes(q)) return false;
+      if (clientFilterMode === 'unpaid') return c.paymentState === 'SIGNED_UNPAID';
+      if (clientFilterMode === 'due7') {
+        const r = c.renewals || {};
+        return [r.nextBillingDate, r.domainExpiry, r.sslExpiry, r.hostingExpiry].some(d => daysUntil(d) <= 7);
+      }
+      if (clientFilterMode === 'sla') return c.statusClient === 'Așteptare client' || (c.sla && c.sla.slaStatus === 'BLOCKED_BY_CLIENT');
+      if (clientFilterMode !== 'all') return c.statusClient === clientFilterMode;
+      return true;
+    });
 
     if (!filtered.length) {
       listEl.innerHTML = `
         <div class="empty-state">
-          <p>Încă nu ai clienți activi în Gestionare.</p>
-          <p style="margin-top:8px">Apasă <strong>„✓ Client”</strong> pe un lead câștigat din <strong>01 / VÂNZARE</strong> sau apasă <strong>„+ Client Nou”</strong> mai sus.</p>
+          <p>${clientsList.length ? 'Niciun client nu corespunde filtrului selectat.' : 'Încă nu ai clienți activi în Gestionare.'}</p>
+          ${!clientsList.length ? '<p style="margin-top:8px">Apasă <strong>„✓ Client”</strong> pe un lead câștigat din <strong>01 / VÂNZARE</strong> sau apasă <strong>„+ Client Nou”</strong> mai sus.</p>' : ''}
         </div>`;
       detailEl.innerHTML = '<div class="empty-state"><p>Selectează un client activ pentru a-i gestiona site-ul, conformitatea, automatizările, scadențele și contractele.</p></div>';
       return;
@@ -647,6 +684,17 @@ document.addEventListener('DOMContentLoaded', () => {
       const done = checks.filter(Boolean).length;
       const pct = checks.length ? Math.round((done / checks.length) * 100) : 0;
       const isSel = c.id === selectedClientId;
+      const openTickets = (c.tickets || []).filter(t => t.status !== 'Rezolvat').length;
+      const r = c.renewals || {};
+      const mrrLeft = daysUntil(r.nextBillingDate);
+      const flags = [];
+      if (c.paymentState === 'SIGNED_UNPAID') flags.push('<span class="cli-flag flag-warn">💳 AVANS</span>');
+      if (mrrLeft <= 0 && (Number(c.mrrValue) || 0) > 0) flags.push('<span class="cli-flag flag-danger">🔴 RESTANT</span>');
+      else if (mrrLeft <= 7 && (Number(c.mrrValue) || 0) > 0) flags.push(`<span class="cli-flag flag-warn">⏰ ${mrrLeft}z</span>`);
+      if (c.statusClient === 'Așteptare client' || (c.sla && c.sla.slaStatus === 'BLOCKED_BY_CLIENT')) flags.push('<span class="cli-flag flag-danger">⏳ SLA</span>');
+      if (c.portalUnreadChange) flags.push('<span class="cli-flag flag-info">📥 PORTAL</span>');
+      if (openTickets > 0) flags.push(`<span class="cli-flag flag-muted">🎫 ${openTickets}</span>`);
+
       return `
         <button type="button" class="client-list-item ${isSel ? 'active' : ''}" data-select-client="${esc(c.id)}">
           <div class="cli-item-top">
@@ -654,8 +702,9 @@ document.addEventListener('DOMContentLoaded', () => {
             <span class="cli-status-tag">${esc(c.statusClient || 'Activ')}</span>
           </div>
           <div class="cli-item-sub">${esc(c.pachet || 'Servicii digitale')}</div>
+          ${flags.length ? `<div class="cli-flags-row">${flags.join('')}</div>` : ''}
           <div class="cli-item-meta">
-            <span>MRR: <strong>${(Number(c.mrrValue) || 0).toLocaleString('ro-RO')} LEI</strong></span>
+            <span>MRR: <strong>${clientsRole === 'admin' ? (Number(c.mrrValue) || 0).toLocaleString('ro-RO') + ' LEI' : 'Confidențial'}</strong></span>
             <span>Livrare: ${pct}%</span>
           </div>
         </button>
@@ -693,57 +742,80 @@ document.addEventListener('DOMContentLoaded', () => {
       return '';
     };
 
+    const isAdmin = clientsRole === 'admin';
+    const waDigits = String(c.telefon || '').replace(/\D/g, '');
+    const waHref = waDigits ? `https://wa.me/${waDigits.startsWith('0') ? '4' + waDigits : waDigits}` : '';
+    const tasks = Array.isArray(c.deliveryTasks) ? c.deliveryTasks : [];
+    const tickets = Array.isArray(c.tickets) ? c.tickets : [];
+    const payments = Array.isArray(c.payments) ? c.payments : [];
+    const paidSum = payments.filter(p => p.status === 'Încasat').reduce((s, p) => s + (Number(p.amount) || 0), 0);
+
     container.innerHTML = `
       <div class="cli-detail-head">
         <div>
-          <span class="micro-eyebrow">FIȘĂ CLIENT ACTIV · ${esc(c.cui || 'FĂRĂ CUI')}</span>
+          <span class="micro-eyebrow">FIȘĂ CLIENT ACTIV · ${esc(c.cui || 'FĂRĂ CUI')} · ${esc(c.paymentState || 'PAID_ONBOARDING')}</span>
           <h3>${esc(c.numeFirma)}</h3>
-          <p class="cli-subline">${esc(c.domeniu || 'Servicii')} · ${esc(c.localitate || c.judet || '')} · Tel: ${esc(c.telefon || '—')}</p>
+          <p class="cli-subline">${esc(c.domeniu || 'Servicii')} · ${esc(c.localitate || c.judet || '')} · Tel: ${esc(c.telefon || '—')} ${c.email ? '· ' + esc(c.email) : ''}</p>
         </div>
         <div class="cli-quick-btns">
-          ${c.paymentState === 'SIGNED_UNPAID' ? `<button type="button" class="btn btn-outline-win btn-sm" id="btnCliConfirmPayment">✓ Confirmă Plată &amp; Deblochează Portal</button>` : ''}
+          ${c.paymentState === 'SIGNED_UNPAID' && isAdmin ? `<button type="button" class="btn btn-outline-win btn-sm" id="btnCliConfirmPayment">✓ Confirmă Plată &amp; Deblochează Portal</button>` : ''}
+          ${waHref ? `<a class="btn btn-secondary btn-sm" href="${esc(waHref)}" target="_blank" rel="noopener">↗ WhatsApp</a>` : ''}
           ${c.portalToken ? `<a class="btn btn-primary btn-sm" href="/portal/${esc(c.portalToken)}" target="_blank" rel="noopener">↗ Portal Client</a>` : ''}
           ${c.portalToken ? `<button type="button" class="btn btn-secondary btn-sm" id="btnCopyPortalLink">Copiază Link Portal</button>` : ''}
           <button type="button" class="btn btn-secondary btn-sm" id="btnCliOpenBuilder">Constructor Site</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnCliOpenVideo">🎬 Reclamă Video</button>
           <button type="button" class="btn btn-secondary btn-sm" id="btnCliOpenAudit">Audit Cyber/GDPR</button>
           <button type="button" class="btn btn-secondary btn-sm" id="btnCliOpenDocs">Acte &amp; Contracte</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btnCliOpenAutoKit">🤖 Kit Bot WhatsApp (n8n)</button>
+          ${isAdmin && Number(c.mrrValue) > 0 ? `<button type="button" class="btn btn-outline-win btn-sm" id="btnCliMarkMrrPaid">💰 ✓ Încasat MRR (+30z)</button>` : ''}
           ${c.offerUrl ? `<a class="btn btn-ghost btn-sm" href="${esc(c.offerUrl)}" target="_blank" rel="noopener">↗ Ofertă</a>` : ''}
           ${c.demoUrl ? `<a class="btn btn-ghost btn-sm" href="${esc(c.demoUrl)}" target="_blank" rel="noopener">↗ Demo</a>` : ''}
+          ${isAdmin ? `<button type="button" class="btn btn-ghost btn-sm" id="btnCliDelete" style="color:#991b1b" title="Șterge definitiv clientul">🗑️ Șterge</button>` : ''}
         </div>
       </div>
 
-      ${(c.clientMaterials || (c.upsellRequests && c.upsellRequests.length)) ? `
+      ${(c.clientMaterials || (c.upsellRequests && c.upsellRequests.length) || c.portalUnreadChange) ? `
       <div class="portal-inbox-box" style="margin-bottom:14px">
-        <span class="micro-eyebrow">PRIMIT DIRECT DIN PORTALUL CLIENTULUI</span>
-        ${c.clientMaterials ? `<div style="font-size:12.5px;margin-top:4px"><strong>Program:</strong> ${esc(c.clientMaterials.schedule || '—')} · <strong>Servicii:</strong> ${esc(c.clientMaterials.servicesText || '—')} · <strong>Link poze/Note:</strong> ${esc(c.clientMaterials.notes || '—')}</div>` : ''}
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+          <span class="micro-eyebrow">📥 PRIMIT DIRECT DIN PORTALUL CLIENTULUI</span>
+          ${c.portalUnreadChange ? `<button type="button" class="btn btn-ghost btn-sm" id="btnCliClearPortalFlag">✓ Marchează văzut</button>` : ''}
+        </div>
+        ${c.clientMaterials ? `<div style="font-size:12.5px;margin-top:4px"><strong>Program:</strong> ${esc(c.clientMaterials.schedule || '—')} · <strong>WhatsApp Bot:</strong> ${esc(c.clientMaterials.whatsappDedicated || '—')} · <strong>Calendar/Facturare:</strong> ${esc(c.clientMaterials.calendarEmail || '—')}<br/><strong>Servicii:</strong> ${esc(c.clientMaterials.servicesText || '—')} · <strong>Link poze/ONRC:</strong> ${esc(c.clientMaterials.notes || '—')}</div>` : ''}
         ${(c.upsellRequests && c.upsellRequests.length) ? `<div style="font-size:12.5px;margin-top:6px;color:var(--success)"><strong>💰 Cereri Upsell din Portal:</strong> ${c.upsellRequests.map(u => esc(u.serviceName)).join(', ')}</div>` : ''}
       </div>` : ''}
 
       <div class="cli-grid-two">
         <div class="cli-panel">
-          <h4>Date Contractuale &amp; Abonament</h4>
+          <h4>Date Firmă, Contact, Abonament &amp; Scadențe</h4>
           <div class="field-row">
             <div class="field">
               <label>Status client</label>
               <select id="cliEditStatus">
-                ${['Onboarding', 'Activ', 'Mentenanță', 'Pauză'].map(s => `<option ${c.statusClient === s ? 'selected' : ''}>${s}</option>`).join('')}
+                ${['Onboarding', 'Activ', 'Așteptare client', 'Mentenanță', 'Pauză'].map(s => `<option ${c.statusClient === s ? 'selected' : ''}>${s}</option>`).join('')}
               </select>
             </div>
             <div class="field">
-              <label>Website Live</label>
-              <input type="text" id="cliEditWeb" value="${esc(c.websiteUrl || '')}" placeholder="https://firma.ro" />
+              <label>Pachet</label>
+              <input type="text" id="cliEditPachet" value="${esc(c.pachet || '')}" />
             </div>
           </div>
           <div class="field-row">
-            <div class="field">
-              <label>Valoare One-Time (LEI)</label>
-              <input type="number" id="cliEditOne" value="${Number(c.oneTimeValue) || 0}" />
-            </div>
-            <div class="field">
-              <label>Abonament Lunar MRR (LEI)</label>
-              <input type="number" id="cliEditMrr" value="${Number(c.mrrValue) || 0}" />
-            </div>
+            <div class="field"><label>Persoană contact</label><input type="text" id="cliEditContact" value="${esc(c.persoanaContact || '')}" /></div>
+            <div class="field"><label>CUI</label><input type="text" id="cliEditCui" value="${esc(c.cui || '')}" /></div>
           </div>
+          <div class="field-row">
+            <div class="field"><label>Telefon</label><input type="text" id="cliEditPhone" value="${esc(c.telefon || '')}" /></div>
+            <div class="field"><label>Email</label><input type="email" id="cliEditEmail" value="${esc(c.email || '')}" /></div>
+          </div>
+          <div class="field-row">
+            <div class="field"><label>Website Live</label><input type="text" id="cliEditWeb" value="${esc(c.websiteUrl || '')}" placeholder="https://firma.ro" /></div>
+            <div class="field"><label>Adresă sediu</label><input type="text" id="cliEditAddr" value="${esc(c.adresa || '')}" /></div>
+          </div>
+          ${isAdmin ? `
+          <div class="field-row">
+            <div class="field"><label>Valoare One-Time (LEI)</label><input type="number" id="cliEditOne" value="${Number(c.oneTimeValue) || 0}" /></div>
+            <div class="field"><label>Abonament Lunar MRR (LEI)</label><input type="number" id="cliEditMrr" value="${Number(c.mrrValue) || 0}" /></div>
+          </div>` : `<p class="hint" style="margin:6px 0">Valorile financiare sunt vizibile exclusiv pentru rolul Admin.</p>`}
           <div class="field-row">
             <div class="field"><label>Expirare Domeniu ${fmtAlert(r.domainExpiry)}</label><input type="date" id="cliExpDomain" value="${esc(r.domainExpiry || '')}" /></div>
             <div class="field"><label>Expirare SSL ${fmtAlert(r.sslExpiry)}</label><input type="date" id="cliExpSsl" value="${esc(r.sslExpiry || '')}" /></div>
@@ -765,8 +837,82 @@ document.addEventListener('DOMContentLoaded', () => {
               </label>
             `).join('')}
           </div>
+
+          <h4 style="margin-top:16px">Task-uri Livrare Interactive (${tasks.filter(t => t.done).length}/${tasks.length})</h4>
+          <div style="display:flex;gap:6px;margin-bottom:8px">
+            <input type="text" id="cliNewTaskInput" placeholder="+ Task livrare nou (ex: Configurează Meta Template)..." />
+            <button type="button" class="btn btn-secondary btn-sm" id="btnCliAddTask">+</button>
+          </div>
+          <div class="cli-tasks-list">
+            ${tasks.length ? tasks.map((t, idx) => `
+              <label class="cli-check-row ${t.done ? 'is-done' : ''}">
+                <input type="checkbox" data-cli-task="${idx}" ${t.done ? 'checked' : ''} />
+                <span><strong>${esc(t.day || 'Task')}:</strong> ${esc(t.title)} ${t.due ? `<small class="hint">(${esc(t.due)})</small>` : ''}</span>
+              </label>
+            `).join('') : '<p class="hint">Niciun task adăugat încă.</p>'}
+          </div>
         </div>
       </div>
+
+      <!-- TICHETE SUPORT & CERERI MODIFICĂRI -->
+      <div class="cli-panel" style="margin-top:14px">
+        <div class="block-head">
+          <h4>🎫 Tichete Suport &amp; Cereri Modificări (${tickets.filter(t => t.status !== 'Rezolvat').length} active / ${tickets.length} total)</h4>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
+          <input type="text" id="cliNewTicketTitle" placeholder="Ex: Schimbare orar pe site / adăugare serviciu nou în bot WhatsApp..." style="flex:1 1 220px" />
+          <select id="cliNewTicketPrio" style="max-width:120px">
+            <option value="Normal">Normal</option>
+            <option value="Urgent">Urgent</option>
+          </select>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnCliAddTicket">+ Tichet</button>
+        </div>
+        <div class="cli-services-list">
+          ${tickets.length ? tickets.map(t => `
+            <div class="cli-srv-row">
+              <div>
+                <strong>${t.priority === 'Urgent' ? '🔴 ' : ''}${esc(t.title)}</strong>
+                <small>${esc(t.source || 'Echipă')} · ${t.createdAt ? new Date(t.createdAt).toLocaleDateString('ro-RO') : ''}</small>
+              </div>
+              <select data-cli-ticket-st="${esc(t.id)}">
+                ${['Nou', 'În lucru', 'Rezolvat'].map(st => `<option ${t.status === st ? 'selected' : ''}>${st}</option>`).join('')}
+              </select>
+            </div>
+          `).join('') : '<p class="small-note">Niciun tichet deschis. Cererile trimise de client din Portal apar automat aici.</p>'}
+        </div>
+      </div>
+
+      ${isAdmin ? `
+      <!-- REGISTRU ÎNCASĂRI / FACTURI & ACT ADIȚIONAL SHA-256 -->
+      <div class="cli-grid-two" style="margin-top:14px">
+        <div class="cli-panel">
+          <div class="block-head">
+            <h4>🧾 Registru Încasări &amp; Facturi (Total încasat: ${paidSum.toLocaleString('ro-RO')} LEI)</h4>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+            <select id="cliPayType" style="max-width:130px"><option>Abonament MRR</option><option>Avans 50%</option><option>Diferență Proiect</option><option>Act Adițional</option></select>
+            <input type="number" id="cliPayAmt" placeholder="Sumă LEI" value="${Number(c.mrrValue) || Number(c.oneTimeValue) || 0}" style="max-width:110px" />
+            <input type="text" id="cliPayInv" placeholder="Nr. factură" style="max-width:120px" />
+            <button type="button" class="btn btn-secondary btn-sm" id="btnCliAddPayment">+ Înregistrează</button>
+          </div>
+          <ul class="cli-log-list">
+            ${payments.length ? payments.slice(0, 8).map(p => `<li><span>${esc(p.date)}</span> <strong>${esc(p.type)}</strong> ${p.invoiceNo ? '#' + esc(p.invoiceNo) : ''} — <strong>${(Number(p.amount) || 0).toLocaleString('ro-RO')} LEI</strong> (${esc(p.status)})</li>`).join('') : '<li class="hint">Nicio plată înregistrată încă.</li>'}
+          </ul>
+        </div>
+
+        <div class="cli-panel">
+          <div class="block-head">
+            <h4>📜 Emitere Act Adițional Imutabil (SHA-256)</h4>
+          </div>
+          <p class="hint" style="margin-bottom:8px">Leagă criptografic de contractul inițial orice modul/upsell nou și actualizează automat valoarea clientului.</p>
+          <div class="field"><label>Descriere act adițional / modul nou</label><input type="text" id="cliAddendTitle" placeholder="Ex: Activare Bot WhatsApp Programări" /></div>
+          <div class="field-row">
+            <div class="field"><label>+ One-Time (LEI)</label><input type="number" id="cliAddendOne" value="0" /></div>
+            <div class="field"><label>+ MRR / lună (LEI)</label><input type="number" id="cliAddendMrr" value="0" /></div>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" id="btnCliEmitAddendum">📜 Emite Act Adițional SHA-256</button>
+        </div>
+      </div>` : ''}
 
       <div class="cli-panel" style="margin-top:14px">
         <div class="block-head">
@@ -809,11 +955,24 @@ document.addEventListener('DOMContentLoaded', () => {
     // Evenimente fișă client
     document.getElementById('btnCliConfirmPayment')?.addEventListener('click', async () => {
       try {
-        await apiJson(`/api/clients/${encodeURIComponent(c.id)}/confirm-payment`, { method: 'POST', body: '{}' });
-        toast('Plată confirmată! Portalul clientului a fost deblocat complet și cronometrul SLA a pornit.', 'success');
+        const res = await apiJson(`/api/clients/${encodeURIComponent(c.id)}/confirm-payment`, { method: 'POST', body: '{}' });
+        toast('Plată confirmată! Portalul e deblocat, task-urile pe 4 zile au pornit și mesajul de bun-venit e gata!', 'success');
         await loadClients();
+        loadAutopilotToday();
+        if (res.welcomeWhatsappUrl && confirm('Plata confirmată! Vrei să deschizi WhatsApp cu mesajul de Bun-Venit + Link Portal gata scris?')) {
+          window.open(res.welcomeWhatsappUrl, '_blank', 'noopener');
+        }
       } catch (err) { toast(err.message, 'error'); }
     });
+    document.getElementById('btnCliMarkMrrPaid')?.addEventListener('click', async () => {
+      try {
+        const res = await apiJson(`/api/clients/${encodeURIComponent(c.id)}/mark-mrr-paid`, { method: 'POST', body: '{}' });
+        toast(`MRR marcat încasat! Următoarea scadență: ${res.nextBillingDate}`, 'success');
+        await loadClients();
+        loadAutopilotToday();
+      } catch (err) { toast(err.message, 'error'); }
+    });
+    document.getElementById('btnCliOpenAutoKit')?.addEventListener('click', () => openClientAutomationKit(c));
     document.getElementById('btnCopyPortalLink')?.addEventListener('click', async () => {
       const url = `${location.origin}/portal/${c.portalToken}`;
       try { await navigator.clipboard.writeText(url); } catch {}
@@ -832,31 +991,146 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('btnCliOpenDocs')?.addEventListener('click', () => {
       window.AtelierBridge.loadEntityIntoBuilder(c);
       window.AtelierBridge.switchModule('docs');
-      setTimeout(() => document.getElementById('btnDocPullFromBuilder')?.click(), 120);
+      window.dispatchEvent(new CustomEvent('atelier:select-doc-client', { detail: { client: c } }));
+    });
+    document.getElementById('btnCliOpenVideo')?.addEventListener('click', () => {
+      window.AtelierBridge.switchModule('video');
+      window.dispatchEvent(new CustomEvent('atelier:open-video-client', { detail: { client: c } }));
+    });
+    document.getElementById('btnCliClearPortalFlag')?.addEventListener('click', async () => {
+      try {
+        await apiJson(`/api/clients/${encodeURIComponent(c.id)}`, { method: 'PATCH', body: JSON.stringify({ portalUnreadChange: false }) });
+        await loadClients();
+      } catch {}
+    });
+    document.getElementById('btnCliDelete')?.addEventListener('click', async () => {
+      if (!confirm(`Ștergi definitiv clientul ${c.numeFirma}?`)) return;
+      try {
+        await apiJson(`/api/clients/${encodeURIComponent(c.id)}`, { method: 'DELETE' });
+        selectedClientId = null;
+        toast(`Client șters: ${c.numeFirma}`, 'info');
+        await loadClients();
+        loadAutopilotToday();
+      } catch (err) { toast(err.message, 'error'); }
     });
 
     document.getElementById('btnSaveClientMeta')?.addEventListener('click', async () => {
       try {
+        const payload = {
+          statusClient: document.getElementById('cliEditStatus').value,
+          pachet: document.getElementById('cliEditPachet').value.trim(),
+          persoanaContact: document.getElementById('cliEditContact').value.trim(),
+          cui: document.getElementById('cliEditCui').value.trim(),
+          telefon: document.getElementById('cliEditPhone').value.trim(),
+          email: document.getElementById('cliEditEmail').value.trim(),
+          websiteUrl: document.getElementById('cliEditWeb').value.trim(),
+          adresa: document.getElementById('cliEditAddr').value.trim(),
+          renewals: {
+            domainExpiry: document.getElementById('cliExpDomain').value,
+            sslExpiry: document.getElementById('cliExpSsl').value,
+            hostingExpiry: document.getElementById('cliExpHost').value,
+            nextBillingDate: document.getElementById('cliExpBill').value
+          }
+        };
+        if (isAdmin && document.getElementById('cliEditOne')) {
+          payload.oneTimeValue = Number(document.getElementById('cliEditOne').value) || 0;
+          payload.mrrValue = Number(document.getElementById('cliEditMrr').value) || 0;
+        }
         await apiJson(`/api/clients/${encodeURIComponent(c.id)}`, {
           method: 'PATCH',
-          body: JSON.stringify({
-            statusClient: document.getElementById('cliEditStatus').value,
-            websiteUrl: document.getElementById('cliEditWeb').value.trim(),
-            oneTimeValue: Number(document.getElementById('cliEditOne').value) || 0,
-            mrrValue: Number(document.getElementById('cliEditMrr').value) || 0,
-            renewals: {
-              domainExpiry: document.getElementById('cliExpDomain').value,
-              sslExpiry: document.getElementById('cliExpSsl').value,
-              hostingExpiry: document.getElementById('cliExpHost').value,
-              nextBillingDate: document.getElementById('cliExpBill').value
-            }
-          })
+          body: JSON.stringify(payload)
         });
         toast('Date client salvate!', 'success');
         await loadClients();
+        loadAutopilotToday();
       } catch (err) {
         toast('Eroare salvare: ' + err.message, 'error');
       }
+    });
+
+    // Task-uri livrare interactive
+    container.querySelectorAll('[data-cli-task]').forEach(chk => {
+      chk.addEventListener('change', async () => {
+        const idx = Number(chk.dataset.cliTask);
+        const list = Array.isArray(c.deliveryTasks) ? [...c.deliveryTasks] : [];
+        if (list[idx]) list[idx].done = chk.checked;
+        try {
+          await apiJson(`/api/clients/${encodeURIComponent(c.id)}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ deliveryTasks: list })
+          });
+          await loadClients();
+        } catch {}
+      });
+    });
+    document.getElementById('btnCliAddTask')?.addEventListener('click', async () => {
+      const inp = document.getElementById('cliNewTaskInput');
+      const txt = (inp?.value || '').trim();
+      if (!txt) return;
+      const list = [...(c.deliveryTasks || []), { id: 't_' + Date.now().toString(36), day: 'Task', due: new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10), title: txt, done: false }];
+      try {
+        await apiJson(`/api/clients/${encodeURIComponent(c.id)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ deliveryTasks: list, logEntry: `Task nou adăugat: ${txt}` })
+        });
+        await loadClients();
+      } catch (e) { toast(e.message, 'error'); }
+    });
+
+    // Tichete suport & modificări
+    document.getElementById('btnCliAddTicket')?.addEventListener('click', async () => {
+      const title = (document.getElementById('cliNewTicketTitle')?.value || '').trim();
+      const priority = document.getElementById('cliNewTicketPrio')?.value || 'Normal';
+      if (!title) return;
+      try {
+        await apiJson(`/api/clients/${encodeURIComponent(c.id)}/tickets`, {
+          method: 'POST',
+          body: JSON.stringify({ title, priority })
+        });
+        toast('Tichet adăugat!', 'success');
+        await loadClients();
+      } catch (e) { toast(e.message, 'error'); }
+    });
+    container.querySelectorAll('[data-cli-ticket-st]').forEach(sel => {
+      sel.addEventListener('change', async () => {
+        try {
+          await apiJson(`/api/clients/${encodeURIComponent(c.id)}/tickets/${encodeURIComponent(sel.dataset.cliTicketSt)}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ status: sel.value })
+          });
+          toast(`Tichet actualizat: ${sel.value}`, 'success');
+          await loadClients();
+        } catch (e) { toast(e.message, 'error'); }
+      });
+    });
+
+    // Registru plăți & Act adițional SHA-256 (Admin)
+    document.getElementById('btnCliAddPayment')?.addEventListener('click', async () => {
+      const type = document.getElementById('cliPayType')?.value || 'Factură';
+      const amount = Number(document.getElementById('cliPayAmt')?.value) || 0;
+      const invoiceNo = (document.getElementById('cliPayInv')?.value || '').trim();
+      try {
+        await apiJson(`/api/clients/${encodeURIComponent(c.id)}/payments`, {
+          method: 'POST',
+          body: JSON.stringify({ type, amount, invoiceNo, status: 'Încasat' })
+        });
+        toast(`Încasare înregistrată: ${amount.toLocaleString('ro-RO')} LEI`, 'success');
+        await loadClients();
+      } catch (e) { toast(e.message, 'error'); }
+    });
+    document.getElementById('btnCliEmitAddendum')?.addEventListener('click', async () => {
+      const title = (document.getElementById('cliAddendTitle')?.value || '').trim();
+      const oneTimeValue = Number(document.getElementById('cliAddendOne')?.value) || 0;
+      const mrrValue = Number(document.getElementById('cliAddendMrr')?.value) || 0;
+      if (!title) { toast('Introdu descrierea actului adițional.', 'error'); return; }
+      try {
+        const res = await apiJson(`/api/clients/${encodeURIComponent(c.id)}/addendum`, {
+          method: 'POST',
+          body: JSON.stringify({ title, oneTimeValue, mrrValue })
+        });
+        toast(`Act adițional emis cu SHA-256: ${(res.snapshot?.sha256 || '').slice(0, 12)}!`, 'success');
+        await loadClients();
+      } catch (e) { toast(e.message, 'error'); }
     });
 
     container.querySelectorAll('[data-cli-chk]').forEach(chk => {
@@ -1511,6 +1785,136 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
+  // =========================================================================
+  // AUTOPILOT ZILNIC & KIT BOT WHATSAPP (n8n JSON + META TEMPLATES + PROFORMĂ)
+  // =========================================================================
+  async function loadAutopilotToday() {
+    const sumEl = document.getElementById('autopilotSummaryLine');
+    const listEl = document.getElementById('autopilotItemsList');
+    if (!sumEl || !listEl) return;
+    try {
+      const data = await apiJson('/api/autopilot/today');
+      const s = data.summary || {};
+      const items = Array.isArray(data.items) ? data.items : [];
+      if (!items.length) {
+        sumEl.textContent = '✓ Zero urgențe restante azi! Toate ofertele, încasările MRR și materialele SLA sunt la zi.';
+        listEl.innerHTML = '';
+        return;
+      }
+      sumEl.innerHTML = `<strong>${s.totalActions} acțiuni prioritare azi</strong> · 🔥 Oferte deschise: ${s.hotOffers} · 💳 Avansuri: ${s.unpaidAdvances} · 💰 MRR scadent: ${s.billingDue} (${(s.mrrDueLei || 0).toLocaleString('ro-RO')} LEI) · ⏳ SLA: ${s.slaBlocked} · 📞 Follow-up: ${s.followupsToday}`;
+      listEl.innerHTML = items.slice(0, 12).map((it, idx) => `
+        <div class="autopilot-row">
+          <div class="autopilot-row-main">
+            <span class="autopilot-tag">${esc(it.bucketLabel)}</span>
+            <div>
+              <strong>${esc(it.title)}</strong>
+              <div class="hint">${esc(it.detail)}</div>
+            </div>
+          </div>
+          <div class="autopilot-row-actions">
+            ${it.whatsappUrl ? `<a class="btn btn-primary btn-sm" href="${esc(it.whatsappUrl)}" target="_blank" rel="noopener">↗ WhatsApp Pre-Scris</a>` : ''}
+            <button type="button" class="btn btn-ghost btn-sm" data-ap-copy="${idx}">Copiază Mesaj</button>
+            ${it.actionType === 'confirm_payment' ? `<button type="button" class="btn btn-outline-win btn-sm" data-ap-pay="${esc(it.entityId)}">✓ Confirmă Plată</button>` : ''}
+            ${it.actionType === 'mark_mrr_paid' ? `<button type="button" class="btn btn-outline-win btn-sm" data-ap-mrr="${esc(it.entityId)}">✓ Încasat +30z</button>` : ''}
+            ${it.entityType === 'client' ? `<button type="button" class="btn btn-secondary btn-sm" data-ap-cli="${esc(it.entityId)}">Fișă Client</button>` : ''}
+          </div>
+        </div>
+      `).join('');
+
+      listEl.querySelectorAll('[data-ap-copy]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const it = items[Number(btn.dataset.apCopy)];
+          if (!it) return;
+          try { await navigator.clipboard.writeText(it.whatsappText || ''); toast('Mesaj WhatsApp copiat!', 'success'); } catch {}
+        });
+      });
+      listEl.querySelectorAll('[data-ap-pay]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          try {
+            const res = await apiJson(`/api/clients/${encodeURIComponent(btn.dataset.apPay)}/confirm-payment`, { method: 'POST', body: '{}' });
+            toast('Plată confirmată și portal deblocat!', 'success');
+            await loadClients();
+            loadAutopilotToday();
+            if (res.welcomeWhatsappUrl && confirm('Deschizi WhatsApp cu mesajul de Bun-Venit + Link Portal?')) {
+              window.open(res.welcomeWhatsappUrl, '_blank', 'noopener');
+            }
+          } catch (e) { toast(e.message, 'error'); }
+        });
+      });
+      listEl.querySelectorAll('[data-ap-mrr]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          try {
+            const res = await apiJson(`/api/clients/${encodeURIComponent(btn.dataset.apMrr)}/mark-mrr-paid`, { method: 'POST', body: '{}' });
+            toast(`MRR încasat! Următoarea scadență: ${res.nextBillingDate}`, 'success');
+            await loadClients();
+            loadAutopilotToday();
+          } catch (e) { toast(e.message, 'error'); }
+        });
+      });
+      listEl.querySelectorAll('[data-ap-cli]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          selectedClientId = btn.dataset.apCli;
+          setSplitMode('gestionare', false);
+          if (window.AtelierBridge) window.AtelierBridge.switchModule('clients');
+          renderClientsView();
+        });
+      });
+    } catch { /* silent */ }
+  }
+
+  document.getElementById('btnRefreshAutopilot')?.addEventListener('click', loadAutopilotToday);
+
+  async function openClientAutomationKit(client) {
+    const modal = document.getElementById('automationKitModal');
+    const body = document.getElementById('automationKitBody');
+    const title = document.getElementById('automationKitTitle');
+    if (!modal || !body) return;
+    if (title) title.textContent = `🤖 KIT BOT WHATSAPP & AUTOMATIZARE — ${client.numeFirma}`;
+    body.innerHTML = '<div class="empty-state"><p>Se generează kitul n8n JSON, template-urile Meta și proforma...</p></div>';
+    modal.classList.remove('hidden');
+    try {
+      const res = await apiJson(`/api/clients/${encodeURIComponent(client.id)}/automation-kit`);
+      const kit = res.kit;
+      body.innerHTML = `
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px">
+          <a class="btn btn-primary" href="/api/clients/${encodeURIComponent(client.id)}/automation-kit?download=n8n" download>⬇ Descarcă Workflow n8n (.json gata de import)</a>
+          ${kit.welcomeWhatsappUrl ? `<a class="btn btn-secondary" href="${esc(kit.welcomeWhatsappUrl)}" target="_blank" rel="noopener">↗ Trimite Bun-Venit &amp; Portal pe WhatsApp</a>` : ''}
+          <button type="button" class="btn btn-ghost" id="btnCopyKitProforma">Copiază Proformă Avans</button>
+        </div>
+        <div class="kit-grid">
+          <div class="card-block">
+            <h4 style="margin-bottom:6px">1. Mesaj Bun-Venit Bot (Conform EU AI Act Art. 50${kit.isMedical ? ' + Art. 9 Medical' : ''})</h4>
+            <pre class="kit-pre">${esc(kit.aiWelcomeMessage)}</pre>
+          </div>
+          <div class="card-block">
+            <h4 style="margin-bottom:6px">2. Proformă Avans 50% (Gata de trimis pe WhatsApp)</h4>
+            <pre class="kit-pre">${esc(kit.proformaText)}</pre>
+          </div>
+        </div>
+        <div class="card-block" style="margin-top:12px">
+          <h4 style="margin-bottom:8px">3. Template-uri Meta WhatsApp Cloud API (Copy-Paste în Meta Business)</h4>
+          ${(kit.metaTemplates || []).map(t => `
+            <div style="padding:8px 10px;border:1px solid var(--hair);background:var(--soft);margin-bottom:8px">
+              <div style="font-size:12px;font-weight:700">${esc(t.name)} <span class="hint">(${esc(t.category)} · ${esc(t.language)})</span></div>
+              <div style="font-size:12.5px;margin-top:4px">${esc(t.body)}</div>
+            </div>
+          `).join('')}
+        </div>
+        <div class="card-block" style="margin-top:12px">
+          <h4 style="margin-bottom:8px">4. Plan Livrare Automat (4 Zile)</h4>
+          <ul style="margin-left:18px;font-size:12.5px;line-height:1.6">
+            ${(kit.deliveryTasks || []).map(t => `<li><strong>${esc(t.day)} (${esc(t.due)}):</strong> ${esc(t.title)}</li>`).join('')}
+          </ul>
+        </div>
+      `;
+      document.getElementById('btnCopyKitProforma')?.addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(kit.proformaText); toast('Proforma copiată în clipboard!', 'success'); } catch {}
+      });
+    } catch (err) {
+      body.innerHTML = `<div class="empty-state"><p>${esc(err.message)}</p></div>`;
+    }
+  }
+
   // Inițializare Split Mode & module noi
   bindPitchEvents();
   bindClientsEvents();
@@ -1519,7 +1923,9 @@ document.addEventListener('DOMContentLoaded', () => {
   loadSalesCatalog();
   loadClients().then(loadUpsellRadar);
   loadLiveRadar();
+  loadAutopilotToday();
   setInterval(loadLiveRadar, 25000);
+  setInterval(loadAutopilotToday, 60000);
   // Pornim pe 01 / VÂNZARE (Pipeline & Lead-uri) pentru un flux comercial imediat
   setSplitMode('vanzare', true);
 });

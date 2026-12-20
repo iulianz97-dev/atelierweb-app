@@ -1855,3 +1855,440 @@ textarea { resize: vertical; }
 @media (max-width: 640px) {
   .vid-broll-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* ====== CĂUTARE UNIVERSALĂ FIRMĂ OFICIALĂ & AUDIT ANTI-RECLAME MINCINOASE ====== */
+.official-lookup-card {
+  border: 1.5px solid var(--ink);
+  background: var(--paper);
+}
+.official-search-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.official-search-bar input[type="text"] {
+  flex: 1 1 240px;
+}
+.official-results-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.official-company-card {
+  border: 1px solid var(--hair);
+  background: var(--soft);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.official-company-card.is-anaf-verified {
+  border-color: var(--ink);
+  background: var(--paper);
+}
+.official-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.official-card-title {
+  font-family: var(--font-display);
+  font-size: 20px;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.official-card-meta {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px 12px;
+  font-size: 12.5px;
+  padding: 8px 0;
+  border-top: 1px solid var(--hair);
+  border-bottom: 1px solid var(--hair);
+}
+.official-meta-full {
+  grid-column: 1 / -1;
+}
+.official-card-actions, .official-links-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.official-tag-sel {
+  height: 32px;
+  padding: 0 8px;
+  font-size: 12px;
+  max-width: 190px;
+}
+.ad-risk-banner {
+  padding: 10px 12px;
+  border: 1px solid var(--hair);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.ad-risk-safe {
+  border-color: #166534;
+  background: #f0fdf4;
+  color: #14532d;
+}
+.ad-risk-warn {
+  border-color: #9a3412;
+  background: #fff7ed;
+  color: #7c2d12;
+}
+.ad-risk-danger {
+  border-color: #991b1b;
+  background: #fef2f2;
+  color: #7f1d1d;
+}
+.ad-issues-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+.ad-issue-row {
+  padding: 8px 10px;
+  border: 1px solid var(--hair);
+  background: var(--soft);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.ad-issue-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 3px;
+}
+.ad-law-tag {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border: 1px solid var(--hair);
+  background: var(--paper);
+}
+.ad-issue-match {
+  margin-bottom: 3px;
+}
+.ad-safe-box {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--ink);
+  background: var(--paper);
+}
+@media (max-width: 820px) {
+  .official-card-meta { grid-template-columns: 1fr; }
+}
+
+/* ====== PACHETE ACTE AUTOMATIZĂRI ====== */
+.doc-pack-card {
+  border: 1.5px solid var(--ink);
+  background: var(--paper);
+}
+.doc-pack-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+.doc-pack-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--hair);
+}
+.doc-pack-pill {
+  padding: 6px 10px;
+  border: 1px solid var(--hair);
+  background: var(--soft);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.doc-pack-pill:hover {
+  border-color: var(--ink);
+}
+.doc-pack-pill.active {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+}
+.doc-pack-banner {
+  font-family: var(--font-display);
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding-bottom: 6px;
+  margin-bottom: 12px;
+  border-bottom: 1.5px solid var(--ink);
+}
+.doc-pack-break {
+  margin-top: 32px;
+  padding-top: 22px;
+  border-top: 2px dashed var(--hair);
+}
+
+/* ====== AUTOPILOT ZILNIC & KIT BOT WHATSAPP ====== */
+.autopilot-card {
+  border: 1.5px solid var(--ink);
+  background: var(--paper);
+}
+.autopilot-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.autopilot-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--hair);
+  background: var(--soft);
+  flex-wrap: wrap;
+}
+.autopilot-row-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 280px;
+}
+.autopilot-tag {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 3px 8px;
+  background: var(--ink);
+  color: var(--paper);
+  white-space: nowrap;
+}
+.autopilot-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.kit-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.kit-pre {
+  white-space: pre-wrap;
+  font-family: inherit;
+  font-size: 12.5px;
+  line-height: 1.5;
+  padding: 10px;
+  background: var(--soft);
+  border: 1px solid var(--hair);
+}
+@media (max-width: 820px) {
+  .kit-grid { grid-template-columns: 1fr; }
+}
+
+/* ====== BUTON SEPARAT UNUSED & PANOU LAB ====== */
+.rail-unused-slot {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px dashed var(--hair);
+}
+.module-btn-unused {
+  border: 1px dashed var(--hair);
+  opacity: 0.85;
+}
+.module-btn-unused:hover, .module-btn-unused.active {
+  opacity: 1;
+}
+.unused-tabs-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.unused-form-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.unused-kpi-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.unused-kpi {
+  border: 1px solid var(--hair);
+  background: var(--soft);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.unused-kpi span {
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+.unused-kpi strong {
+  font-family: var(--font-display);
+  font-size: 22px;
+  letter-spacing: 0.03em;
+}
+.unused-kpi small {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.unused-subcard {
+  border: 1px solid var(--ink);
+  background: var(--paper);
+  padding: 12px 14px;
+}
+.unused-kv-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.unused-kv-4 div {
+  padding: 8px 10px;
+  background: var(--soft);
+  border: 1px solid var(--hair);
+}
+.unused-kv-4 span {
+  display: block;
+  font-size: 10.5px;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+@media (max-width: 1100px) {
+  .rail-unused-slot { margin-top: 6px; padding-top: 6px; border-top: none; }
+  .unused-form-grid, .unused-kpi-row, .unused-kv-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .unused-form-grid, .unused-kpi-row, .unused-kv-4 { grid-template-columns: 1fr; }
+}
+
+/* ====== INFRASTRUCTURĂ GESTIONARE CLIENȚI (FILTRE, SEMAFOR, TASK-URI, TICHETE) ====== */
+.cli-filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+.cli-flags-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px 0;
+}
+.cli-flag {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 5px;
+  letter-spacing: 0.04em;
+  border: 1px solid var(--hair);
+  background: var(--paper);
+  color: var(--ink);
+}
+.flag-danger { border-color: #991b1b; background: #fef2f2; color: #991b1b; }
+.flag-warn { border-color: #9a3412; background: #fff7ed; color: #9a3412; }
+.flag-info { border-color: #1d4ed8; background: #eff6ff; color: #1d4ed8; }
+.flag-muted { border-color: var(--hair); background: var(--soft); color: var(--muted); }
+.cli-tasks-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cli-check-row.is-done span {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+
+/* ====== MATRICE PACHETE AUTOMATIZĂRI PE NIȘE -> CLIENȚI & PROSPECȚI CRM ====== */
+.niche-matches-block {
+  border: 1.5px solid var(--ink);
+  background: var(--paper);
+}
+.niche-matches-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.niche-match-card {
+  border: 1px solid var(--hair);
+  background: var(--soft);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.niche-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+.niche-card-head h4 {
+  font-family: var(--font-display);
+  font-size: 18px;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  margin-top: 2px;
+}
+.niche-price-box {
+  text-align: right;
+  white-space: nowrap;
+  padding: 4px 8px;
+  border: 1px solid var(--ink);
+  background: var(--paper);
+}
+.niche-price-box strong {
+  display: block;
+  font-size: 13px;
+}
+.niche-price-box small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.niche-counts-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 12px;
+  padding: 6px 0;
+  border-top: 1px solid var(--hair);
+  border-bottom: 1px solid var(--hair);
+}
+.niche-targets-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.niche-target-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  background: var(--paper);
+  border: 1px solid var(--hair);
+  font-size: 12px;
+  flex-wrap: wrap;
+}
+.niche-target-acts {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+@media (max-width: 960px) {
+  .niche-matches-grid { grid-template-columns: 1fr; }
+}

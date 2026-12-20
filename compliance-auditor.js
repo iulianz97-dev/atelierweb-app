@@ -6,6 +6,8 @@
 
 const dns = require('dns').promises;
 const net = require('net');
+let adCompliance = null;
+try { adCompliance = require('./lib/ad-compliance'); } catch {}
 
 function isPrivateIp(ip) {
   if (!ip) return true;
@@ -246,6 +248,26 @@ function runChecksOnHtml(html, meta = {}) {
       fix: 'Activați antetele OWASP (HSTS, CSP, X-Content-Type-Options, X-Frame-Options, Referrer-Policy, Permissions-Policy).'
     }
   ];
+
+  // Verificare Anti-Reclame False / Mincinoase & Practici Comerciale Incorecte (Legea 363/2007 ANPC & Legea 158/2008)
+  if (adCompliance && adCompliance.auditAdCopy) {
+    const adRes = adCompliance.auditAdCopy({ text: visibleText.slice(0, 40000), isWebsite: true });
+    const adStatus = adRes.highCount > 0 ? 'fail' : (adRes.mediumCount > 0 ? 'warn' : 'pass');
+    const flaggedSummary = adRes.issues.slice(0, 3).map(i => `${i.category} („${i.matches[0]}”)`).join(' • ');
+    checks.push({
+      id: 'ad_truthfulness',
+      category: 'Anti-Reclame Mincinoase (ANPC)',
+      title: 'Publicitate Corectă & Fără Afirmații Înșelătoare (Legea 363/2007)',
+      weight: 9,
+      status: adStatus,
+      detail: adRes.issues.length
+        ? `Scor publicitate: ${adRes.score}/100 · Detectate ${adRes.issues.length} formulări riscante: ${flaggedSummary}.`
+        : 'Nu au fost detectate superlative absolute nedovedite, urgență falsă sau promisiuni înșelătoare pe pagină.',
+      fix: adRes.issues.length
+        ? adRes.issues[0].fix
+        : 'Păstrați formulările transparente și respectați regula de 30 de zile (Omnibus) la orice reducere de preț.'
+    });
+  }
 
   let score = 0;
   let totalWeight = 0;

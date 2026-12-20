@@ -2,6 +2,24 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+
+// Încarcă automat .env local (fără dependențe externe; pe Render au prioritate variabilele din Environment)
+(() => {
+  const envPath = path.join(__dirname, '.env');
+  if (!fs.existsSync(envPath)) return;
+  try {
+    const lines = fs.readFileSync(envPath, 'utf8').split(/\r?\n/);
+    for (const raw of lines) {
+      const line = raw.trim();
+      if (!line || line.startsWith('#')) continue;
+      const eq = line.indexOf('=');
+      if (eq <= 0) continue;
+      const k = line.slice(0, eq).trim();
+      const v = line.slice(eq + 1).trim().replace(/^(['"])(.*)\1$/, '$2');
+      if (k && process.env[k] === undefined) process.env[k] = v;
+    }
+  } catch {}
+})();
 function requireOptional(candidates, fallback) {
   for (const rel of candidates) {
     try {
@@ -73,6 +91,9 @@ const opsCore = requireOptional(['./lib/ops-core', './ops-core'], null);
 const lifecycle = requireOptional(['./lib/lifecycle-engine', './lifecycle-engine'], null);
 const teamAssistant = requireOptional(['./lib/team-assistant', './team-assistant'], null);
 const videoStudio = requireOptional(['./lib/video-studio', './video-studio'], null);
+const adCompliance = requireOptional(['./lib/ad-compliance', './ad-compliance'], null);
+const companyLookup = requireOptional(['./lib/company-lookup', './company-lookup'], null);
+const autopilot = requireOptional(['./lib/autopilot', './autopilot'], null);
 
 const PORT = process.env.PORT || 3050;
 const STUDIO_PASSWORD = (process.env.STUDIO_PASSWORD || 'atelier2026').trim();
@@ -894,6 +915,8 @@ const server = http.createServer(async (req, res) => {
       c.clientMaterials = {
         cui: String(body.cui || '').trim().slice(0, 40),
         schedule: String(body.schedule || '').trim().slice(0, 120),
+        whatsappDedicated: String(body.whatsappDedicated || '').trim().slice(0, 40),
+        calendarEmail: String(body.calendarEmail || '').trim().slice(0, 140),
         servicesText: String(body.servicesText || '').trim().slice(0, 4000),
         notes: String(body.notes || '').trim().slice(0, 2000),
         updatedAt: now
@@ -901,6 +924,18 @@ const server = http.createServer(async (req, res) => {
       if (c.clientMaterials.cui && !c.cui) c.cui = c.clientMaterials.cui;
       c.checklist = { ...(c.checklist || {}), materialePrimite: true };
       c.portalUnreadChange = true;
+      c.tickets = Array.isArray(c.tickets) ? c.tickets : [];
+      c.tickets.unshift({
+        id: 'tkt_' + Date.now().toString(36),
+        title: c.clientMaterials.notes
+          ? `Portal: ${c.clientMaterials.notes.slice(0, 90)}`
+          : 'Portal: Materiale & program de lucru actualizate de client',
+        priority: 'Normal',
+        source: 'Portal Client',
+        status: 'Nou',
+        createdAt: now
+      });
+      c.tickets = c.tickets.slice(0, 50);
       c.activityLog = [{ at: now, text: `📥 PORTAL_ASSETS_COMPLETE: Clientul a încărcat materiale (${c.clientMaterials.notes ? c.clientMaterials.notes.slice(0, 80) : 'servicii & program'})` }, ...(c.activityLog || [])].slice(0, 50);
       c.updatedAt = now;
       writeJsonSafe(CLIENTS_FILE, clients);
@@ -1625,6 +1660,16 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, { success: true, ...radar });
   }
 
+  // MATRICE DIRECTĂ: PACHETE AUTOMATIZĂRI PE NIȘE -> CLIENȚII & PROSPECȚII ȚINTĂ DIN CRM
+  if (pathname === '/api/automation-matches' && req.method === 'GET') {
+    const leads = readJsonSafe(LEADS_FILE, []);
+    const clients = readJsonSafe(CLIENTS_FILE, []);
+    const matches = salesEngine.buildNicheAutomationMatches
+      ? salesEngine.buildNicheAutomationMatches(leads, clients)
+      : [];
+    return sendJson(res, 200, { success: true, matches });
+  }
+
   // ====== MODUL GESTIONARE: CLIENȚI ACTIVI, SERVICII, MRR & SCADENȚE ======
   if (pathname === '/api/clients' && req.method === 'GET') {
     const clients = readJsonSafe(CLIENTS_FILE, []);
@@ -1658,7 +1703,23 @@ const server = http.createServer(async (req, res) => {
     clients[idx].paymentState = 'PAID_ONBOARDING';
     clients[idx].paidAt = now;
     clients[idx].checklist = { ...(clients[idx].checklist || {}), avansIncasat: true };
-    clients[idx].activityLog = [{ at: now, text: '✅ Plată avans confirmată (Admin) → Portal deblocat complet & cronometru SLA pornit.' }, ...(clients[idx].activityLog || [])].slice(0, 50);
+    clients[idx].payments = Array.isArray(clients[idx].payments) ? clients[idx].payments : [];
+    const avansVal = Math.round((Number(clients[idx].oneTimeValue) || 0) * 0.5) || Number(clients[idx].oneTimeValue) || 0;
+    if (avansVal > 0) {
+      clients[idx].payments.unshift({
+        id: 'pay_' + Date.now().toString(36),
+        date: now.slice(0, 10),
+        type: 'Avans 50%',
+        amount: avansVal,
+        invoiceNo: `AV-${now.slice(2, 4)}${String(Date.now()).slice(-4)}`,
+        status: 'Încasat',
+        note: 'Confirmare plată avans (deblocare Portal)'
+      });
+    }
+    if (autopilot && (!Array.isArray(clients[idx].deliveryTasks) || !clients[idx].deliveryTasks.length)) {
+      clients[idx].deliveryTasks = autopilot.buildDeliveryTasksForClient(clients[idx]);
+    }
+    clients[idx].activityLog = [{ at: now, text: '✅ Plată avans confirmată (Admin) → Portal deblocat, cronometru SLA & task-uri livrare 4 zile pornite automat.' }, ...(clients[idx].activityLog || [])].slice(0, 50);
     clients[idx].updatedAt = now;
     writeJsonSafe(CLIENTS_FILE, clients);
 
@@ -1669,7 +1730,77 @@ const server = http.createServer(async (req, res) => {
       writeJsonSafe(OFFERS_FILE, offers);
     }
     scheduleGitHubBackup(`Plată confirmată: ${clients[idx].numeFirma}`);
-    return sendJson(res, 200, { success: true, client: clients[idx] });
+    const baseUrl = (process.env.PUBLIC_BASE_URL || process.env.RENDER_EXTERNAL_URL || `http://${req.headers.host || 'localhost:' + PORT}`).replace(/\/+$/, '');
+    const kit = autopilot ? autopilot.generateClientAutomationKit({ client: clients[idx], baseUrl }) : null;
+    return sendJson(res, 200, {
+      success: true,
+      client: clients[idx],
+      welcomeWhatsappUrl: kit ? kit.welcomeWhatsappUrl : '',
+      welcomeMessage: kit ? kit.welcomeMessage : ''
+    });
+  }
+
+  // 1-Click Încasare MRR (+30 zile automat la scadența lunară)
+  if (pathname.match(/^\/api\/clients\/[^/]+\/mark-mrr-paid$/) && req.method === 'POST') {
+    if (currentRole !== 'admin') return sendJson(res, 403, { success: false, error: 'Doar Adminul poate marca încasarea MRR.' });
+    const id = pathname.split('/')[3];
+    const clients = readJsonSafe(CLIENTS_FILE, []);
+    const idx = clients.findIndex(c => c.id === id);
+    if (idx < 0) return sendJson(res, 404, { success: false, error: 'Client negăsit.' });
+    const now = new Date();
+    const curDue = clients[idx].renewals && clients[idx].renewals.nextBillingDate
+      ? new Date(clients[idx].renewals.nextBillingDate)
+      : now;
+    const baseDate = Number.isFinite(curDue.getTime()) && curDue.getTime() > now.getTime() ? curDue : now;
+    const nextDate = new Date(baseDate.getTime() + 30 * 86400000).toISOString().slice(0, 10);
+    clients[idx].renewals = { ...(clients[idx].renewals || {}), nextBillingDate: nextDate };
+    clients[idx].payments = Array.isArray(clients[idx].payments) ? clients[idx].payments : [];
+    clients[idx].payments.unshift({
+      id: 'pay_' + Date.now().toString(36),
+      date: now.toISOString().slice(0, 10),
+      type: 'Abonament MRR',
+      amount: Number(clients[idx].mrrValue) || 0,
+      invoiceNo: `MRR-${now.toISOString().slice(2, 7).replace('-', '')}`,
+      status: 'Încasat',
+      note: `Scadență nouă: ${nextDate}`
+    });
+    clients[idx].activityLog = [{ at: now.toISOString(), text: `💰 Abonament MRR (${clients[idx].mrrValue || 0} LEI) marcat încasat → următoarea scadență: ${nextDate}` }, ...(clients[idx].activityLog || [])].slice(0, 50);
+    clients[idx].updatedAt = now.toISOString();
+    writeJsonSafe(CLIENTS_FILE, clients);
+    scheduleGitHubBackup(`MRR încasat: ${clients[idx].numeFirma}`);
+    return sendJson(res, 200, { success: true, nextBillingDate: nextDate, client: clients[idx] });
+  }
+
+  // Generator 1-Click Kit Bot WhatsApp (n8n JSON personalizat + Meta Templates + Proformă + Bun-Venit)
+  if (pathname.match(/^\/api\/clients\/[^/]+\/automation-kit$/) && req.method === 'GET') {
+    if (!autopilot) return sendJson(res, 503, { success: false, error: 'Modulul autopilot lipsește.' });
+    const id = pathname.split('/')[3];
+    const clients = readJsonSafe(CLIENTS_FILE, []);
+    const client = clients.find(c => c.id === id);
+    if (!client) return sendJson(res, 404, { success: false, error: 'Client negăsit.' });
+    const baseUrl = (process.env.PUBLIC_BASE_URL || process.env.RENDER_EXTERNAL_URL || `http://${req.headers.host || 'localhost:' + PORT}`).replace(/\/+$/, '');
+    const kit = autopilot.generateClientAutomationKit({ client, baseUrl });
+    if (parsedUrl.searchParams.get('download') === 'n8n') {
+      const fname = `${slugify(client.numeFirma)}-n8n-whatsapp-bot.json`;
+      res.writeHead(200, {
+        ...security.getSecurityHeaders(req),
+        'Content-Type': 'application/json; charset=utf-8',
+        'Content-Disposition': `attachment; filename="${fname}"`
+      });
+      return res.end(JSON.stringify(kit.n8nWorkflow, null, 2));
+    }
+    return sendJson(res, 200, { success: true, kit });
+  }
+
+  // CENTRUL DE COMANDĂ ZILNIC — AUTOPILOT AZI (toate acțiunile critice + mesaje WhatsApp pre-scrise)
+  if (pathname === '/api/autopilot/today' && req.method === 'GET') {
+    if (!autopilot) return sendJson(res, 503, { success: false, error: 'Modulul autopilot lipsește.' });
+    const leads = readJsonSafe(LEADS_FILE, []);
+    const clients = readJsonSafe(CLIENTS_FILE, []);
+    const offers = readJsonSafe(OFFERS_FILE, []);
+    const baseUrl = (process.env.PUBLIC_BASE_URL || process.env.RENDER_EXTERNAL_URL || `http://${req.headers.host || 'localhost:' + PORT}`).replace(/\/+$/, '');
+    const data = autopilot.buildDailyAutopilot({ leads, clients, offers, baseUrl });
+    return sendJson(res, 200, { success: true, role: currentRole, ...data });
   }
 
   // Act adițional incremental legat de hash-ul părinte SHA-256 (strict Admin)
@@ -1864,6 +1995,146 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, { success: true, job });
   }
 
+  // ====== AUDIT ANTI-RECLAME FALSE / MINCINOASE (LEGEA 363/2007 ANPC & LEGEA 158/2008) ======
+  if (pathname === '/api/audit/ad-copy' && req.method === 'POST') {
+    if (!adCompliance) return sendJson(res, 503, { success: false, error: 'Modulul ad-compliance lipsește.' });
+    try {
+      const body = await readBody(req);
+      const report = adCompliance.auditAdCopy({
+        text: body.text || '',
+        scenes: Array.isArray(body.scenes) ? body.scenes : null,
+        isWebsite: Boolean(body.isWebsite)
+      });
+      return sendJson(res, 200, { success: true, report });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
+  // ====== CĂUTARE UNIVERSALĂ FIRMĂ PE NET -> INFO OFICIALE ANAF v9 + WEB ======
+  if (pathname === '/api/company/search-official' && req.method === 'POST') {
+    if (!companyLookup) return sendJson(res, 503, { success: false, error: 'Modulul company-lookup lipsește.' });
+    try {
+      const body = await readBody(req);
+      const data = await companyLookup.searchOfficialCompany({
+        query: body.query || '',
+        city: body.city || ''
+      });
+      return sendJson(res, 200, { success: true, ...data });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
+  // Export CSV Clienți Activi & MRR (pentru contabilitate / facturare lunară — strict Admin)
+  if (pathname === '/api/clients/export.csv' && req.method === 'GET') {
+    if (currentRole !== 'admin') return sendJson(res, 403, { success: false, error: 'Doar Adminul poate exporta situația financiară a clienților.' });
+    const clients = readJsonSafe(CLIENTS_FILE, []);
+    const qCsv = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const header = ['Firma', 'CUI', 'Status', 'StarePlata', 'Pachet', 'OneTime_LEI', 'MRR_LEI', 'Scadenta_MRR', 'Exp_Domeniu', 'Exp_SSL', 'Website', 'Telefon', 'Email', 'PersoanaContact'];
+    const rows = clients.map(c => {
+      const r = c.renewals || {};
+      return [
+        c.numeFirma, c.cui, c.statusClient, c.paymentState || 'PAID_ONBOARDING', c.pachet,
+        Number(c.oneTimeValue) || 0, Number(c.mrrValue) || 0,
+        r.nextBillingDate || '', r.domainExpiry || '', r.sslExpiry || '',
+        c.websiteUrl || '', c.telefon || '', c.email || '', c.persoanaContact || ''
+      ].map(qCsv).join(',');
+    });
+    const csv = '\uFEFF' + [header.join(','), ...rows].join('\r\n');
+    res.writeHead(200, {
+      ...security.getSecurityHeaders(req),
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': `attachment; filename="atelier-web-clienti-${new Date().toISOString().slice(0, 10)}.csv"`
+    });
+    return res.end(csv);
+  }
+
+  // Registru Încasări / Facturi pe Client (strict Admin)
+  if (pathname.match(/^\/api\/clients\/[^/]+\/payments$/) && req.method === 'POST') {
+    if (currentRole !== 'admin') return sendJson(res, 403, { success: false, error: 'Doar Adminul poate înregistra încasări/facturi.' });
+    try {
+      const id = pathname.split('/')[3];
+      const body = await readBody(req);
+      const clients = readJsonSafe(CLIENTS_FILE, []);
+      const idx = clients.findIndex(c => c.id === id);
+      if (idx < 0) return sendJson(res, 404, { success: false, error: 'Client negăsit.' });
+      const now = new Date().toISOString();
+      const entry = {
+        id: 'pay_' + Date.now().toString(36),
+        date: String(body.date || now.slice(0, 10)).slice(0, 16),
+        type: String(body.type || 'Factură').slice(0, 40),
+        amount: Number(body.amount) || 0,
+        invoiceNo: String(body.invoiceNo || '').trim().slice(0, 40),
+        status: String(body.status || 'Încasat').slice(0, 24),
+        note: String(body.note || '').trim().slice(0, 140)
+      };
+      clients[idx].payments = [entry, ...(clients[idx].payments || [])].slice(0, 100);
+      clients[idx].activityLog = [{ at: now, text: `🧾 ${entry.status}: ${entry.type} ${entry.invoiceNo ? '#' + entry.invoiceNo : ''} — ${entry.amount.toLocaleString('ro-RO')} LEI` }, ...(clients[idx].activityLog || [])].slice(0, 50);
+      clients[idx].updatedAt = now;
+      writeJsonSafe(CLIENTS_FILE, clients);
+      scheduleGitHubBackup(`Plată înregistrată: ${clients[idx].numeFirma}`);
+      return sendJson(res, 200, { success: true, payment: entry, client: clients[idx] });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
+  // Tichete Suport & Cereri Modificări (Admin + Angajat)
+  if (pathname.match(/^\/api\/clients\/[^/]+\/tickets$/) && req.method === 'POST') {
+    try {
+      const id = pathname.split('/')[3];
+      const body = await readBody(req);
+      const title = String(body.title || '').trim().slice(0, 160);
+      if (!title) return sendJson(res, 400, { success: false, error: 'Descrierea tichetului este obligatorie.' });
+      const clients = readJsonSafe(CLIENTS_FILE, []);
+      const idx = clients.findIndex(c => c.id === id);
+      if (idx < 0) return sendJson(res, 404, { success: false, error: 'Client negăsit.' });
+      const now = new Date().toISOString();
+      const ticket = {
+        id: 'tkt_' + Date.now().toString(36),
+        title,
+        priority: body.priority === 'Urgent' ? 'Urgent' : 'Normal',
+        source: String(body.source || 'Echipă').slice(0, 30),
+        status: 'Nou',
+        due: String(body.due || '').slice(0, 16),
+        createdAt: now
+      };
+      clients[idx].tickets = [ticket, ...(clients[idx].tickets || [])].slice(0, 60);
+      clients[idx].activityLog = [{ at: now, text: `🎫 Tichet nou (${ticket.priority}): ${ticket.title}` }, ...(clients[idx].activityLog || [])].slice(0, 50);
+      clients[idx].updatedAt = now;
+      writeJsonSafe(CLIENTS_FILE, clients);
+      return sendJson(res, 200, { success: true, ticket, client: clients[idx] });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
+  if (pathname.match(/^\/api\/clients\/[^/]+\/tickets\/[^/]+$/) && req.method === 'PATCH') {
+    try {
+      const parts = pathname.split('/');
+      const id = parts[3];
+      const tid = parts[5];
+      const body = await readBody(req);
+      const clients = readJsonSafe(CLIENTS_FILE, []);
+      const idx = clients.findIndex(c => c.id === id);
+      if (idx < 0) return sendJson(res, 404, { success: false, error: 'Client negăsit.' });
+      const tickets = Array.isArray(clients[idx].tickets) ? clients[idx].tickets : [];
+      const t = tickets.find(x => x.id === tid);
+      if (!t) return sendJson(res, 404, { success: false, error: 'Tichet negăsit.' });
+      if (body.status) t.status = String(body.status).slice(0, 24);
+      if (body.priority) t.priority = body.priority === 'Urgent' ? 'Urgent' : 'Normal';
+      const now = new Date().toISOString();
+      t.updatedAt = now;
+      clients[idx].activityLog = [{ at: now, text: `🎫 Tichet „${t.title.slice(0, 50)}” → ${t.status}` }, ...(clients[idx].activityLog || [])].slice(0, 50);
+      clients[idx].updatedAt = now;
+      writeJsonSafe(CLIENTS_FILE, clients);
+      return sendJson(res, 200, { success: true, ticket: t, client: clients[idx] });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
   if (pathname === '/api/clients' && req.method === 'POST') {
     try {
       const body = await readBody(req);
@@ -1911,6 +2182,10 @@ const server = http.createServer(async (req, res) => {
           automatizariTestate: false
         },
         notes: String(body.notes || '').trim(),
+        deliveryTasks: Array.isArray(body.deliveryTasks) ? body.deliveryTasks : (autopilot ? autopilot.buildDeliveryTasksForClient(body) : []),
+        tickets: Array.isArray(body.tickets) ? body.tickets : [],
+        payments: Array.isArray(body.payments) ? body.payments : [],
+        paymentState: String(body.paymentState || 'PAID_ONBOARDING').trim(),
         activityLog: [{ at: now, text: 'Client adăugat direct în modulul Gestionare' }],
         createdAt: now,
         updatedAt: now
@@ -1941,9 +2216,16 @@ const server = http.createServer(async (req, res) => {
       for (const k of strFields) {
         if (body[k] !== undefined) c[k] = String(body[k]);
       }
-      if (body.oneTimeValue !== undefined) c.oneTimeValue = Number(body.oneTimeValue) || 0;
-      if (body.mrrValue !== undefined) c.mrrValue = Number(body.mrrValue) || 0;
+      // Protecție RBAC: doar Adminul poate modifica valorile financiare (previne suprascrierea cu 0 de către rolul angajat)
+      if (currentRole === 'admin') {
+        if (body.oneTimeValue !== undefined && body.oneTimeValue !== null) c.oneTimeValue = Number(body.oneTimeValue) || 0;
+        if (body.mrrValue !== undefined && body.mrrValue !== null) c.mrrValue = Number(body.mrrValue) || 0;
+        if (body.paymentState !== undefined) c.paymentState = String(body.paymentState);
+      }
       if (Array.isArray(body.services)) c.services = body.services;
+      if (Array.isArray(body.deliveryTasks)) c.deliveryTasks = body.deliveryTasks;
+      if (Array.isArray(body.tickets)) c.tickets = body.tickets;
+      if (body.portalUnreadChange !== undefined) c.portalUnreadChange = Boolean(body.portalUnreadChange);
       if (body.renewals && typeof body.renewals === 'object') c.renewals = { ...(c.renewals || {}), ...body.renewals };
       if (body.checklist && typeof body.checklist === 'object') c.checklist = { ...(c.checklist || {}), ...body.checklist };
       if (body.logEntry && String(body.logEntry).trim()) {
@@ -1959,6 +2241,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname.startsWith('/api/clients/') && req.method === 'DELETE') {
+    if (currentRole !== 'admin') return sendJson(res, 403, { success: false, error: 'Doar Adminul poate șterge un client.' });
     const id = pathname.replace('/api/clients/', '');
     const clients = readJsonSafe(CLIENTS_FILE, []);
     writeJsonSafe(CLIENTS_FILE, clients.filter(c => c.id !== id));
@@ -2014,7 +2297,12 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/sabloane' && req.method === 'GET') {
-    return sendJson(res, 200, { success: true, version: sabloane.VERSION, sabloane: sabloane.SABLOANE });
+    return sendJson(res, 200, {
+      success: true,
+      version: sabloane.VERSION,
+      sabloane: sabloane.SABLOANE,
+      automationPacks: sabloane.AUTOMATION_DOC_PACKS || []
+    });
   }
 
   if (pathname === '/api/render-doc' && req.method === 'POST') {
@@ -2122,7 +2410,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (!fs.existsSync(targetPublic)) {
     const allowedRootAssets = new Set([
-      'landing.html', 'styles.css', 'app.js', 'automations.js', 'suite-extras.js', 'sales-ops.js', 'governance.js', 'video-studio.js', 'generator.js', 'themes.js', 'sans-ai-map.js',
+      'landing.html', 'styles.css', 'app.js', 'automations.js', 'suite-extras.js', 'sales-ops.js', 'governance.js', 'video-studio.js', 'unused-lab.js', 'generator.js', 'themes.js', 'sans-ai-map.js',
       'sans-ai-regular.ttf', 'sans-ai-bold.ttf'
     ]);
     const baseName = path.basename(safePublic);

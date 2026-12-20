@@ -42,8 +42,14 @@ document.addEventListener('DOMContentLoaded', () => {
     btnExportBrowser: document.getElementById('btnVidExportBrowser'),
     btnRenderServer: document.getElementById('btnVidRenderServer'),
     exportStatus: document.getElementById('vidExportStatus'),
-    jobsList: document.getElementById('vidJobsList')
+    jobsList: document.getElementById('vidJobsList'),
+    adAuditBadge: document.getElementById('vidAdAuditBadge'),
+    adAuditBox: document.getElementById('vidAdAuditBox'),
+    btnAutoFixAnpc: document.getElementById('btnVidAutoFixAnpc')
   };
+
+  let adAuditTimer = null;
+  let lastAdReport = null;
 
   if (!els.view || !els.canvas) return;
 
@@ -118,9 +124,10 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!els.statusBar || !state.status) return;
     const p = state.status.providers || {};
     const llmLabel = p.llm === 'gemini' ? 'AI: Gemini' : (p.llm === 'openai' ? 'AI: OpenAI' : 'AI: Motor Minimalist Integrat');
-    const stockLabel = (p.hasPexels || p.hasPixabay)
-      ? `Stock: ${[p.hasPexels ? 'Pexels' : '', p.hasPixabay ? 'Pixabay' : ''].filter(Boolean).join(' + ')}`
-      : 'Stock: Poze Locație + Editorial (opțional Pexels/Pixabay)';
+    const stockProviders = [p.hasPixabay ? 'Pixabay' : '', p.hasCoverr ? 'Coverr' : '', p.hasPexels ? 'Pexels' : ''].filter(Boolean);
+    const stockLabel = stockProviders.length
+      ? `Stock Video: ${stockProviders.join(' + ')}`
+      : 'Stock: Openverse HD (0 chei) + Poze Locație';
     const rendererMap = {
       creatomate: 'Randare: Creatomate Cloud MP4',
       shotstack: 'Randare: Shotstack Cloud MP4',
@@ -130,7 +137,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const rLabel = rendererMap[state.status.activeRenderer] || state.status.activeRenderer;
     els.statusBar.innerHTML = `
       <span class="vid-pill ${p.llm !== 'builtin-minimalist' ? 'vid-pill-ok' : ''}">${esc(llmLabel)}</span>
-      <span class="vid-pill ${p.hasPexels || p.hasPixabay ? 'vid-pill-ok' : ''}">${esc(stockLabel)}</span>
+      <span class="vid-pill vid-pill-ok">${esc(stockLabel)}</span>
       <span class="vid-pill vid-pill-ok">${esc(rLabel)}</span>
     `;
   }
@@ -221,6 +228,7 @@ document.addEventListener('DOMContentLoaded', () => {
       renderScenes();
       renderSceneJumpBar();
       preloadVariantMedia();
+      scheduleVideoAdAudit();
       if (!autoSilent) {
         const srcTag = data.aiUsed ? 'Director Creativ AI' : 'motor minimalist integrat';
         toast(`3 variante minimaliste create (${srcTag}). Alege varianta preferată!`, 'success');
@@ -302,7 +310,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const previewThumb = sc.localImageDataUrl || (selBroll && selBroll.thumbUrl) || '';
       const mediaBadge = sc.localImageDataUrl
         ? 'Poză locație încărcată'
-        : (selBroll && selBroll.videoUrl ? `B-Roll: ${selBroll.source || 'Stock'}` : 'Fundal Editorial Minimalist');
+        : (selBroll && (selBroll.videoUrl || selBroll.thumbUrl) ? `Media: ${selBroll.source || 'Stock'}` : 'Fundal Editorial Minimalist');
       const roleLabel = sc.role || defaultRoles[idx] || `SCENA ${idx + 1}`;
 
       return `
@@ -349,7 +357,7 @@ document.addEventListener('DOMContentLoaded', () => {
             ${brollItems.length ? `
               <div class="vid-broll-strip">
                 ${brollItems.map((it, bIdx) => {
-                  const sel = selBroll && selBroll.videoUrl === it.videoUrl;
+                  const sel = selBroll && (selBroll.id === it.id || (it.videoUrl && selBroll.videoUrl === it.videoUrl));
                   return `
                     <button type="button" class="vid-broll-item ${sel ? 'selected' : ''}" data-pick-broll="${idx}:${bIdx}" title="${esc(it.source || 'Stock')} · ${it.duration || 5}s">
                       <img src="${esc(it.thumbUrl || '')}" alt="B-Roll" loading="lazy" />
@@ -374,6 +382,7 @@ document.addEventListener('DOMContentLoaded', () => {
           const f = inp.dataset.scField;
           sc[f] = f === 'durationSec' ? Math.max(1.5, Math.min(10, Number(inp.value) || 3)) : inp.value;
           renderVariants();
+          if (f === 'text' || f === 'subtext') scheduleVideoAdAudit();
         });
       });
     });
@@ -1027,6 +1036,70 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // =========================================================================
+  // 7B. AUDIT LIVE ANTI-RECLAME MINCINOASE (LEGEA 363/2007 ANPC & 158/2008)
+  // =========================================================================
+  function scheduleVideoAdAudit() {
+    clearTimeout(adAuditTimer);
+    adAuditTimer = setTimeout(runVideoAdAudit, 250);
+  }
+
+  async function runVideoAdAudit() {
+    const v = currentVariant();
+    if (!v || !Array.isArray(v.scenes) || !els.adAuditBox) return;
+    try {
+      const res = await apiJson('/api/audit/ad-copy', {
+        method: 'POST',
+        body: JSON.stringify({ scenes: v.scenes })
+      });
+      const r = res.report;
+      lastAdReport = r;
+      if (els.adAuditBadge) {
+        els.adAuditBadge.textContent = `${r.score}/100 · ${r.riskLevel === 'safe' ? 'CONFORM' : (r.riskLevel === 'danger' ? 'RISC ANPC' : 'ATENȚIE')}`;
+        els.adAuditBadge.className = `vid-pill ${r.riskLevel === 'safe' ? 'vid-pill-ok' : (r.riskLevel === 'danger' ? 'vid-pill-err' : '')}`;
+      }
+      if (!r.issues.length) {
+        els.adAuditBox.innerHTML = `<div class="ad-risk-banner ad-risk-safe"><strong>✓ ${esc(r.verdict)}</strong><div>Textele scenelor nu conțin superlative nedovedite, urgență falsă sau promisiuni înșelătoare.</div></div>`;
+        if (els.btnAutoFixAnpc) els.btnAutoFixAnpc.classList.add('hidden');
+      } else {
+        els.adAuditBox.innerHTML = `
+          <div class="ad-risk-banner ad-risk-${esc(r.riskLevel)}">
+            <strong>⚠ ${esc(r.verdict)}</strong>
+            <div>${r.issues.length} risc(uri) detectat(e) în scenele curente:</div>
+          </div>
+          <div class="ad-issues-list">
+            ${r.issues.map(i => `
+              <div class="ad-issue-row">
+                <div class="ad-issue-head"><strong>${esc(i.category)}</strong> <span class="ad-law-tag">${esc(i.law)}</span></div>
+                <div class="ad-issue-match">Detectat: <code>${esc(i.matches.join(', '))}</code> · ${esc(i.fineRange)}</div>
+                <div class="hint">${esc(i.fix)}</div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+        if (els.btnAutoFixAnpc) els.btnAutoFixAnpc.classList.remove('hidden');
+      }
+    } catch { /* silent */ }
+  }
+
+  if (els.btnAutoFixAnpc) {
+    els.btnAutoFixAnpc.addEventListener('click', () => {
+      const v = currentVariant();
+      if (!v || !lastAdReport || !Array.isArray(lastAdReport.safeScenes)) return;
+      v.scenes.forEach((sc, idx) => {
+        const fixed = lastAdReport.safeScenes[idx];
+        if (fixed) {
+          sc.text = fixed.text;
+          sc.subtext = fixed.subtext;
+        }
+      });
+      renderScenes();
+      renderVariants();
+      runVideoAdAudit();
+      toast('Textele scenelor au fost reformulate automat conform Legii 363/2007 ANPC!', 'success');
+    });
+  }
+
+  // =========================================================================
   // 8. INIȚIALIZARE LA DESCHIDEREA MODULULUI
   // =========================================================================
   syncCanvasResolution();
@@ -1041,5 +1114,17 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!state.variants.length) generateVariants(true);
       }
     }
+  });
+
+  window.addEventListener('atelier:open-video-client', (e) => {
+    const c = e.detail && e.detail.client;
+    if (!c) return;
+    if (els.firmName) els.firmName.value = c.numeFirma || '';
+    if (els.city) els.city.value = c.localitate || c.judet || '';
+    if (els.niche) els.niche.value = c.domeniu || 'Servicii profesionale';
+    if (els.cta) els.cta.value = c.telefon ? `Programează-te acum · ${c.telefon}` : 'Programează-te acum';
+    initialized = true;
+    loadStatusAndSources();
+    generateVariants(false);
   });
 });

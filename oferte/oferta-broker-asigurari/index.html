@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Propunere Personalizată — Broker de Asigurări (RCA/CASCO/PAD) &amp; Credite | ATELIER WEB</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --stone: #E8E5E0;
+      --paper: #FFFFFF;
+      --soft: #F6F5F2;
+      --ink: #141414;
+      --muted: #66615B;
+      --hair: #DCD8D1;
+      --brand: #1E293B;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--stone);
+      color: var(--ink);
+      font-family: 'Inter', system-ui, sans-serif;
+      font-size: 14px;
+      line-height: 1.6;
+      padding: 32px 18px 56px;
+      -webkit-font-smoothing: antialiased;
+    }
+    .sheet {
+      max-width: 980px;
+      margin: 0 auto;
+      background: var(--paper);
+      box-shadow: 0 24px 60px rgba(20, 20, 20, 0.08);
+      padding: 48px 56px 56px;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--hair);
+      padding-bottom: 20px;
+      margin-bottom: 44px;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand-mark {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .geo-logo {
+      width: 34px;
+      height: 34px;
+      border: 1px solid var(--ink);
+      display: grid;
+      place-items: center;
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 14px;
+      letter-spacing: 0.12em;
+      font-weight: 600;
+    }
+    .brand-title {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 16px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+    }
+    .top-meta {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .btn-outline {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 20px;
+      border: 1px solid var(--ink);
+      background: transparent;
+      color: var(--ink);
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 13px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background 0.18s, color 0.18s;
+    }
+    .btn-outline:hover { background: var(--ink); color: #fff; }
+    .btn-solid {
+      background: var(--ink);
+      color: #fff;
+      border: 1px solid var(--ink);
+    }
+    .btn-solid:hover { background: var(--brand); border-color: var(--brand); }
+    .micro-label {
+      display: block;
+      font-size: 10.5px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .hero {
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 44px;
+      align-items: center;
+      margin-bottom: 44px;
+    }
+    h1 {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: clamp(34px, 5vw, 48px);
+      font-weight: 500;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      line-height: 1.06;
+      margin-bottom: 16px;
+    }
+    .hero-accent-bar {
+      width: 42px;
+      height: 2px;
+      background: var(--brand);
+      margin-bottom: 18px;
+    }
+    .hero-desc {
+      color: var(--muted);
+      font-size: 14.5px;
+      margin-bottom: 24px;
+      max-width: 44ch;
+    }
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+    }
+    .hero-visual {
+      position: relative;
+      padding: 22px 0 10px 22px;
+    }
+    .frame-outline {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 22px;
+      bottom: 24px;
+      border: 1px solid var(--ink);
+      pointer-events: none;
+    }
+    .hero-photo-box {
+      position: relative;
+      z-index: 1;
+      aspect-ratio: 4 / 3;
+      overflow: hidden;
+      background: var(--soft);
+    }
+    .hero-photo-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .photo-caption {
+      position: relative;
+      z-index: 1;
+      margin-top: 10px;
+      font-size: 10.5px;
+      letter-spacing: 0.16em;
+      color: var(--muted);
+      text-align: right;
+    }
+    .hero-monogram-card {
+      position: relative;
+      z-index: 1;
+      background: var(--soft);
+      padding: 36px 28px;
+      min-height: 240px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      border-left: 3px solid var(--brand);
+    }
+    .mono-big {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 30px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+    .mono-meta { color: var(--muted); font-size: 13px; margin-bottom: 18px; }
+    .swatch-row { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); }
+    .swatch-dot { width: 14px; height: 14px; display: inline-block; border: 1px solid rgba(0,0,0,0.2); }
+
+    .audit-strip {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      background: var(--soft);
+      border: 1px solid var(--hair);
+      border-left: 3px solid var(--brand);
+      padding: 18px 22px;
+      margin-bottom: 42px;
+    }
+    .audit-score-line { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+    .audit-score-line strong { font-size: 15px; }
+    .audit-score-line span { font-size: 13px; color: var(--muted); }
+    .audit-url { font-size: 12px; color: var(--muted); font-family: monospace; }
+
+    .section { margin-bottom: 42px; }
+    .sec-head {
+      display: flex;
+      align-items: baseline;
+      gap: 14px;
+      border-bottom: 1px solid var(--hair);
+      padding-bottom: 10px;
+      margin-bottom: 18px;
+    }
+    .sec-num {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 14px;
+      letter-spacing: 0.14em;
+      color: var(--brand);
+      font-weight: 600;
+    }
+    h2 {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 20px;
+      font-weight: 500;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+    .sec-intro { color: var(--muted); margin-bottom: 18px; }
+    .pain-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 16px;
+    }
+    .pain-card {
+      border: 1px solid var(--hair);
+      padding: 18px 20px;
+      background: var(--paper);
+    }
+    .pain-card strong {
+      display: block;
+      font-family: 'Barlow Condensed', sans-serif;
+      letter-spacing: 0.12em;
+      font-size: 13px;
+      margin-bottom: 6px;
+      color: var(--brand);
+    }
+    .roi-banner {
+      margin-top: 16px;
+      padding: 16px 20px;
+      border: 1px solid var(--ink);
+      background: var(--soft);
+      font-size: 14px;
+    }
+    .photo-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+    }
+    .photo-tile { aspect-ratio: 4/3; overflow: hidden; border: 1px solid var(--hair); background: var(--soft); }
+    .photo-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 6px;
+    }
+    th {
+      text-align: left;
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+      border-bottom: 1px solid var(--ink);
+      padding: 10px 8px;
+    }
+    th:last-child, td:last-child { text-align: right; }
+    td {
+      padding: 14px 8px;
+      border-bottom: 1px solid var(--hair);
+      vertical-align: top;
+    }
+    .srv-title { font-weight: 500; color: var(--ink); margin-bottom: 2px; }
+    .srv-desc { font-size: 12.5px; color: var(--muted); }
+    .price-cell { font-weight: 600; white-space: nowrap; }
+    .totals-box {
+      margin-top: 20px;
+      margin-left: auto;
+      width: min(360px, 100%);
+      border: 1px solid var(--ink);
+      padding: 18px 22px;
+      background: var(--soft);
+    }
+    .tot-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 5px 0;
+      font-size: 14px;
+    }
+    .tot-row.big {
+      border-top: 1px solid var(--hair);
+      margin-top: 8px;
+      padding-top: 10px;
+      font-size: 17px;
+      font-weight: 600;
+    }
+    .steps-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+    .step-box { border: 1px solid var(--hair); padding: 18px; }
+    .step-box .num { font-family: 'Barlow Condensed', sans-serif; font-size: 22px; color: var(--brand); margin-bottom: 4px; }
+    .step-box h4 { font-size: 14px; margin-bottom: 4px; }
+    .step-box p { font-size: 12.5px; color: var(--muted); }
+    .footer {
+      border-top: 1px solid var(--ink);
+      padding-top: 22px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    @media (max-width: 760px) {
+      .sheet { padding: 28px 20px; }
+      .hero, .steps-grid, .photo-grid { grid-template-columns: 1fr; }
+    }
+    @media print {
+      body { background: #fff; padding: 0; }
+      .sheet { box-shadow: none; padding: 20px 24px; max-width: 100%; }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <article class="sheet">
+    <header class="topbar">
+      <div class="brand-mark">
+        <div class="geo-logo">AW</div>
+        <div>
+          <div class="brand-title">ATELIER WEB</div>
+          <div style="font-size:11px;color:var(--muted)">Propunere personalizată · 21 decembrie 2026</div>
+        </div>
+      </div>
+      <div class="top-meta">
+        <span>Valabilă până la 04 ianuarie 2027</span>
+        <button type="button" class="btn-outline no-print" onclick="window.print()">Descarcă PDF</button>
+      </div>
+    </header>
+
+    <section class="hero">
+      <div>
+        <span class="micro-label">PROPUNERE DIGITALĂ DEDICATĂ PENTRU</span>
+        <h1>Broker de Asigurări (RCA/CASCO/PAD) &amp; Credite</h1>
+        <div class="hero-accent-bar"></div>
+        <p class="hero-desc">Recuperează automat 15–30% din polițele RCA/CASCO/PAD și dosarele de credit la scadență prin WhatsApp automat. Pregătită specific pentru activitatea <strong>Broker Asigurări RCA CASCO &amp; Credite</strong> din <strong>România, B2B2B</strong>.</p>
+        <div class="hero-actions no-print">
+          
+          <a class="btn-outline" href="https://wa.me/40700000000?text=Bun%C4%83%20ziua!%20Am%20v%C4%83zut%20propunerea%20pentru%20Broker%20de%20Asigur%C4%83ri%20(RCA%2FCASCO%2FPAD)%20%26%20Credite%20%C8%99i%20doresc%20s%C4%83%20discut%C4%83m%20detaliile." target="_blank" rel="noopener">Confirmă / Solicită Apel</a>
+        </div>
+      </div>
+      
+      <div class="hero-visual">
+        <div class="frame-outline"></div>
+        <div class="hero-monogram-card">
+          <span class="micro-label">PROPUNERE DEDICATĂ</span>
+          <div class="mono-big">Broker de Asigurări (RCA/CASCO/PAD) &amp; Credite</div>
+          <div class="mono-meta">Broker Asigurări RCA CASCO &amp; Credite · România, B2B2B</div>
+          <div class="swatch-row">
+            <span class="swatch-dot" style="background:#1E293B"></span>
+            <span>Paletă brand adaptată (#1E293B)</span>
+          </div>
+        </div>
+      </div>
+    
+    </section>
+
+    
+      <div class="audit-strip">
+        <div>
+          <span class="micro-label">DIAGNOSTIC PREZENȚĂ DIGITALĂ</span>
+          <div class="audit-score-line">
+            <strong>Fără automatizări</strong>
+            <span>Oportunitate imediată de poziționare în România, B2B2B</span>
+          </div>
+        </div>
+      </div>
+    
+
+    <section class="section">
+      <div class="sec-head">
+        <span class="sec-num">01</span>
+        <h2>CE AM OBSERVAT &amp; CE REZOLVĂM CONCRET</h2>
+      </div>
+      <div class="pain-grid">
+        
+          <div class="pain-card">
+            <strong>OBSERVAȚIA 01</strong>
+            <p>Polițe și dosare pierdute la scadență pentru că nu apuci să suni 300+ clienți la timp + alergat după talon/CI</p>
+          </div>
+        
+          <div class="pain-card">
+            <strong>OBSERVAȚIA 02</strong>
+            <p>Polițele RCA/CASCO/PAD și ratele clienților expiră fără follow-up la timp și clienții pleacă la primul site online</p>
+          </div>
+        
+          <div class="pain-card">
+            <strong>OBSERVAȚIA 03</strong>
+            <p>Colectarea manuală a taloanelor, CI-urilor și adeverințelor de venit încetinește emiterea ofertelor</p>
+          </div>
+        
+          <div class="pain-card">
+            <strong>OBSERVAȚIA 04</strong>
+            <p>Lipsa unui sistem automat de reînnoire la 21 și 7 zile lasă 15–30% din comisioanele recurente pe masă</p>
+          </div>
+        
+      </div>
+      <div class="roi-banner">
+        <strong>Impact estimat pentru Broker de Asigurări (RCA/CASCO/PAD) &amp; Credite:</strong> +15–30% polițe și dosare reînnoite automat pe WhatsApp — sistemul se amortizează din primele 5–8 reînnoiri.
+      </div>
+    </section>
+
+    
+
+    <section class="section">
+      <div class="sec-head">
+        <span class="sec-num">02</span>
+        <h2>SOLUȚIA RECOMANDATĂ &amp; INVESTIȚIE</h2>
+      </div>
+      <p class="sec-intro"><strong>Pachet Broker Asigurări &amp; Credite — Alerte Reînnoiri 21z/7z &amp; Colector Dosare</strong> — tarif clar, fără costuri ascunse (prețuri fără TVA).</p>
+      <table>
+        <thead>
+          <tr>
+            <th>Serviciu &amp; Livrabile</th>
+            <th>Categorie</th>
+            <th>Investiție</th>
+          </tr>
+        </thead>
+        <tbody>
+          
+            <tr>
+              <td>
+                <div class="srv-title">„Broker Autopilot” — Alerte Reînnoire RCA / CASCO / PAD &amp; Dosare</div>
+                <div class="srv-desc">Trimite automat WhatsApp cu 21 și 7 zile înainte de expirare poliță/rată + upload rapid talon/CI — 0 clienți pierduți la reînnoire</div>
+              </td>
+              <td style="color:var(--muted);font-size:12px">Automatizări Nișă</td>
+              <td class="price-cell">1.900 LEI</td>
+            </tr>
+          
+            <tr>
+              <td>
+                <div class="srv-title">Landing Page Minimalist</div>
+                <div class="srv-desc">1 pagină rapidă mobil/desktop, formular lead-uri, WhatsApp, GDPR/ANPC</div>
+              </td>
+              <td style="color:var(--muted);font-size:12px">Site Web</td>
+              <td class="price-cell">1.100 LEI</td>
+            </tr>
+          
+            <tr>
+              <td>
+                <div class="srv-title">Conformitate Web RO (GDPR, Cookie v2, ANPC SAL)</div>
+                <div class="srv-desc">Banner cookie Accept/Refuz egal, Politică Confidențialitate, Termeni, CUI, ANPC SAL</div>
+              </td>
+              <td style="color:var(--muted);font-size:12px">Conformitate</td>
+              <td class="price-cell">950 LEI</td>
+            </tr>
+          
+            <tr>
+              <td>
+                <div class="srv-title">Securizare Site 10/10 + Email Firmă (SPF/DKIM/DMARC)</div>
+                <div class="srv-desc">SSL/HSTS, antete OWASP, anti-brute-force, backup 3-2-1, livrabilitate Inbox</div>
+              </td>
+              <td style="color:var(--muted);font-size:12px">Cybersecurity</td>
+              <td class="price-cell">900 LEI</td>
+            </tr>
+          
+        </tbody>
+      </table>
+      <div class="totals-box">
+        <div class="tot-row"><span>Implementare la cheie (plată unică)</span><strong>4.850 LEI</strong></div>
+        <div class="tot-row"><span>Abonament mentenanță &amp; suport (opțional)</span><strong>350 LEI / lună</strong></div>
+        <div class="tot-row big"><span>Total Start Proiect</span><span>4.850 LEI</span></div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="sec-head">
+        <span class="sec-num">03</span>
+        <h2>IMPLEMENTARE ÎN 3 PAȘI SIMPLI (5–7 ZILE)</h2>
+      </div>
+      <div class="steps-grid">
+        <div class="step-box"><div class="num">01</div><h4>Confirmare &amp; Materiale (Ziua 1)</h4><p>Aprobăm demo-ul, pozele locației și lista finală de servicii/prețuri.</p></div>
+        <div class="step-box"><div class="num">02</div><h4>Lansare &amp; Conformitate (Zilele 2–5)</h4><p>Publicăm site-ul pe domeniul firmei, activăm SSL, GDPR/ANPC, SEO și automatizările.</p></div>
+        <div class="step-box"><div class="num">03</div><h4>Predare &amp; Suport (Ziua 6+)</h4><p>Testăm totul împreună pe telefon și activăm monitorizarea 24/7 + backup automat.</p></div>
+      </div>
+    </section>
+
+    
+    <!-- CALCULATOR INTERACTIV PIERDERI & AMORTIZARE (ROI) -->
+    <section class="section no-print" id="roiSection">
+      <div class="sec-head">
+        <span class="sec-num">ROI</span>
+        <h2>CÂT PIERDE BROKER DE ASIGURĂRI (RCA/CASCO/PAD) &amp; CREDITE FĂRĂ SISTEM (ESTIMARE LIVE)</h2>
+      </div>
+      <div class="roi-calc-box">
+        <div class="roi-sliders">
+          <div class="roi-slider-row">
+            <div class="roi-slider-head"><span>Clienți locali/lună care aleg concurența pe Google</span><strong id="roiValLeads">9 clienți</strong></div>
+            <input type="range" id="roiRangeLeads" min="3" max="40" value="9" />
+          </div>
+          <div class="roi-slider-row">
+            <div class="roi-slider-head"><span>Valoarea medie a unui client / lucrare</span><strong id="roiValTicket">300 LEI</strong></div>
+            <input type="range" id="roiRangeTicket" min="80" max="2500" step="20" value="300" />
+          </div>
+          <div class="roi-slider-row">
+            <div class="roi-slider-head"><span>Ore/lună pierdute cu programări, oferte manuale &amp; mesaje</span><strong id="roiValHours">14 ore</strong></div>
+            <input type="range" id="roiRangeHours" min="4" max="60" value="14" />
+          </div>
+        </div>
+        <div class="roi-result-panel">
+          <span class="micro-label">VENIT NEÎNCASAT ESTIMAT</span>
+          <div class="roi-big-num" id="roiMonthlyLoss">2.700 LEI / lună</div>
+          <div class="roi-sub-line" id="roiPayback">Investiția se amortizează în aprox. <strong>18 zile</strong></div>
+          <div class="roi-sub-line" id="roiTimeSaved">Timp câștigat: <strong>~14 ore/lună</strong> (≈ 2 zile de muncă)</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CONFIGURATOR LIVE + ACCEPTARE ONLINE 1-CLICK -->
+    <section class="section no-print" id="acceptSection">
+      <div class="sec-head">
+        <span class="sec-num">START</span>
+        <h2>PERSONALIZEAZĂ PACHETUL &amp; PORNEȘTE PROIECTUL ONLINE</h2>
+      </div>
+      <p class="sec-intro">Poți bifa sau debifa opțiunile dorite — totalul se actualizează instant. După confirmare primești automat acces la <strong>Portalul tău privat de client</strong> unde urmărești livrarea pas cu pas.</p>
+      <div class="cfg-grid" id="liveCfgGrid"></div>
+      <div class="accept-box" id="acceptFormWrap">
+        <div class="accept-summary">
+          <div><span class="micro-label">TOTAL CONFIGURAT</span><strong id="cfgTotalOne">4.850 LEI</strong> <span id="cfgTotalMrr" style="color:var(--muted);font-size:13px">+ 350 LEI / lună</span></div>
+          <div style="font-size:12px;color:var(--muted)">Fără plată online acum · Confirmare contractuală &amp; acces portal</div>
+        </div>
+        <form id="offerAcceptForm" class="accept-form">
+          <input type="text" id="accName" required placeholder="Nume și prenume reprezentant *" value="" />
+          <input type="tel" id="accPhone" required placeholder="Telefon confirmare *" value="" />
+          <input type="text" id="accCui" placeholder="CUI firmă (opțional)" value="" />
+          <button type="submit" class="btn-outline btn-solid" id="accSubmitBtn">ACCEPT PROPUNEREA &amp; DESCHIDE PORTALUL →</button>
+        </form>
+        <div id="accStatusMsg" style="margin-top:12px;font-size:13px"></div>
+      </div>
+    </section>
+
+    <style>
+      .roi-calc-box { display:grid; grid-template-columns: 1.25fr 0.75fr; gap:20px; border:1px solid var(--hair); padding:22px; background:var(--soft); }
+      .roi-sliders { display:flex; flex-direction:column; gap:14px; }
+      .roi-slider-head { display:flex; justify-content:space-between; font-size:12.5px; margin-bottom:5px; }
+      .roi-slider-row input[type=range] { width:100%; accent-color: var(--ink); cursor:pointer; }
+      .roi-result-panel { background:var(--paper); border:1px solid var(--ink); padding:20px; display:flex; flex-direction:column; justify-content:center; gap:6px; }
+      .roi-big-num { font-family:'Barlow Condensed',sans-serif; font-size:34px; font-weight:600; color:var(--brand); line-height:1.05; }
+      .roi-sub-line { font-size:12.5px; color:var(--muted); }
+      .cfg-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:8px; margin-bottom:18px; }
+      .cfg-item { display:flex; gap:10px; align-items:flex-start; padding:11px 12px; border:1px solid var(--hair); background:var(--paper); cursor:pointer; font-size:12.5px; }
+      .cfg-item.on { border-color:var(--ink); background:var(--soft); }
+      .cfg-item strong { display:block; font-size:12.5px; }
+      .cfg-item small { color:var(--muted); font-family:monospace; font-size:11.5px; }
+      .accept-box { border:1px solid var(--ink); padding:22px; background:var(--soft); }
+      .accept-summary { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding-bottom:14px; border-bottom:1px solid var(--hair); margin-bottom:16px; }
+      .accept-summary strong { font-family:'Barlow Condensed',sans-serif; font-size:26px; letter-spacing:0.04em; }
+      .accept-form { display:grid; grid-template-columns:1fr 1fr 0.8fr auto; gap:10px; }
+      .accept-form input { height:42px; padding:0 12px; border:1px solid var(--hair); background:#fff; font:inherit; font-size:13px; }
+      .accept-form input:focus { outline:none; border-color:var(--ink); }
+      @media (max-width:780px) { .roi-calc-box, .accept-form { grid-template-columns:1fr; } }
+    </style>
+
+    <script>
+      (function(){
+        var SLUG = "oferta-broker-asigurari";
+        var SERVICES = [{"id":"landing","name":"Landing Page Minimalist","category":"Site Web","oneTime":1100,"mrr":0,"checked":true},{"id":"site_prezentare","name":"Site de Prezentare Complet (4–6 pagini)","category":"Site Web","oneTime":1900,"mrr":0,"checked":false},{"id":"conformitate_gdpr","name":"Conformitate Web RO (GDPR, Cookie v2, ANPC SAL)","category":"Conformitate","oneTime":950,"mrr":0,"checked":true},{"id":"auto_lead_wa","name":"Automatizare Lead-uri → Tabel + Alertă WhatsApp","category":"Automatizări","oneTime":950,"mrr":0,"checked":false},{"id":"auto_programari","name":"Programări Online + Reminder Automat WhatsApp/SMS","category":"Automatizări","oneTime":1350,"mrr":0,"checked":false},{"id":"auto_oferte_anaf","name":"Auto-Completare CUI ANAF + Oferte/Contracte PDF","category":"Automatizări","oneTime":1200,"mrr":0,"checked":false},{"id":"auto_recenzii","name":"Solicitare Automată Recenzii Google Maps","category":"Automatizări","oneTime":850,"mrr":0,"checked":false},{"id":"seo_local","name":"SEO Tehnic 10/10 + Optimizare Google Business","category":"SEO & Ads","oneTime":1100,"mrr":0,"checked":false},{"id":"cyber_10","name":"Securizare Site 10/10 + Email Firmă (SPF/DKIM/DMARC)","category":"Cybersecurity","oneTime":900,"mrr":0,"checked":true},{"id":"anti_scaun_gol","name":"„Anti-Scaun Gol” — Bot WhatsApp Programări + Listă Așteptare","category":"Automatizări Nișă","oneTime":1900,"mrr":350,"checked":false},{"id":"alerte_itp_revizii","name":"„Motor Revenire Auto” — Alerte Automate ITP / RCA / Revizii","category":"Automatizări Nișă","oneTime":1600,"mrr":300,"checked":false},{"id":"colector_acte_contabil","name":"„Cabinet Contabil 24/7” — Colector Acte pe 1 & 4 + Alerte SPV","category":"Automatizări Nișă","oneTime":1800,"mrr":350,"checked":false},{"id":"dosar_justitie_termene","name":"„Cabinet Juridic & Notarial” — Termene Dosare + Portal Acte","category":"Automatizări Nișă","oneTime":2200,"mrr":350,"checked":false},{"id":"broker_reinnoiri_rate","name":"„Broker Autopilot” — Alerte Reînnoire RCA / CASCO / PAD & Dosare","category":"Automatizări Nișă","oneTime":1900,"mrr":350,"checked":true},{"id":"reprezentare_imob_fonduri","name":"„Reprezentare Clienți” — Imobiliare, Fonduri UE & Administratori","category":"Automatizări Nișă","oneTime":2100,"mrr":350,"checked":false},{"id":"deviz_rapid_constructii","name":"„Deviz & Ofertă PDF de pe Telefon” + Follow-up 3 Zile","category":"Automatizări Nișă","oneTime":1800,"mrr":250,"checked":false},{"id":"auto_awb_efactura","name":"„Auto-AWB Curier + e-Factura + Alertă Stoc Minim”","category":"Automatizări Nișă","oneTime":2400,"mrr":350,"checked":false},{"id":"horeca_rezervari_qr","name":"„HoReCa 24/7” — Rezervări WhatsApp + Meniu QR + Recenzii","category":"Automatizări Nișă","oneTime":1600,"mrr":250,"checked":false},{"id":"mentenanta_partner","name":"Abonament Partener (Mentenanță, Uptime 24/7 & SEO Local)","category":"Abonament","oneTime":0,"mrr":550,"checked":false}];
+        var currentOneTime = 4850;
+        var currentMrr = 350;
+
+        // 1. Telemetrie LIVE (Radar Vizualizări, Intenție Reală & De-escaladare din Scroll)
+        function sendBeaconEvent(ev, meta) {
+          if (!SLUG) return;
+          try {
+            fetch('/api/public/offer-event', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              keepalive: true,
+              body: JSON.stringify({ slug: SLUG, event: ev, meta: meta || {} })
+            }).catch(function(){});
+          } catch(e){}
+        }
+        sendBeaconEvent('open', { referrer: document.referrer || '' });
+        setTimeout(function(){ sendBeaconEvent('engaged_25s'); }, 25000);
+        document.querySelectorAll('a[href*="/sites/"]').forEach(function(a){
+          a.addEventListener('click', function(){ sendBeaconEvent('demo_click'); });
+        });
+        var roiSent = false;
+        var lastSecSent = '';
+        if ('IntersectionObserver' in window) {
+          var obs = new IntersectionObserver(function(entries){
+            entries.forEach(function(en){
+              if (en.isIntersecting) {
+                var secName = en.target.getAttribute('data-track-sec');
+                if (secName && secName !== lastSecSent) {
+                  lastSecSent = secName;
+                  sendBeaconEvent('scroll_section', { section: secName });
+                }
+              }
+            });
+          }, { threshold: 0.45 });
+          var accEl = document.getElementById('acceptSection');
+          var roiEl = document.getElementById('roiSection');
+          if (accEl) { accEl.setAttribute('data-track-sec', 'pricing'); obs.observe(accEl); }
+          if (roiEl) { roiEl.setAttribute('data-track-sec', 'roi'); obs.observe(roiEl); }
+        }
+
+        // 2. Calculator ROI Pierderi
+        var rL = document.getElementById('roiRangeLeads');
+        var rT = document.getElementById('roiRangeTicket');
+        var rH = document.getElementById('roiRangeHours');
+        function calcRoi(fromUser) {
+          if (!rL || !rT || !rH) return;
+          if (fromUser && !roiSent) { roiSent = true; sendBeaconEvent('roi_slider'); }
+          var leads = Number(rL.value), ticket = Number(rT.value), hrs = Number(rH.value);
+          var monthly = leads * ticket;
+          var baseCost = Math.max(900, currentOneTime);
+          var days = Math.max(4, Math.min(90, Math.round((baseCost / Math.max(1, monthly)) * 30)));
+          document.getElementById('roiValLeads').textContent = leads + ' clienți';
+          document.getElementById('roiValTicket').textContent = ticket.toLocaleString('ro-RO') + ' LEI';
+          document.getElementById('roiValHours').textContent = hrs + ' ore';
+          document.getElementById('roiMonthlyLoss').textContent = monthly.toLocaleString('ro-RO') + ' LEI / lună';
+          document.getElementById('roiPayback').innerHTML = 'Investiția se amortizează în aprox. <strong>' + days + ' zile</strong>';
+          document.getElementById('roiTimeSaved').innerHTML = 'Timp câștigat: <strong>~' + hrs + ' ore/lună</strong> (≈ ' + Math.max(1, Math.round(hrs / 8)) + ' zile de muncă)';
+        }
+        if (rL) { [rL, rT, rH].forEach(function(el){ el.addEventListener('input', function(){ calcRoi(true); }); }); calcRoi(false); }
+
+        // 3. Configurator live pachet
+        var cfgGrid = document.getElementById('liveCfgGrid');
+        function renderCfg() {
+          if (!cfgGrid) return;
+          currentOneTime = 0; currentMrr = 0;
+          cfgGrid.innerHTML = SERVICES.map(function(s, i){
+            if (s.checked) { currentOneTime += s.oneTime; currentMrr += s.mrr; }
+            return '<label class="cfg-item ' + (s.checked ? 'on' : '') + '">' +
+              '<input type="checkbox" data-i="' + i + '" ' + (s.checked ? 'checked' : '') + ' />' +
+              '<div><strong>' + s.name.replace(/</g,'&lt;') + '</strong>' +
+              '<small>' + (s.oneTime ? s.oneTime.toLocaleString('ro-RO') + ' LEI' : s.mrr + ' LEI / lună') + '</small></div></label>';
+          }).join('');
+          document.getElementById('cfgTotalOne').textContent = currentOneTime.toLocaleString('ro-RO') + ' LEI';
+          document.getElementById('cfgTotalMrr').textContent = currentMrr ? '+ ' + currentMrr.toLocaleString('ro-RO') + ' LEI / lună' : '';
+          calcRoi();
+          cfgGrid.querySelectorAll('input[type=checkbox]').forEach(function(chk){
+            chk.addEventListener('change', function(){
+              SERVICES[Number(chk.dataset.i)].checked = chk.checked;
+              sendBeaconEvent('config_change', { oneTime: currentOneTime, mrr: currentMrr });
+              renderCfg();
+            });
+          });
+        }
+        renderCfg();
+
+        // 4. Acceptare online 1-click -> Conversie automată în Client Activ + Portal Client
+        var form = document.getElementById('offerAcceptForm');
+        if (form) {
+          form.addEventListener('submit', async function(e){
+            e.preventDefault();
+            var btn = document.getElementById('accSubmitBtn');
+            var msg = document.getElementById('accStatusMsg');
+            btn.disabled = true; btn.textContent = 'Se confirmă...';
+            try {
+              var chosen = SERVICES.filter(function(s){ return s.checked; });
+              var res = await fetch('/api/public/offer-accept', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  slug: SLUG,
+                  contactName: document.getElementById('accName').value.trim(),
+                  phone: document.getElementById('accPhone').value.trim(),
+                  cui: document.getElementById('accCui').value.trim(),
+                  services: chosen,
+                  oneTimeValue: currentOneTime,
+                  mrrValue: currentMrr
+                })
+              });
+              var data = await res.json();
+              if (!res.ok || !data.success) throw new Error(data.error || 'Eroare confirmare');
+              msg.style.color = '#166534';
+              msg.innerHTML = '<strong>Propunere acceptată cu succes!</strong> Cod confirmare: <code>' + (data.receiptHash || '').slice(0, 12) + '</code>. ' +
+                (data.portalUrl ? '<br/><a href="' + data.portalUrl + '" class="btn-outline btn-solid" style="margin-top:10px">Deschide Portalul Tău de Client →</a>' : '');
+              btn.textContent = '✓ PROPUNERE ACCEPTATĂ';
+            } catch (err) {
+              msg.style.color = '#991B1B';
+              msg.textContent = err.message || 'Eroare la trimitere.';
+              btn.disabled = false; btn.textContent = 'ACCEPT PROPUNEREA & DESCHIDE PORTALUL →';
+            }
+          });
+        }
+      })();
+    </script>
+  
+
+    <footer class="footer">
+      <div>
+        <strong>ATELIER WEB</strong> · Echipa Atelier Web<br/>
+        Tel: 0700 000 000 · Email: contact@atelierulweb.ro
+      </div>
+      <div>Propunere generată personalizat pentru Broker de Asigurări (RCA/CASCO/PAD) &amp; Credite</div>
+    </footer>
+  </article>
+</body>
+</html>

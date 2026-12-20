@@ -103,6 +103,13 @@
         </button>
       </nav>
 
+      <div class="rail-unused-slot">
+        <button type="button" class="module-btn module-btn-unused" data-module="unused" role="tab" aria-selected="false">
+          <span>Unused</span>
+          <span class="mini-tag">LAB</span>
+        </button>
+      </div>
+
       <div class="rail-footer">
         <a href="/" target="_blank" rel="noopener" class="rail-link">↗ Landing Clienți (/)</a>
         <a href="/studio/logout" class="rail-link">Deconectare</a>
@@ -165,6 +172,18 @@
                 <span class="hint" id="liveRadarSummary">Monitorizare activă oferte trimise — când un prospect deschide oferta, apare aici instant ca să îl suni în 2 minute.</span>
               </div>
               <div class="radar-items" id="liveRadarItems"></div>
+            </div>
+
+            <!-- ⚡ AUTOPILOT ZILNIC — CENTRUL DE COMANDĂ AZI -->
+            <div class="card-block autopilot-card" id="autopilotTodayCard">
+              <div class="block-head">
+                <div>
+                  <h3>⚡ AUTOPILOT AZI — CENTRUL DE COMANDĂ ZILNIC</h3>
+                  <span class="hint" id="autopilotSummaryLine">Scanează automat oferte deschise, avansuri neîncasate, scadențe MRR/domenii/SSL, materiale SLA și follow-up-uri — cu mesaje WhatsApp pre-scrise.</span>
+                </div>
+                <button type="button" class="btn btn-secondary btn-sm" id="btnRefreshAutopilot">↻ Actualizează Coada</button>
+              </div>
+              <div id="autopilotItemsList" class="autopilot-list"></div>
             </div>
 
             <div class="kpi-strip">
@@ -252,7 +271,26 @@
               </div>
             </div>
 
+            <div class="card-block official-lookup-card">
+              <div class="block-head">
+                <div>
+                  <h3>🔎 Caută Direct o Firmă pe Net → Info Oficiale ANAF &amp; Web</h3>
+                  <span class="hint">Introdu <strong>Nume firmă</strong>, <strong>CUI / CIF</strong>, <strong>Website</strong> sau <strong>Telefon</strong> (ex: „Dedeman”, „RO14399840”, „clinica-exemplu.ro”) — caută automat pe net și verifică LIVE la ANAF v9.</span>
+                </div>
+              </div>
+              <div class="official-search-bar">
+                <input type="text" id="officialCompanyQuery" placeholder="CUI, Nume firmă, Brand, Website sau Telefon (ex: Dedeman, Salon Bella, 14399840)..." />
+                <input type="text" id="officialCompanyCity" placeholder="Oraș / Județ (opțional)" style="max-width:210px" />
+                <button type="button" class="btn btn-primary" id="btnSearchOfficialCompany">Caută Info Oficiale →</button>
+              </div>
+              <div id="officialSearchResultsArea" style="margin-top:12px"></div>
+            </div>
+
             <div class="card-block">
+              <div class="block-head">
+                <h3>Lot Prospectare pe Județ &amp; Nișă (10–15 firme / lot)</h3>
+                <span class="hint">Pentru triaj rapid pe județe și domenii fără site web</span>
+              </div>
               <div class="prospect-form-grid">
                 <div class="field">
                   <label for="prospCounty">Județ (România)</label>
@@ -325,6 +363,26 @@
                 <span class="micro-eyebrow">01 / VÂNZARE · MATERIALE HIPER-PERSONALIZATE</span>
                 <h1>OFERTARE AUTOMATĂ &amp; BRAND MATCHER</h1>
                 <p class="header-sub">Alege firma din CRM → extrage automat culorile, pozele și scorul legal din site-ul existent (sau încarcă pozele locației) → generează cu 1 click <strong>Site Demo Live + Ofertă PDF personalizată + Mesaje WhatsApp/Email/Apel</strong>.</p>
+              </div>
+            </div>
+
+            <!-- PRESETURI RAPIDE OFERTE B2B2B (CONTABILI, AVOCAȚI, BROKERI, IMOBILIARE/FONDURI UE) -->
+            <div class="card-block" style="border:1.5px solid var(--ink);background:var(--paper)">
+              <div class="block-head" style="flex-wrap:wrap;gap:8px">
+                <div>
+                  <h3>📄 Oferte Pre-Construite: Contabili, Avocați, Notari, Brokeri &amp; Consultanți (B2B2B)</h3>
+                  <span class="hint">Click pe ocupație pentru a încărca instant pachetul + serviciile exacte în ofertare, sau deschide direct oferta model gata de print/PDF.</span>
+                </div>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:8px">
+                <button type="button" class="btn btn-primary btn-sm" data-b2b-preset="contabil">📊 Încarcă Ofertă Contabili</button>
+                <a class="btn btn-ghost btn-sm" href="/oferte/oferta-cabinet-contabil/index.html" target="_blank" rel="noopener">↗ Model Contabili</a>
+                <button type="button" class="btn btn-primary btn-sm" data-b2b-preset="juridic">⚖️ Încarcă Ofertă Avocați / Notari</button>
+                <a class="btn btn-ghost btn-sm" href="/oferte/oferta-cabinet-juridic/index.html" target="_blank" rel="noopener">↗ Model Juridic</a>
+                <button type="button" class="btn btn-primary btn-sm" data-b2b-preset="broker">🛡️ Încarcă Ofertă Brokeri</button>
+                <a class="btn btn-ghost btn-sm" href="/oferte/oferta-broker-asigurari/index.html" target="_blank" rel="noopener">↗ Model Brokeri</a>
+                <button type="button" class="btn btn-primary btn-sm" data-b2b-preset="reprezentare">🏢 Încarcă Ofertă Imobiliare / Fonduri UE</button>
+                <a class="btn btn-ghost btn-sm" href="/oferte/oferta-imobiliare-fonduri/index.html" target="_blank" rel="noopener">↗ Model Consultanți</a>
               </div>
             </div>
 
@@ -445,6 +503,7 @@
                 <p class="header-sub">Gestionează livrarea pentru fiecare client câștigat: site web, conformitate GDPR/ANPC, automatizări, SEO, cybersecurity 10/10, scadențe domeniu/SSL/abonament și upsell-uri.</p>
               </div>
               <div class="header-actions">
+                <a href="/api/clients/export.csv" class="btn btn-secondary" download>⬇ Export CSV Contabilitate</a>
                 <button type="button" class="btn btn-primary" id="btnOpenAddClient">+ Client Nou</button>
               </div>
             </div>
@@ -479,8 +538,17 @@
 
             <div class="clients-split-grid">
               <div class="card-block clients-list-pane">
-                <div class="field" style="margin-bottom:12px">
-                  <input type="text" id="clientSearchInput" placeholder="Caută client activ, CUI, pachet..." />
+                <div class="field" style="margin-bottom:8px">
+                  <input type="text" id="clientSearchInput" placeholder="Caută client activ, CUI, pachet, telefon..." />
+                </div>
+                <div class="cli-filter-pills" id="clientsStatusFilters">
+                  <button type="button" class="device-btn active" data-cli-filter="all">Toți</button>
+                  <button type="button" class="device-btn" data-cli-filter="Activ">Activ</button>
+                  <button type="button" class="device-btn" data-cli-filter="Onboarding">Onboarding</button>
+                  <button type="button" class="device-btn" data-cli-filter="unpaid">Neplătit</button>
+                  <button type="button" class="device-btn" data-cli-filter="due7">Scadent ≤7z</button>
+                  <button type="button" class="device-btn" data-cli-filter="sla">SLA Blocat</button>
+                  <button type="button" class="device-btn" data-cli-filter="Pauză">Pauză</button>
                 </div>
                 <div id="clientsListCol" class="clients-list-stack"></div>
               </div>
@@ -860,6 +928,25 @@
               </div>
             </div>
 
+            <div class="card-block">
+              <div class="block-head">
+                <div>
+                  <h3>🛡️ Audit Anti-Reclame False / Mincinoase (Legea 363/2007 ANPC &amp; Legea 158/2008)</h3>
+                  <p class="small-note">Verifică orice text de reclamă (Facebook, TikTok, Google Ads, banner, ofertă) pentru superlative nedovedite, urgență falsă, reduceri fără referință 30 zile (Omnibus), afirmații medicale/financiare interzise și primești varianta sigură ANPC.</p>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap">
+                  <button type="button" class="btn btn-primary btn-sm" id="btnRunAdCopyAudit">Scanează Reclama</button>
+                  <button type="button" class="btn btn-secondary btn-sm hidden" id="btnCopySafeAdCopy">Copiază Varianta Sigură ANPC</button>
+                </div>
+              </div>
+              <div class="batch-grid">
+                <textarea id="adAuditTextInput" rows="5" placeholder="Lipește aici textul reclamei sau ofertei...&#10;Ex: Cel mai bun salon din oraș! Doar azi -70% reducere, 100% garantat, ultimele 2 locuri!"></textarea>
+                <div id="adCopyAuditResult" class="batch-results-box">
+                  <div class="empty-state"><p>Lipește textul unei reclame în stânga și apasă „Scanează Reclama”.</p></div>
+                </div>
+              </div>
+            </div>
+
             <div class="card-block batch-prospect-card">
               <div class="block-head">
                 <div>
@@ -885,16 +972,16 @@
           <div class="full-workspace">
             <div class="editorial-header">
               <div>
-                <span class="micro-eyebrow">REGISTRU FISCAL PUBLIC &amp; COMPLIANCE</span>
-                <h1>VERIFICARE CUI ANAF &amp; OBLIGAȚII RO</h1>
-                <p class="header-sub">Interoghează live ANAF v9 după CUI (TVA, RO e-Factura, CAEN, sediu) și calculează obligațiile legale aplicabile firmei.</p>
+                <span class="micro-eyebrow">REGISTRU FISCAL PUBLIC &amp; CĂUTARE OFICIALĂ PE NET</span>
+                <h1>VERIFICARE FIRMĂ (CUI / NUME / SITE) — ANAF &amp; OBLIGAȚII RO</h1>
+                <p class="header-sub">Introdu <strong>CUI-ul</strong>, <strong>Numele firmei</strong> sau <strong>Site-ul web</strong>: caută automat pe net datele oficiale, interoghează LIVE registrul ANAF v9 (TVA, RO e-Factura, CAEN, sediu, stare) și calculează obligațiile legale.</p>
               </div>
             </div>
 
             <div class="card-block">
               <div class="audit-input-bar">
-                <input type="text" id="anafCuiInput" placeholder="Introdu CUI-ul firmei (ex: 12345678 sau RO12345678)" />
-                <button type="button" class="btn btn-primary" id="btnRunAnafLookup">Verifică la ANAF</button>
+                <input type="text" id="anafCuiInput" placeholder="Introdu CUI, Nume firmă sau Website (ex: 14399840, Dedeman, clinica-exemplu.ro)" />
+                <button type="button" class="btn btn-primary" id="btnRunAnafLookup">Caută &amp; Verifică ANAF</button>
               </div>
             </div>
 
@@ -946,14 +1033,41 @@
           <div class="full-workspace">
             <div class="editorial-header">
               <div>
-                <span class="micro-eyebrow">02 / GESTIONARE · JURIDIC &amp; CONTRACTUAL</span>
-                <h1>GENERATOR ACTE TIP &amp; CONTRACTE</h1>
-                <p class="header-sub">10 modele românești (Contract prestări, Proces-verbal, GDPR, Ofertă, NDA, Notificare plată) cu număr unic și amprentă SHA-256.</p>
+                <span class="micro-eyebrow">02 / GESTIONARE · JURIDIC, GDPR &amp; EU AI ACT</span>
+                <h1>GENERATOR ACTE TIP, CONTRACTE &amp; DOSARE AUTOMATIZĂRI</h1>
+                <p class="header-sub">18 modele românești (inclusiv <strong>Transparență AI</strong>, <strong>DPA Art. 28 GDPR</strong>, <strong>Termeni WhatsApp Opt-In</strong>, <strong>Contract Automatizări</strong>, <strong>Anexă Medicală Art. 9</strong> &amp; <strong>Conformitate Reclame ANPC</strong>) pre-completate automat cu datele clientului selectat și amprentă SHA-256.</p>
               </div>
               <div class="header-actions">
-                <button type="button" class="btn btn-secondary" id="btnDocPullFromBuilder">Preia client din Constructor</button>
+                <button type="button" class="btn btn-secondary" id="btnDocPullFromBuilder">Preia din Constructor</button>
                 <button type="button" class="btn btn-primary" id="btnPrintGeneratedDoc">Printează / PDF</button>
               </div>
+            </div>
+
+            <!-- PACHET AUTOMATIZĂRI + SELECTOR CLIENT -->
+            <div class="card-block doc-pack-card">
+              <div class="block-head">
+                <div>
+                  <h3>📦 Dosar Complet Acte după Automatizare (cu numele clientului selectat)</h3>
+                  <span class="hint">Selectează clientul și tipul de automatizare — generează fiecare act individual sau TOT dosarul complet gata de semnat/PDF cu 1 click.</span>
+                </div>
+              </div>
+              <div class="field-row">
+                <div class="field">
+                  <label for="docClientPicker">Client / Lead selectat (auto-completează toate actele)</label>
+                  <select id="docClientPicker">
+                    <option value="">— Selectează un Client Activ sau Lead din CRM —</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="docAutoPackSelect">Tip Automatizare (Pachet Acte Obligatorii)</label>
+                  <select id="docAutoPackSelect"></select>
+                </div>
+              </div>
+              <div class="doc-pack-meta-row">
+                <div id="docAutoPackDesc" class="hint" style="flex:1 1 280px"></div>
+                <button type="button" class="btn btn-primary" id="btnRenderFullAutoPack">📦 Generează TOT Dosarul Automatizării</button>
+              </div>
+              <div id="docAutoPackPills" class="doc-pack-pills"></div>
             </div>
 
             <div class="suite-two-col docs-layout">
@@ -1024,6 +1138,19 @@
                   <option value="Automatizari">Automatizări</option>
                   <option value="AI">AI</option>
                 </select>
+              </div>
+            </div>
+
+            <div class="card-block niche-matches-block">
+              <div class="block-head" style="flex-wrap:wrap;gap:10px">
+                <div>
+                  <h3>🎯 Pachete Automatizări pe Nișe — Legate Direct de Clienții &amp; Prospecții Tăi din CRM</h3>
+                  <span class="hint">Fiecare pachet detectează automat firmele potrivite din CRM și îți pregătește mesajul WhatsApp de 15 secunde + 1-click Ofertare / Upsell.</span>
+                </div>
+                <button type="button" class="btn btn-secondary btn-sm" id="btnRefreshNicheMatches">↻ Recalculează Țintele</button>
+              </div>
+              <div id="nicheAutoMatchesGrid" class="niche-matches-grid">
+                <div class="hint">Se scanează firmele potrivite din CRM...</div>
               </div>
             </div>
 
@@ -1230,6 +1357,17 @@
 
                 <div class="card-block">
                   <div class="block-head">
+                    <h3>🛡️ Audit Anti-Reclame Mincinoase (ANPC)</h3>
+                    <span class="vid-pill" id="vidAdAuditBadge">Se verifică...</span>
+                  </div>
+                  <div id="vidAdAuditBox" class="vid-ad-audit-box">
+                    <div class="hint">Textele scenelor sunt scanate automat pentru conformitate cu Legea 363/2007 și Legea 158/2008.</div>
+                  </div>
+                  <button type="button" class="btn btn-secondary btn-sm hidden" id="btnVidAutoFixAnpc" style="margin-top:8px;width:100%">✨ Corectează Automat Conform ANPC</button>
+                </div>
+
+                <div class="card-block">
+                  <div class="block-head">
                     <h3>Istoric Randări Server</h3>
                   </div>
                   <div id="vidJobsList" class="vid-jobs-list">
@@ -1237,6 +1375,142 @@
                   </div>
                 </div>
               </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ============================================================ -->
+        <!-- UNUSED / LAB — MINI-APLICAȚII SMART & INSTRUMENTE RECUPERATE -->
+        <!-- ============================================================ -->
+        <div class="module-view" id="view-unused">
+          <div class="full-workspace">
+            <div class="editorial-header">
+              <div>
+                <span class="micro-eyebrow">LAB SEPARAT · INSTRUMENTE MONETIZABILE &amp; SCRIPTURI RECUPERATE</span>
+                <h1>UNUSED — SMART TOOLS &amp; MICRO-APLICAȚII DE VÂNDUT</h1>
+                <p class="header-sub">Toate mini-aplicațiile smart (Impozite RO 2026 &amp; Depozite 10%, Cost Angajat vs. Automatizare, Depozit &amp; Stoc Minim, Dobândă ANAF Art. 182, Somație Legea 9/2023, Widget Lead Magnet) izolate curat într-un singur loc — gata de folosit sau de vândut ca add-on clienților.</p>
+              </div>
+            </div>
+
+            <div class="unused-tabs-bar">
+              <button type="button" class="device-btn active" data-unused-tab="fiscal">1. Impozite RO &amp; Depozite 10%</button>
+              <button type="button" class="device-btn" data-unused-tab="staff">2. Angajat vs. Automatizare (ROI)</button>
+              <button type="button" class="device-btn" data-unused-tab="warehouse">3. Depozit, Impozit Clădire &amp; Stoc</button>
+              <button type="button" class="device-btn" data-unused-tab="legal">4. Dobândă ANAF &amp; Somații (Stratul 0/3)</button>
+              <button type="button" class="device-btn" data-unused-tab="magnet">5. Widget Lead Magnet (Audit ANPC)</button>
+            </div>
+
+            <!-- PANEL 1: FISCAL & DEPOZITE 10% -->
+            <div class="card-block" data-unused-panel="fiscal">
+              <div class="block-head">
+                <div>
+                  <h3>Calculator Fiscal RO 2026 (Micro vs. Profit vs. PFA + Dividende + Impozit Depozite Bancare 10%)</h3>
+                  <span class="hint">Vinde-l ca widget interactiv la contabili, consultanți și firme B2B (900–1.800 LEI + 150 LEI/lună actualizare).</span>
+                </div>
+                <button type="button" class="btn btn-primary btn-sm" id="btnCopyFiscalWidget">Copiază Cod Widget HTML (Depozite)</button>
+              </div>
+              <div class="unused-form-grid">
+                <div class="field"><label>Venit anual firmă (LEI)</label><input type="number" id="unFiscRev" value="350000" /></div>
+                <div class="field"><label>Cheltuieli deductibile / an (LEI)</label><input type="number" id="unFiscExp" value="90000" /></div>
+                <div class="field"><label>Cotă Micro (%)</label><select id="unFiscMicroRate"><option value="1">1%</option><option value="3" selected>3%</option></select></div>
+                <div class="field"><label>Impozit Dividende (%)</label><select id="unFiscDivRate"><option value="10" selected>10%</option><option value="16">16%</option></select></div>
+              </div>
+              <div class="unused-form-grid" style="margin-top:8px">
+                <div class="field"><label>Depozit bancar simulat (LEI)</label><input type="number" id="unDepSum" value="100000" /></div>
+                <div class="field"><label>Dobândă anuală depozit (%)</label><input type="number" id="unDepApr" step="0.1" value="6.5" /></div>
+                <div class="field"><label>Durată depozit (luni)</label><input type="number" id="unDepMonths" value="12" /></div>
+              </div>
+              <div id="unFiscalResult" style="margin-top:14px"></div>
+            </div>
+
+            <!-- PANEL 2: COST ANGAJAT VS AUTOMATIZARE -->
+            <div class="card-block hidden" data-unused-panel="staff">
+              <div class="block-head">
+                <div>
+                  <h3>Calculator Cost Real Angajat (Brut → Net + CAM 2,25%) vs. Automatizare</h3>
+                  <span class="hint">Argument imbatabil în apelurile de vânzare pentru abonamentele MRR de Bot WhatsApp &amp; Automatizări.</span>
+                </div>
+                <button type="button" class="btn btn-primary btn-sm" id="btnCopyStaffPitch">Copiază Argument WhatsApp</button>
+              </div>
+              <div class="unused-form-grid">
+                <div class="field"><label>Salariu brut angajat (LEI/lună)</label><input type="number" id="unStaffBrut" value="5500" /></div>
+                <div class="field"><label>Număr posturi recepție / operator</label><input type="number" id="unStaffCount" value="1" min="1" /></div>
+                <div class="field"><label>Setup automatizare (LEI)</label><input type="number" id="unAutoSetup" value="2500" /></div>
+                <div class="field"><label>Abonament lunar MRR (LEI)</label><input type="number" id="unAutoMrr" value="350" /></div>
+              </div>
+              <div id="unStaffResult" style="margin-top:14px"></div>
+            </div>
+
+            <!-- PANEL 3: DEPOZIT, IMPOZIT CLĂDIRE & STOC MINIM -->
+            <div class="card-block hidden" data-unused-panel="warehouse">
+              <div class="block-head">
+                <div>
+                  <h3>Calculator Depozit: Impozit Clădire Nerezidențială, Cost / Palet &amp; Prag Alertă Stoc Minim</h3>
+                  <span class="hint">Ideal pentru ofertarea depozitelor, distribuitorilor și magazinelor (împreună cu InvenTree + QR din Catalog).</span>
+                </div>
+              </div>
+              <div class="unused-form-grid">
+                <div class="field"><label>Valoare impozabilă clădire depozit (LEI)</label><input type="number" id="unWhVal" value="800000" /></div>
+                <div class="field"><label>Cotă impozit nerezidențial (%)</label><input type="number" id="unWhImpRate" step="0.1" value="1.3" /></div>
+                <div class="field"><label>Suprafață depozit (mp)</label><input type="number" id="unWhMp" value="250" /></div>
+                <div class="field"><label>Utilități + operare / lună (LEI)</label><input type="number" id="unWhOps" value="4500" /></div>
+                <div class="field"><label>Capacitate paleți</label><input type="number" id="unWhPallets" value="120" /></div>
+                <div class="field"><label>Vânzare medie / zi (buc SKU)</label><input type="number" id="unWhDailySales" value="18" /></div>
+                <div class="field"><label>Timp aprovizionare furnizor (zile)</label><input type="number" id="unWhLeadDays" value="7" /></div>
+              </div>
+              <div id="unWarehouseResult" style="margin-top:14px"></div>
+            </div>
+
+            <!-- PANEL 4: RECUPERARE BANI ANAF & DEBLOCARE DOSARE (STRATUL 0 & 3 CORECTATE LEGAL) -->
+            <div class="card-block hidden" data-unused-panel="legal">
+              <div class="block-head">
+                <div>
+                  <h3>Instrumente Juridice Recuperate (Stratul 0 &amp; 3 — Corectate Legal 100%)</h3>
+                  <span class="hint">Dobândă ANAF Art. 182 (cota legală <strong>0,02%/zi</strong>), Somație Legea 9/2023 („fără dosar cu șină”) și Somație Civilă Garanție Chirie.</span>
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap">
+                  <button type="button" class="btn btn-secondary btn-sm" id="btnCopyUnLegal">Copiază Text</button>
+                  <button type="button" class="btn btn-primary btn-sm" id="btnPrintUnLegal">Printează / PDF</button>
+                </div>
+              </div>
+              <div class="field">
+                <label>Preia automat un Client sau Lead CRM</label>
+                <select id="unLegalClientPick"><option value="">— Completează manual sau alege Client / Lead —</option></select>
+              </div>
+              <div class="unused-form-grid">
+                <div class="field"><label>Firmă / Solicitant</label><input type="text" id="unLegName" placeholder="SC Exemplu SRL" /></div>
+                <div class="field"><label>CUI / CNP</label><input type="text" id="unLegCui" placeholder="RO12345678" /></div>
+                <div class="field"><label>IBAN restituire</label><input type="text" id="unLegIban" placeholder="RO00 BTRL ..." /></div>
+                <div class="field"><label>Adresă / Imobil</label><input type="text" id="unLegAddr" placeholder="Focșani, Vrancea" /></div>
+              </div>
+              <div class="unused-form-grid" style="margin-top:8px">
+                <div class="field"><label>Sumă blocată / TVA / Garanție (LEI)</label><input type="number" id="unAnafSum" value="25000" /></div>
+                <div class="field"><label>Zile întârziere (pt. Art. 182 ANAF)</label><input type="number" id="unAnafDays" value="30" /></div>
+                <div class="field"><label>Instituție (pt. Legea 9/2023)</label><input type="text" id="unInstName" placeholder="Primăria / DSP / ONRC" /></div>
+                <div class="field"><label>Nr. Dosar / Solicitare</label><input type="text" id="unDosarNr" placeholder="Nr. 1420 / 2026" /></div>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px">
+                <button type="button" class="btn btn-primary btn-sm" id="btnGenAnafInterest">💰 Calculează &amp; Generează Cerere Dobândă ANAF (0,02%/zi)</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btnGenLegea9">📜 Generează Somație Legea 9/2023 („Fără dosar cu șină”)</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="btnGenChirieCivil">🏠 Generează Somație Civilă Garanție Chirie</button>
+              </div>
+              <div id="unLegalOutput" style="margin-top:14px">
+                <div class="empty-state"><p>Alege unul dintre cele 3 butoane de mai sus pentru a genera actul complet.</p></div>
+              </div>
+            </div>
+
+            <!-- PANEL 5: LEAD MAGNET WIDGET -->
+            <div class="card-block hidden" data-unused-panel="magnet">
+              <div class="block-head">
+                <div>
+                  <h3>Widget Lead Magnet: „Verifică-ți Gratuit Site-ul &amp; Reclamele ANPC”</h3>
+                  <span class="hint">Cod HTML autonom pe care îl poți lipi pe orice pagină/articol — lead-urile intră direct în CRM-ul tău prin <code>/api/client-lead</code>.</span>
+                </div>
+                <button type="button" class="btn btn-primary btn-sm" id="btnCopyLeadMagnetWidget">Copiază Cod Widget Lead Magnet</button>
+              </div>
+              <p class="hint" style="line-height:1.6">
+                Când un antreprenor completează site-ul și telefonul în acest widget, intră automat în <strong>01 / VÂNZARE → Pipeline &amp; CRM Lead-uri</strong> cu notificare instant pe Telegram/WhatsApp, iar tu îi rulezi în 10 secunde raportul din <strong>Conformitate RO &amp; Anti-Reclame Mincinoase</strong> și îl suni cu dovada în mână.
+              </p>
             </div>
           </div>
         </div>
@@ -1396,6 +1670,20 @@
     </div>
   </div>
 
+  <!-- Modal Kit Automatizare Bot WhatsApp (n8n JSON + Meta Templates + Proformă) -->
+  <div class="modal-backdrop hidden" id="automationKitModal" role="dialog" aria-modal="true" aria-labelledby="automationKitTitle">
+    <div class="modal-box modal-wide">
+      <div class="modal-head">
+        <div>
+          <h2 id="automationKitTitle">🤖 KIT BOT WHATSAPP &amp; AUTOMATIZARE (n8n + Meta + Proformă)</h2>
+          <p class="modal-sub">Generat automat pe datele clientului selectat — gata de import în n8n și trimitere pe WhatsApp</p>
+        </div>
+        <button type="button" class="icon-close" data-close-modal="automationKitModal" aria-label="Închide">&times;</button>
+      </div>
+      <div class="modal-body" id="automationKitBody"></div>
+    </div>
+  </div>
+
   <!-- Modal Firme Aruncate / Invalidate (Memorie Permanentă) -->
   <div class="modal-backdrop hidden" id="discardedModal" role="dialog" aria-modal="true" aria-labelledby="discardedModalTitle">
     <div class="modal-box modal-wide">
@@ -1446,5 +1734,6 @@
   <script src="sales-ops.js"></script>
   <script src="governance.js"></script>
   <script src="video-studio.js"></script>
+  <script src="unused-lab.js"></script>
 </body>
 </html>
