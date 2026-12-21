@@ -1386,22 +1386,224 @@
           <div class="full-workspace">
             <div class="editorial-header">
               <div>
-                <span class="micro-eyebrow">LAB SEPARAT · INSTRUMENTE MONETIZABILE &amp; SCRIPTURI RECUPERATE</span>
-                <h1>UNUSED — SMART TOOLS &amp; MICRO-APLICAȚII DE VÂNDUT</h1>
-                <p class="header-sub">Toate mini-aplicațiile smart (Impozite RO 2026 &amp; Depozite 10%, Cost Angajat vs. Automatizare, Depozit &amp; Stoc Minim, Dobândă ANAF Art. 182, Somație Legea 9/2023, Widget Lead Magnet) izolate curat într-un singur loc — gata de folosit sau de vândut ca add-on clienților.</p>
+                <span class="micro-eyebrow">LAB SEPARAT · MOTOARE FISCALE &amp; RECUPERĂRI LEGALE B2B (ROMÂNIA)</span>
+                <h1>UNUSED — SMART TOOLS &amp; MOTOARE DE ECONOMII REALE</h1>
+                <p class="header-sub">Suite completă de instrumente legale B2B românești (Diagnostic Multi-Lege Bani Pierduți, Scanner Batch 100 Furnizori Inactivi ANAF v9 Art. 11, Recuperare Facturi B2B Legea 72/2013, Concedii Medicale FNUASS 90z, Fond Handicap Art. 78, Acciză Motorină, Impozit Clădiri 5%→1% Art. 460, Dobândă ANAF 0,02%/zi, Impozite RO 2026) — izolate curat într-un singur loc.</p>
               </div>
             </div>
 
             <div class="unused-tabs-bar">
-              <button type="button" class="device-btn active" data-unused-tab="fiscal">1. Impozite RO &amp; Depozite 10%</button>
-              <button type="button" class="device-btn" data-unused-tab="staff">2. Angajat vs. Automatizare (ROI)</button>
-              <button type="button" class="device-btn" data-unused-tab="warehouse">3. Depozit, Impozit Clădire &amp; Stoc</button>
-              <button type="button" class="device-btn" data-unused-tab="legal">4. Dobândă ANAF &amp; Somații (Stratul 0/3)</button>
-              <button type="button" class="device-btn" data-unused-tab="magnet">5. Widget Lead Magnet (Audit ANPC)</button>
+              <button type="button" class="device-btn active" data-unused-tab="unified">1. 🔥 Diagnostic Bani Pierduți (All-in-One)</button>
+              <button type="button" class="device-btn" data-unused-tab="suppliers">2. 🛡️ Scanner Furnizori ANAF (Art. 11)</button>
+              <button type="button" class="device-btn" data-unused-tab="legea72">3. ⚖️ Facturi B2B Restante (Legea 72/2013)</button>
+              <button type="button" class="device-btn" data-unused-tab="fnuass-upa">4. 🏥 FNUASS 90z · Handicap Art. 78 · Acciză</button>
+              <button type="button" class="device-btn" data-unused-tab="warehouse">5. 🏢 Impozit Clădiri 5% → 1% (Art. 460)</button>
+              <button type="button" class="device-btn" data-unused-tab="legal">6. 📜 Dobândă ANAF &amp; Somații (0/3)</button>
+              <button type="button" class="device-btn" data-unused-tab="fiscal">7. 🏦 Impozite RO &amp; Depozite 10%</button>
+              <button type="button" class="device-btn" data-unused-tab="staff">8. ⏱️ Timp Eliberat &amp; Venituri</button>
+              <button type="button" class="device-btn" data-unused-tab="magnet">9. 🧲 Widget Lead Magnet</button>
             </div>
 
-            <!-- PANEL 1: FISCAL & DEPOZITE 10% -->
-            <div class="card-block" data-unused-panel="fiscal">
+            <!-- PANEL A (DEFAULT): DIAGNOSTIC UNIFICAT BANI PIERDUȚI (TOATE CELE 7 PÂRGHII LEGALE) -->
+            <div class="card-block" data-unused-panel="unified">
+              <div class="block-head" style="flex-wrap:wrap;gap:8px">
+                <div>
+                  <h3>🔥 Diagnostic Unificat „Bani Pierduți” — Audit Multi-Lege (7 Pârghii Legale România)</h3>
+                  <span class="hint">Preia un Client/Lead din CRM sau completează 4–5 cifre de bază despre firmă → calculează simultan <strong>toate economiile și recuperările legale</strong> (Art. 460 5%→1%, Legea 72/2013, Art. 78 Handicap, FNUASS 90z, Acciză Motorină, Art. 182 ANAF, Art. 11 Furnizori) și scoate Raport Executiv PDF + mesaj natural.</span>
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap">
+                  <button type="button" class="btn btn-secondary btn-sm" id="btnCopyUnifiedWa">Copiază Mesaj WhatsApp</button>
+                  <button type="button" class="btn btn-primary btn-sm" id="btnPrintUnifiedPdf">Printează Raport Executiv (PDF)</button>
+                </div>
+              </div>
+              <div class="unused-form-grid" style="margin-bottom:10px">
+                <div class="field">
+                  <label>Preia rapid din CRM (Client / Lead)</label>
+                  <select id="unUniClientPick"><option value="">— Completează manual sau alege firmă —</option></select>
+                </div>
+                <div class="field"><label>Nume Firmă</label><input type="text" id="unUniName" value="SC Exemplu Logistics SRL" /></div>
+                <div class="field"><label>CUI (opțional)</label><input type="text" id="unUniCui" placeholder="RO12345678" /></div>
+                <div class="field"><label>Județ / Oraș</label><input type="text" id="unUniCounty" value="Vrancea" /></div>
+              </div>
+              <div class="unused-form-grid">
+                <div class="field"><label>Valoare hală/clădire proprie (LEI — Art. 460)</label><input type="number" id="unUniBuilding" value="1200000" step="50000" min="0" /></div>
+                <div class="field"><label>Nr. angajați (≥50 activează Art. 78)</label><input type="number" id="unUniEmployees" value="55" min="0" /></div>
+                <div class="field"><label>Facturi B2B restante (LEI — Legea 72)</label><input type="number" id="unUniB2bTotal" value="65000" step="1000" min="0" /></div>
+                <div class="field"><label>Nr. facturi B2B restante (× 40 EUR)</label><input type="number" id="unUniB2bCount" value="6" min="0" /></div>
+              </div>
+              <div class="unused-form-grid" style="margin-top:8px">
+                <div class="field"><label>Concedii medicale nerambursate (LEI — FNUASS)</label><input type="number" id="unUniFnuass" value="18500" step="500" min="0" /></div>
+                <div class="field"><label>Camioane ≥7,5t / microbuze (Acciză motorină)</label><input type="number" id="unUniFleet" value="5" min="0" /></div>
+                <div class="field"><label>TVA/Rambursare întârziată ANAF (LEI — Art. 182)</label><input type="number" id="unUniAnafBlocked" value="40000" step="1000" min="0" /></div>
+                <div class="field"><label>Facturi furnizori cu risc inactivitate (LEI — Art. 11)</label><input type="number" id="unUniRiskySup" value="30000" step="1000" min="0" /></div>
+              </div>
+              <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                <button type="button" class="btn btn-primary btn-sm" id="btnRunUnifiedDiag">⚡ Rulează Diagnostic Multi-Lege →</button>
+                <span class="hint">Pune 0 la câmpurile care nu se aplică firmei analizate.</span>
+              </div>
+              <div id="unUnifiedResult" style="margin-top:14px"></div>
+            </div>
+
+            <!-- PANEL B: SCANNER BATCH FURNIZORI INACTIVI ANAF v9 (ART. 11 COD FISCAL) -->
+            <div class="card-block hidden" data-unused-panel="suppliers">
+              <div class="block-head" style="flex-wrap:wrap;gap:8px">
+                <div>
+                  <h3>🛡️ Scanner Batch Furnizori Inactivi ANAF v9 (Art. 11 Cod Fiscal — până la 100 CUI-uri / 1 sec)</h3>
+                  <span class="hint">Lipește lista de CUI-uri din Excel, Saga sau SmartBill (opțional cu valoarea facturilor fără TVA). Interoghează <strong>live registrul oficial ANAF v9</strong> într-un singur apel și detectează furnizorii <strong>INACTIVI / RADIAȚI / NEPLĂTITORI TVA / TVA LA ÎNCASARE</strong> cu expunerea exactă 19% TVA + 16% Profit!</span>
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap">
+                  <button type="button" class="btn btn-ghost btn-sm" id="btnSuppliersDemo">Încarcă Exemplu CUI-uri</button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btnExportSuppliersCsv">Export CSV</button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btnPrintSuppliersPdf">Printează Audit (PDF)</button>
+                </div>
+              </div>
+              <div class="field">
+                <label>Listă furnizori (un furnizor pe linie: <code>CUI</code> sau <code>CUI, ValoareFacturiLEI</code> sau <code>CUI; Nume Firmă; Valoare</code>)</label>
+                <textarea id="unSuppliersInput" rows="5" placeholder="RO14399840, 45000&#10;RO12345678; Exemplu Furnizor SRL; 28500&#10;3307500, 12000"></textarea>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px">
+                <button type="button" class="btn btn-primary btn-sm" id="btnScanSuppliersAnaf">🔎 Scanează Live în ANAF v9 →</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="btnCopySuppliersWa">Copiază Alertă WhatsApp</button>
+                <span class="hint">ANAF v9 procesează până la 100 de CUI-uri într-o singură cerere oficială.</span>
+              </div>
+              <div id="unSuppliersResult" style="margin-top:14px">
+                <div class="empty-state"><p>Lipește CUI-urile furnizorilor din contabilitate și apasă „Scanează Live în ANAF v9 →”.</p></div>
+              </div>
+            </div>
+
+            <!-- PANEL C: MOTOR RECUPERARE FACTURI B2B RESTANTE (LEGEA 72/2013) -->
+            <div class="card-block hidden" data-unused-panel="legea72">
+              <div class="block-head" style="flex-wrap:wrap;gap:8px">
+                <div>
+                  <h3>⚖️ Recuperare Facturi B2B Restante — Legea nr. 72/2013 (40 EUR / factură + Dobândă BNR + 8%)</h3>
+                  <span class="hint">În relațiile B2B, fiecare factură întârziată generează <strong>de drept</strong> (fără punere în întârziere): <strong>40 EUR daune minime automate (Art. 10)</strong> + <strong>dobândă penalizatoare BNR + 8%/an (OG 13/2011)</strong>. Calculează și scoate Somația Oficială de Ordonanță de Plată (15 zile).</span>
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap">
+                  <button type="button" class="btn btn-ghost btn-sm" id="btnCopyL72Wa">Mesaj Amiabil WhatsApp</button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btnCopyL72Notice">Copiază Somația</button>
+                  <button type="button" class="btn btn-primary btn-sm" id="btnPrintL72Notice">Printează Somație (PDF)</button>
+                </div>
+              </div>
+              <div class="unused-form-grid">
+                <div class="field"><label>Creditor (Firma ta / Clientul tău)</label><input type="text" id="l72CredName" value="SC PRESTATOR EXEMPLU SRL" /></div>
+                <div class="field"><label>CUI Creditor</label><input type="text" id="l72CredCui" value="RO12345678" /></div>
+                <div class="field"><label>IBAN Încasare Creditor</label><input type="text" id="l72CredIban" value="RO49 AAAA 1B31 0075 9384 0000" /></div>
+                <div class="field"><label>Dobândă BNR (%) / Curs EUR</label>
+                  <div style="display:flex;gap:6px">
+                    <input type="number" id="l72Bnr" step="0.25" value="6.5" title="Dobândă referință BNR (%)" />
+                    <input type="number" id="l72Eur" step="0.001" value="4.977" title="Curs EUR/RON" />
+                  </div>
+                </div>
+              </div>
+              <div class="unused-form-grid" style="margin-top:8px">
+                <div class="field"><label>Debitor (Rău-platnic B2B)</label><input type="text" id="l72DebtName" value="SC CLIENT RESTANT SRL" /></div>
+                <div class="field"><label>CUI Debitor</label><input type="text" id="l72DebtCui" value="RO87654321" /></div>
+                <div class="field"><label>Adresă Debitor (opțional)</label><input type="text" id="l72DebtAddr" placeholder="Str. ..., oraș, județ" /></div>
+                <div class="field" style="justify-content:flex-end">
+                  <button type="button" class="btn btn-secondary btn-sm" id="btnL72AddRow">+ Adaugă Factură Restantă</button>
+                </div>
+              </div>
+              <div class="unused-table-wrap" style="margin-top:12px">
+                <table class="unused-mini-table" id="l72InvoicesTable">
+                  <thead>
+                    <tr>
+                      <th>Nr. Factură</th>
+                      <th>Data Scadenței</th>
+                      <th>Sumă Restantă (LEI)</th>
+                      <th>Zile Întârziere (auto/manual)</th>
+                      <th style="width:44px"></th>
+                    </tr>
+                  </thead>
+                  <tbody id="l72InvoicesBody"></tbody>
+                </table>
+              </div>
+              <div style="margin-top:10px">
+                <button type="button" class="btn btn-primary btn-sm" id="btnCalcLegea72">⚖️ Calculează &amp; Generează Somație Legea 72/2013 →</button>
+              </div>
+              <div id="unL72Result" style="margin-top:14px"></div>
+            </div>
+
+            <!-- PANEL D: CONCEDII MEDICALE FNUASS (90Z) · FOND HANDICAP (ART. 78) · ACCIZĂ MOTORINĂ -->
+            <div class="card-block hidden" data-unused-panel="fnuass-upa">
+              <!-- D1. FNUASS 90 ZILE -->
+              <div class="unused-subcard">
+                <div class="block-head" style="flex-wrap:wrap;gap:8px">
+                  <div>
+                    <h3>🏥 1. Tracker &amp; Cerere Concedii Medicale FNUASS (OUG 158/2005 — Prag Fatal 90 Zile)</h3>
+                    <span class="hint">Firmele pierd <strong>definitiv</strong> banii plătiți pe concedii medicale dacă depășesc <strong>90 de zile</strong> fără cerere la CAS — sau așteaptă luni de zile fără somație peste termenul de 60 zile al CAS.</span>
+                  </div>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap">
+                    <button type="button" class="btn btn-secondary btn-sm" id="btnFnuassAddRow">+ Adaugă Certificat</button>
+                    <button type="button" class="btn btn-secondary btn-sm" id="btnCopyFnuassClaim">Copiază Cerere CAS</button>
+                    <button type="button" class="btn btn-primary btn-sm" id="btnPrintFnuassClaim">Printează Cerere CAS (PDF)</button>
+                  </div>
+                </div>
+                <div class="unused-form-grid">
+                  <div class="field"><label>Firmă</label><input type="text" id="fnCompName" value="SC EXEMPLU SRL" /></div>
+                  <div class="field"><label>CUI</label><input type="text" id="fnCompCui" value="RO12345678" /></div>
+                  <div class="field"><label>IBAN Trezorerie / Cont</label><input type="text" id="fnCompIban" value="RO00 TREZ ..." /></div>
+                  <div class="field"><label>CAS Județeană</label><input type="text" id="fnCasCounty" value="Vrancea" /></div>
+                </div>
+                <div class="unused-table-wrap" style="margin-top:10px">
+                  <table class="unused-mini-table">
+                    <thead>
+                      <tr>
+                        <th>Nr. Certificat / Dosar</th>
+                        <th>Inițiale Angajat</th>
+                        <th>Dată Drept Cerere (D112)</th>
+                        <th>Dată Depunere CAS (gol = nedepus)</th>
+                        <th>Sumă FNUASS (LEI)</th>
+                        <th style="width:40px"></th>
+                      </tr>
+                    </thead>
+                    <tbody id="fnLeavesBody"></tbody>
+                  </table>
+                </div>
+                <div style="margin-top:10px">
+                  <button type="button" class="btn btn-primary btn-sm" id="btnCalcFnuass">🏥 Verifică Prag 90 Zile &amp; Generează Cerere CAS →</button>
+                </div>
+                <div id="unFnuassResult" style="margin-top:12px"></div>
+              </div>
+
+              <!-- D2. FOND HANDICAP ART. 78 (LEGEA 448/2006) -->
+              <div class="unused-subcard" style="margin-top:14px">
+                <div class="block-head" style="flex-wrap:wrap;gap:8px">
+                  <div>
+                    <h3>♿ 2. Optimizator Taxă Fond de Handicap — Legea 448/2006 Art. 78 (Firme ≥50 angajați)</h3>
+                    <span class="hint">La ≥50 angajați, firma plătește lunar <code>4% × angajați × salariu minim</code>. Prin <strong>Art. 78 alin. (3) lit. b)</strong>, <strong>50% din taxă</strong> poate fi redirecționată legal către achiziții utile (tipărituri, echipamente, papetărie, servicii) de la Unități Protejate Autorizate (UPA).</span>
+                  </div>
+                  <button type="button" class="btn btn-primary btn-sm" id="btnCopyArt78Wa">Copiază Mesaj WhatsApp</button>
+                </div>
+                <div class="unused-form-grid">
+                  <div class="field"><label>Număr total angajați firmă</label><input type="number" id="art78Emp" value="65" min="1" /></div>
+                  <div class="field"><label>Persoane cu dizabilități deja angajate</label><input type="number" id="art78Hired" value="0" min="0" /></div>
+                  <div class="field"><label>Salariu minim brut referință (LEI)</label><input type="number" id="art78MinWage" value="4050" min="2000" /></div>
+                  <div class="field" style="justify-content:flex-end"><span class="hint">Sub 50 angajați taxa este automat 0 LEI.</span></div>
+                </div>
+                <div id="unArt78Result" style="margin-top:12px"></div>
+              </div>
+
+              <!-- D3. RESTITUIRE ACCIZĂ MOTORINĂ TRANSPORTATORI -->
+              <div class="unused-subcard" style="margin-top:14px">
+                <div class="block-head" style="flex-wrap:wrap;gap:8px">
+                  <div>
+                    <h3>🚛 3. Restituire Acciză Motorină Transportatori (Camioane ≥7,5t &amp; Microbuze M2/M3)</h3>
+                    <span class="hint">Calculează recuperarea trimestrială și anuală a supraaccizei la motorină + lista exactă de acte pentru dosarul ARR.</span>
+                  </div>
+                  <button type="button" class="btn btn-primary btn-sm" id="btnCopyFuelWa">Copiază Mesaj WhatsApp</button>
+                </div>
+                <div class="unused-form-grid">
+                  <div class="field"><label>Număr vehicule eligibile (≥7,5t / M2-M3)</label><input type="number" id="fuelVehicles" value="8" min="0" /></div>
+                  <div class="field"><label>Consum mediu / vehicul / lună (litri)</label><input type="number" id="fuelLiters" value="2800" step="100" min="0" /></div>
+                  <div class="field"><label>Cotă restituire acciză (LEI / litru — editabil)</label><input type="number" id="fuelRate" value="0.20" step="0.01" min="0" /></div>
+                  <div class="field" style="justify-content:flex-end"><span class="hint">Actualizați cota după ordinul MF/ARR în vigoare.</span></div>
+                </div>
+                <div id="unFuelResult" style="margin-top:12px"></div>
+              </div>
+            </div>
+
+            <!-- PANEL 1 (NOW TAB 7): FISCAL & DEPOZITE 10% -->
+            <div class="card-block hidden" data-unused-panel="fiscal">
               <div class="block-head">
                 <div>
                   <h3>Calculator Fiscal RO 2026 (Micro vs. Profit vs. PFA + Dividende + Impozit Depozite Bancare 10%)</h3>
@@ -1423,42 +1625,82 @@
               <div id="unFiscalResult" style="margin-top:14px"></div>
             </div>
 
-            <!-- PANEL 2: COST ANGAJAT VS AUTOMATIZARE -->
+            <!-- PANEL 2: TIMP ELIBERAT PENTRU ECHIPĂ & VENITURI RECUPERATE -->
             <div class="card-block hidden" data-unused-panel="staff">
               <div class="block-head">
                 <div>
-                  <h3>Calculator Cost Real Angajat (Brut → Net + CAM 2,25%) vs. Automatizare</h3>
-                  <span class="hint">Argument imbatabil în apelurile de vânzare pentru abonamentele MRR de Bot WhatsApp &amp; Automatizări.</span>
+                  <h3>Calculator Timp Eliberat pentru Echipă &amp; Venituri Recuperate</h3>
+                  <span class="hint">Calculează câte ore de muncă repetitivă îi scutești echipei și câți bani se pierd acum din neprezentări, apeluri ratate seara sau reînnoiri uitate.</span>
                 </div>
-                <button type="button" class="btn btn-primary btn-sm" id="btnCopyStaffPitch">Copiază Argument WhatsApp</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btnCopyStaffPitch">Copiază Rezumat WhatsApp</button>
               </div>
               <div class="unused-form-grid">
-                <div class="field"><label>Salariu brut angajat (LEI/lună)</label><input type="number" id="unStaffBrut" value="5500" /></div>
-                <div class="field"><label>Număr posturi recepție / operator</label><input type="number" id="unStaffCount" value="1" min="1" /></div>
-                <div class="field"><label>Setup automatizare (LEI)</label><input type="number" id="unAutoSetup" value="2500" /></div>
-                <div class="field"><label>Abonament lunar MRR (LEI)</label><input type="number" id="unAutoMrr" value="350" /></div>
+                <div class="field"><label>Ore repetitive / săptămână (confirmări, copy-paste, acte)</label><input type="number" id="unRepHours" value="8" min="1" /></div>
+                <div class="field"><label>Clienți / programări ratate pe lună (neprezentări, seară)</label><input type="number" id="unMissedClients" value="6" min="0" /></div>
+                <div class="field"><label>Valoare medie per client / lucrare (LEI)</label><input type="number" id="unAvgTicket" value="250" min="0" /></div>
+                <div class="field"><label>Rata realistă de recuperare cu automatizare (%)</label><input type="number" id="unRecoverPct" value="60" min="10" max="100" /></div>
               </div>
               <div id="unStaffResult" style="margin-top:14px"></div>
             </div>
 
-            <!-- PANEL 3: DEPOZIT, IMPOZIT CLĂDIRE & STOC MINIM -->
+            <!-- PANEL 3: RADAR & CALCULATOR IMPOZIT CLĂDIRI 5% -> 1% (ART. 460 ALIN. 8 COD FISCAL) -->
             <div class="card-block hidden" data-unused-panel="warehouse">
-              <div class="block-head">
+              <div class="block-head" style="flex-wrap:wrap;gap:8px">
                 <div>
-                  <h3>Calculator Depozit: Impozit Clădire Nerezidențială, Cost / Palet &amp; Prag Alertă Stoc Minim</h3>
-                  <span class="hint">Ideal pentru ofertarea depozitelor, distribuitorilor și magazinelor (împreună cu InvenTree + QR din Catalog).</span>
+                  <h3>🎯 Impozit Clădiri Nerezidențiale PJ: Penalitate 5% vs. 1%–1,3% (Art. 460 alin. 8 Cod Fiscal)</h3>
+                  <span class="hint">Firmele cu hale, depozite, service-uri, pensiuni sau sedii proprii care <strong>nu au depus evaluare ANEVAR în ultimii 5 ani</strong> plătesc automat <strong>5% impozit</strong> în loc de ~1%–1,3%. Reducere reală de <strong>20.000 – 150.000+ LEI/an</strong>!</span>
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap">
+                  <button type="button" class="btn btn-secondary btn-sm" id="btnCopyArt460Msg">Copiază Mesaj Scurt WhatsApp</button>
+                  <button type="button" class="btn btn-primary btn-sm" id="btnPrintArt460Sheet">Printează Fișă Client (PDF)</button>
                 </div>
               </div>
               <div class="unused-form-grid">
-                <div class="field"><label>Valoare impozabilă clădire depozit (LEI)</label><input type="number" id="unWhVal" value="800000" /></div>
-                <div class="field"><label>Cotă impozit nerezidențial (%)</label><input type="number" id="unWhImpRate" step="0.1" value="1.3" /></div>
-                <div class="field"><label>Suprafață depozit (mp)</label><input type="number" id="unWhMp" value="250" /></div>
-                <div class="field"><label>Utilități + operare / lună (LEI)</label><input type="number" id="unWhOps" value="4500" /></div>
-                <div class="field"><label>Capacitate paleți</label><input type="number" id="unWhPallets" value="120" /></div>
-                <div class="field"><label>Vânzare medie / zi (buc SKU)</label><input type="number" id="unWhDailySales" value="18" /></div>
-                <div class="field"><label>Timp aprovizionare furnizor (zile)</label><input type="number" id="unWhLeadDays" value="7" /></div>
+                <div class="field"><label>Valoare impozabilă clădire / hală (LEI)</label><input type="number" id="unBldVal" value="1000000" step="50000" /></div>
+                <div class="field"><label>Cotă normală primărie cu evaluare ANEVAR (%)</label><input type="number" id="unBldNormalRate" step="0.1" value="1.3" /></div>
+                <div class="field"><label>Cotă penalizată fără evaluare în 5 ani (%)</label><input type="number" id="unBldPenaltyRate" step="0.1" value="5.0" /></div>
+                <div class="field"><label>Cost estimat raport ANEVAR (LEI, o dată la 5 ani)</label><input type="number" id="unBldEvalCost" value="2500" /></div>
               </div>
               <div id="unWarehouseResult" style="margin-top:14px"></div>
+
+              <!-- RADAR LIVE FIRME CU HALE / DEPOZITE / CLĂDIRI PROPRII -->
+              <div class="unused-subcard" style="margin-top:16px">
+                <div class="block-head" style="flex-wrap:wrap;gap:8px">
+                  <div>
+                    <h4>🔎 Radar Live: Caută Firme cu Hale, Depozite &amp; Clădiri Proprii (42 Județe RO)</h4>
+                    <span class="hint">Găsește firme reale cu active imobiliare mari (hale, depozite, service-uri, hoteluri, clinici) pentru verificare reevaluare 5 ani — cu verificare ANAF/ListaFirme &amp; 1-click în CRM.</span>
+                  </div>
+                </div>
+                <div class="unused-form-grid">
+                  <div class="field">
+                    <label>Județ</label>
+                    <select id="unBldCounty"></select>
+                  </div>
+                  <div class="field">
+                    <label>Oraș / Zonă industrială (opțional)</label>
+                    <input type="text" id="unBldCity" placeholder="Ex: Focșani, Buzău, Galați, Bacău..." />
+                  </div>
+                  <div class="field">
+                    <label>Tip clădiri / firme țintă</label>
+                    <select id="unBldType">
+                      <option value="depozite_hale" selected>Depozite, Hale Industriale, En-gros &amp; Fabrici</option>
+                      <option value="auto">Service Auto, Hale ITP, Vulcanizări &amp; Showroom Auto</option>
+                      <option value="horeca">Hoteluri, Pensiuni, Restaurante cu clădire proprie</option>
+                      <option value="clinica">Clinici Private &amp; Centre Medicale</option>
+                      <option value="constructii">Depozite Materiale, Mobilă, Tâmplărie PVC</option>
+                    </select>
+                  </div>
+                  <div class="field" style="justify-content:flex-end">
+                    <label style="display:flex;align-items:center;gap:6px;margin-bottom:6px;cursor:pointer">
+                      <input type="checkbox" id="unBldOnlyPhone" /> Doar cu telefon
+                    </label>
+                    <button type="button" class="btn btn-primary btn-sm" id="btnSearchBuildingTax">🔎 Caută Firme cu Clădiri →</button>
+                  </div>
+                </div>
+                <div id="unBldSearchResults" style="margin-top:12px">
+                  <div class="hint">Alege județul și tipul de clădiri, apoi apasă „Caută Firme cu Clădiri →”.</div>
+                </div>
+              </div>
             </div>
 
             <!-- PANEL 4: RECUPERARE BANI ANAF & DEBLOCARE DOSARE (STRATUL 0 & 3 CORECTATE LEGAL) -->

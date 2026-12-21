@@ -1321,13 +1321,44 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
     const l = dialerQueue[dialerIndex];
-    if (counter) counter.textContent = `Prospect ${dialerIndex + 1} din ${dialerQueue.length} · Scor ${l.winScore || 70}% · Estimat ${(Number(l.estimatedOneTime) || 1900).toLocaleString('ro-RO')} LEI`;
+    const isFollowUpStage = Boolean(l.offerUrl || l.offerViews || l.statusLead === 'Ofertă Trimisă' || l.statusLead === 'Site Trimis' || l.statusLead === 'Interesat');
+    if (counter) {
+      counter.textContent = `Prospect ${dialerIndex + 1} din ${dialerQueue.length} · ${isFollowUpStage ? 'ETAPA 2 — FOLLOW-UP (OFERTĂ TRIMISĂ)' : 'ETAPA 1 — PRIMUL APEL (FĂRĂ PREȚ, DOAR CALIFICARE)'}`;
+    }
     const digits = String(l.telefon || '').replace(/\D/g, '');
     const waNum = digits.startsWith('0') ? '4' + digits : digits;
     const absOffer = l.offerUrl ? `${location.origin}${l.offerUrl}` : '';
     const absDemo = l.demoUrl ? `${location.origin}${l.demoUrl}` : '';
-    const waMsg = `Bună ziua! Sunt de la Atelier Web. Am pregătit o propunere personalizată pentru ${l.numeFirma} (${l.localitate || l.judet})${absDemo ? '\n• Demo site: ' + absDemo : ''}${absOffer ? '\n• Propunere interactivă: ' + absOffer : ''}\nVă pot suna 3 minute azi?`;
-    const script = `[0–15s] „Bună ziua! Nu sun să vând la rece — am pregătit deja o schiță și un diagnostic scurt pentru ${l.numeFirma}. Pe ce număr de WhatsApp vi le pot trimite ca să le vedeți 2 minute?”\n[15–45s] „Am estimat pachetul ${l.recommendedPackage || 'Start Local'} (${(Number(l.estimatedOneTime) || 1900).toLocaleString('ro-RO')} LEI). ${l.offerViews ? 'Am văzut că ați deschis deja propunerea — ce vi s-a părut cel mai util?' : 'Vă trimit acum link-ul direct cu calculatorul de recuperare a investiției.'}”`;
+    const city = l.localitate || l.judet || 'zonă';
+    const dom = String(l.domeniu || '').toLowerCase();
+
+    // Întrebare naturală adaptată pe nișă (ZERO preț, ZERO nume de pachete la prima discuție!)
+    let nicheQ = `Am văzut că ${l.numeFirma} apare pe Google în ${city}, dar nu are încă un site propriu unde să vă vadă clienții serviciile. V-ați gândit să faceți ceva pe partea asta sau nu e o prioritate acum?`;
+    if (/salon|coafor|beauty|frizer|estetic|clinic|stomat|dent|medic/.test(dom)) {
+      nicheQ = `Cum vă organizați acum programările și mesajele clienților — tot manual pe telefon și WhatsApp? Întreb pentru că lucrăm cu câteva saloane/cabinete din zonă ca să scape de telefoanele repetate și de neprezentări.`;
+    } else if (/auto|service|vulcaniz|itp|mecanic/.test(dom)) {
+      nicheQ = `Cum țineți acum legătura cu clienții când le expiră ITP-ul sau revizia — vă sună ei sau îi mai anunțați dvs.? Am văzut că ${l.numeFirma} nu are încă site și voiam să văd dacă vă ajută mai mulți șoferi din ${city}.`;
+    } else if (/contab|avocat|notar|broker|asigurar|imobiliar|consult/.test(dom)) {
+      nicheQ = `Cum strângeți acum actele și documentele lunare de la clienți — tot prin WhatsApp și email? Întreb pentru că ajutăm câteva cabinete să scape de alergatul după documente.`;
+    } else if (/construct|mobil|instal|termop|amenaj/.test(dom)) {
+      nicheQ = `Cum trimiteți acum ofertele și devizele către clienți — le faceți manual seara? Am văzut ${l.numeFirma} în ${city} și voiam să văd dacă aveți nevoie de un site simplu + oferte rapide de pe telefon.`;
+    }
+
+    const waMsg = isFollowUpStage
+      ? `Bună ziua! Revin scurt de la Atelier Web legat de ce am pregătit pentru ${l.numeFirma}${absDemo ? '\n• Schița de site: ' + absDemo : ''}${absOffer ? '\n• Propunerea: ' + absOffer : ''}.\nAți apucat să aruncați o privire? Dacă vreți să schimbăm ceva, îmi spuneți simplu aici.`
+      : `Bună ziua! Am încercat să vă prind scurt la telefon (Atelier Web). Am văzut ${l.numeFirma} pe Google în ${city} și voiam să vă întreb dacă v-ar fi util să vă trimit o idee scurtă pentru site / organizarea programărilor — fără nicio obligație.`;
+
+    const script = isFollowUpStage
+      ? `[FOLLOW-UP — SCURT & RELAXAT]\n` +
+        `„Bună ziua! Revin scurt de la Atelier Web legat de ${l.numeFirma}. ${l.offerViews ? 'Am văzut că ați reușit să vă uitați peste link' : 'V-am trimis zilele trecute schița/propunerea pe WhatsApp'} — cum vi se pare direcția?”\n\n` +
+        `[DACĂ ARE ÎNTREBĂRI / EZITĂ]\n` +
+        `„Spuneți-mi sincer ce v-ar ajuta cel mai mult acum și ce nu vi se pare necesar — putem scoate orice nu vă trebuie și pornim simplu.”`
+      : `[DESCHIDERE — 10s, CA UN OM NORMAL]\n` +
+        `„Bună ziua! [Numele tău] sunt, de la Atelier Web. Am găsit ${l.numeFirma} pe Google în ${city} și vă deranjez 30 de secunde cu o întrebare simplă — aveți un moment?”\n\n` +
+        `[CALIFICARE — 20s, ZERO PREȚ / ZERO PACHETE]\n` +
+        `„${nicheQ}”\n\n` +
+        `[PASUL URMĂTOR — DOAR ACORD PT. WHATSAPP]\n` +
+        `„Nu vă țin acum la telefon. Dacă vi se pare interesant, pot să vă las un exemplu scurt pe WhatsApp să vă uitați când aveți timp? E bun numărul acesta?”`;
 
     body.innerHTML = `
       <div class="dialer-card">
@@ -1335,20 +1366,20 @@ document.addEventListener('DOMContentLoaded', () => {
           <div>
             <span class="micro-eyebrow">${esc(l.judet)} · ${esc(l.localitate || '')} · ${esc(l.domeniu || '')} ${l.offerViews ? '· 🔥 A DESCHIS OFERTA!' : ''}</span>
             <h3>${esc(l.numeFirma)}</h3>
-            <div class="small-note">${esc(l.adresa || '')} · Pachet: <strong>${esc(l.recommendedPackage || 'Start Local')}</strong></div>
+            <div class="small-note">${esc(l.adresa || 'Adresă necompletată')} · Status: <strong>${esc(l.statusLead || 'De sunat')}</strong></div>
           </div>
           <div style="text-align:right">
             <a class="dialer-phone" href="tel:${esc(digits)}">${esc(l.telefon || 'Fără telefon')}</a>
             <div style="margin-top:8px;display:flex;gap:6px;justify-content:flex-end">
-              ${l.offerUrl ? `<a class="btn btn-secondary btn-sm" href="${esc(l.offerUrl)}" target="_blank">↗ Ofertă</a>` : `<button type="button" class="btn btn-secondary btn-sm" id="dialerMakePitch">Generează Ofertă</button>`}
+              ${l.offerUrl ? `<a class="btn btn-secondary btn-sm" href="${esc(l.offerUrl)}" target="_blank">↗ Ofertă</a>` : `<button type="button" class="btn btn-secondary btn-sm" id="dialerMakePitch">Pregătește Ofertă</button>`}
               ${l.demoUrl ? `<a class="btn btn-ghost btn-sm" href="${esc(l.demoUrl)}" target="_blank">↗ Demo</a>` : ''}
             </div>
           </div>
         </div>
-        <div class="dialer-script-box">${esc(script)}</div>
+        <div class="dialer-script-box" style="white-space:pre-wrap">${esc(script)}</div>
         <div class="dialer-actions-grid">
           <button type="button" class="btn btn-ghost" id="dialerNoAnswer">Nu răspunde (+2 zile)</button>
-          <button type="button" class="btn btn-secondary" id="dialerSentWa">Trimite WA (+2 zile)</button>
+          <button type="button" class="btn btn-secondary" id="dialerSentWa">${isFollowUpStage ? 'Trimite Follow-up WA' : 'Trimite Mesaj Scurt WA'}</button>
           <button type="button" class="btn btn-primary" id="dialerInterested">Interesat (Mâine)</button>
           <button type="button" class="btn btn-outline-win" id="dialerWon">✓ Vândut → Client</button>
         </div>
@@ -1375,7 +1406,8 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     document.getElementById('dialerSentWa')?.addEventListener('click', () => {
       if (waNum.length >= 10) window.open(`https://wa.me/${waNum}?text=${encodeURIComponent(waMsg)}`, '_blank', 'noopener');
-      patchAndNext({ statusLead: 'Ofertă Trimisă', nextFollowUp: plusDaysIso(2) }, 'Marcat Ofertă Trimisă + Follow-up peste 2 zile.');
+      const nextStatus = isFollowUpStage ? 'Ofertă Trimisă' : 'Contactat';
+      patchAndNext({ statusLead: nextStatus, nextFollowUp: plusDaysIso(2) }, `Marcat ${nextStatus} + Follow-up peste 2 zile.`);
     });
     document.getElementById('dialerInterested')?.addEventListener('click', () => {
       patchAndNext({ statusLead: 'Interesat', nextFollowUp: plusDaysIso(1) }, 'Marcat Interesat — reminder mâine.');

@@ -94,6 +94,7 @@ const videoStudio = requireOptional(['./lib/video-studio', './video-studio'], nu
 const adCompliance = requireOptional(['./lib/ad-compliance', './ad-compliance'], null);
 const companyLookup = requireOptional(['./lib/company-lookup', './company-lookup'], null);
 const autopilot = requireOptional(['./lib/autopilot', './autopilot'], null);
+const fiscalArbitrage = requireOptional(['./lib/fiscal-arbitrage', './fiscal-arbitrage'], null);
 
 const PORT = process.env.PORT || 3050;
 const STUDIO_PASSWORD = (process.env.STUDIO_PASSWORD || 'atelier2026').trim();
@@ -2005,6 +2006,139 @@ const server = http.createServer(async (req, res) => {
         scenes: Array.isArray(body.scenes) ? body.scenes : null,
         isWebsite: Boolean(body.isWebsite)
       });
+      return sendJson(res, 200, { success: true, report });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
+  // RADAR IMPOZIT CLĂDIRI 5% -> 1% (ART. 460 ALIN. 8 COD FISCAL) — CAUTĂ FIRME CU HALE/DEPOZITE/CLĂDIRI PROPRII
+  if (pathname === '/api/unused/search-building-tax' && req.method === 'POST') {
+    try {
+      const body = await readBody(req);
+      const county = String(body.county || 'Vrancea').trim();
+      const city = String(body.city || '').trim();
+      const buildingType = String(body.buildingType || 'depozite_hale').trim();
+      const estVal = Math.max(100000, Number(body.estimatedValueLei) || 1000000);
+      const normalRate = Math.max(0.2, Math.min(2.5, Number(body.normalRate) || 1.3));
+      const data = await prospector.searchNationalBusinesses({
+        county,
+        city,
+        niche: buildingType,
+        keyword: String(body.keyword || '').trim(),
+        onlyWithoutWebsite: false,
+        onlyWithPhone: Boolean(body.onlyWithPhone),
+        limit: Math.min(25, Math.max(5, Number(body.limit) || 15))
+      });
+      const savingPerYear = Math.round(estVal * ((5 - normalRate) / 100));
+      const enriched = (data.results || []).map(r => {
+        const digits = String(r.telefon || '').replace(/\D/g, '');
+        const waNum = digits.startsWith('0') ? '4' + digits : digits;
+        const msg = `Bună ziua! O întrebare scurtă pentru ${r.numeFirma}: la clădirea/hala pe care o dețineți în ${r.localitate || county}, aveți actualizat raportul de evaluare ANEVAR din ultimii 5 ani? Vă întreb pentru că multe firme ajung automat la cota penalizată de 5% conform Art. 460 alin. (8) Cod Fiscal în loc de ~${normalRate}% — ceea ce înseamnă zeci de mii de lei plătiți în plus anual la primărie. Dacă vreți, vă pot trimite pe scurt cum verificați în 2 minute pe decizia de impunere.`;
+        return {
+          ...r,
+          estPenalty5Pct: Math.round(estVal * 0.05),
+          estNormalTax: Math.round(estVal * (normalRate / 100)),
+          estAnnualSaving: savingPerYear,
+          whatsappText: msg,
+          whatsappUrl: waNum.length >= 10 ? `https://wa.me/${waNum}?text=${encodeURIComponent(msg)}` : '',
+          listafirmeUrl: `https://www.listafirme.ro/pagini/cautare.htm?q=${encodeURIComponent(r.numeFirma)}`
+        };
+      });
+      return sendJson(res, 200, {
+        success: true,
+        queryLabel: data.queryLabel,
+        totalFound: enriched.length,
+        results: enriched
+      });
+    } catch (err) {
+      return sendJson(res, 500, { success: false, error: err.message });
+    }
+  }
+
+  // ====== MOTOARE FISCALE & RECUPERĂRI LEGALE B2B (UNUSED / LAB) ======
+  // 1. SCANNER BATCH FURNIZORI INACTIVI ANAF v9 (Art. 11 Cod Fiscal — până la 100 CUI-uri într-un singur POST!)
+  if (pathname === '/api/unused/anaf-batch-suppliers' && req.method === 'POST') {
+    if (!fiscalArbitrage) return sendJson(res, 503, { success: false, error: 'Modulul fiscal-arbitrage lipsește.' });
+    try {
+      const body = await readBody(req);
+      const entries = fiscalArbitrage.parseSupplierInput(body.suppliers || body.rawText || '').slice(0, 100);
+      if (!entries.length) {
+        return sendJson(res, 400, { success: false, error: 'Introduceți cel puțin un CUI (ex: RO12345678, 45000).' });
+      }
+      const uniqueCuis = [...new Set(entries.map(e => e.cui))];
+      let batchResult;
+      if (typeof anaf.lookupBatch === 'function') {
+        batchResult = await anaf.lookupBatch(uniqueCuis);
+      } else {
+        const found = [];
+        const notFound = [];
+        for (const c of uniqueCuis) {
+          try {
+            const one = await anaf.lookup(c);
+            if (one) found.push(one);
+            else notFound.push(c);
+          } catch {
+            notFound.push(c);
+          }
+        }
+        batchResult = { checkedAt: new Date().toISOString(), totalRequested: uniqueCuis.length, found, notFound, invalid: [] };
+      }
+      if (opsCore && Array.isArray(batchResult.found)) {
+        for (const item of batchResult.found) {
+          if (item && item.cui) opsCore.setCachedAnaf(item.cui, item);
+        }
+      }
+      const evaluation = fiscalArbitrage.evaluateSupplierBatch(entries, batchResult);
+      return sendJson(res, 200, { success: true, ...evaluation });
+    } catch (err) {
+      return sendJson(res, 502, { success: false, error: `Eroare interogare ANAF v9: ${err.message}` });
+    }
+  }
+
+  // 2. MOTOR RECUPERARE FACTURI B2B RESTANTE — LEGEA 72/2013 (40 EUR/factură + BNR+8%)
+  if (pathname === '/api/unused/legea72' && req.method === 'POST') {
+    if (!fiscalArbitrage) return sendJson(res, 503, { success: false, error: 'Modulul fiscal-arbitrage lipsește.' });
+    try {
+      const body = await readBody(req);
+      const result = fiscalArbitrage.calculateLegea72B2B(body);
+      return sendJson(res, 200, { success: true, ...result });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
+  // 3. TRACKER & CERERE CONCEDII MEDICALE FNUASS (OUG 158/2005 — PRAG 90 ZILE)
+  if (pathname === '/api/unused/fnuass' && req.method === 'POST') {
+    if (!fiscalArbitrage) return sendJson(res, 503, { success: false, error: 'Modulul fiscal-arbitrage lipsește.' });
+    try {
+      const body = await readBody(req);
+      const result = fiscalArbitrage.analyzeFnuassMedicalLeaves(body);
+      return sendJson(res, 200, { success: true, ...result });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
+  // 4. OPTIMIZATOR FOND HANDICAP (LEGEA 448/2006 ART. 78) + ACCIZĂ MOTORINĂ TRANSPORTATORI
+  if (pathname === '/api/unused/art78-fuel' && req.method === 'POST') {
+    if (!fiscalArbitrage) return sendJson(res, 503, { success: false, error: 'Modulul fiscal-arbitrage lipsește.' });
+    try {
+      const body = await readBody(req);
+      const art78 = fiscalArbitrage.calculateDisabilityTaxArt78(body.art78 || body);
+      const fuel = fiscalArbitrage.calculateFuelExciseRecovery(body.fuel || body);
+      return sendJson(res, 200, { success: true, art78, fuel });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
+  // 5. DIAGNOSTIC UNIFICAT „BANI PIERDUȚI” (TOATE CELE 7 PÂRGHII LEGALE ROMÂNEȘTI)
+  if (pathname === '/api/unused/unified-diagnostic' && req.method === 'POST') {
+    if (!fiscalArbitrage) return sendJson(res, 503, { success: false, error: 'Modulul fiscal-arbitrage lipsește.' });
+    try {
+      const body = await readBody(req);
+      const report = fiscalArbitrage.buildUnifiedSavingsDiagnostic(body);
       return sendJson(res, 200, { success: true, report });
     } catch (err) {
       return sendJson(res, 400, { success: false, error: err.message });
