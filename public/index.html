@@ -1940,28 +1940,50 @@
     </div>
   </div>
 
-  <!-- Drawer Asistent Intern AI Read-Only (doar Echipă: Admin & Angajat) -->
+  <!-- Drawer Asistent Intern AI Conversațional (Conectat la Datele Reale CRM + SOP) -->
   <aside class="team-ai-drawer hidden" id="teamAiDrawer" aria-label="Asistent Intern AI Read-Only">
     <div class="ai-drawer-head">
       <div>
-        <span class="micro-eyebrow">STRICT READ-ONLY · CITARE SURSĂ</span>
-        <strong>ASISTENT INTERN ECHIPĂ</strong>
+        <span class="micro-eyebrow" id="teamAiStatusBadge">DATE REALE CRM + SOP · READ-ONLY</span>
+        <strong>ASISTENT AI ATELIER WEB</strong>
       </div>
-      <button type="button" class="icon-close" id="btnCloseTeamAi" aria-label="Închide">&times;</button>
+      <div style="display:flex;gap:4px;align-items:center">
+        <button type="button" class="btn btn-ghost btn-sm" id="btnResetTeamAi" title="Conversație nouă" style="padding:3px 7px;font-size:11px">↺ Nou</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnToggleTeamAiCfg" data-admin-only title="Conectează Gemini / Groq / OpenAI / Ollama" style="padding:3px 7px;font-size:11px">⚙️</button>
+        <button type="button" class="icon-close" id="btnCloseTeamAi" aria-label="Închide">&times;</button>
+      </div>
+    </div>
+    <div id="teamAiCfgBox" class="hidden" style="padding:10px 12px;background:#f6f5f2;border-bottom:1px solid #dcd8d1;font-size:12px">
+      <div style="font-weight:700;margin-bottom:6px">Conectează AI pentru discuție liberă pe datele tale reale</div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <select id="teamAiProvSel" style="padding:6px 8px;border:1px solid #ccc;background:#fff;font-size:12px">
+          <option value="gemini">Google Gemini (Gratuit · aistudio.google.com/apikey)</option>
+          <option value="groq">Groq — Llama 3.3 70B (Gratuit · console.groq.com)</option>
+          <option value="openai">OpenAI (gpt-4o-mini)</option>
+          <option value="ollama">Ollama Local (100% gratuit pe PC-ul tău)</option>
+        </select>
+        <input type="password" id="teamAiKeyInput" placeholder="Lipește API Key (sau http://127.0.0.1:11434 pt Ollama)" style="padding:6px 8px;border:1px solid #ccc;background:#fff;font-size:12px" />
+        <div style="display:flex;gap:6px;align-items:center;justify-content:space-between">
+          <button type="button" class="btn btn-primary btn-sm" id="btnSaveTeamAiCfg">Salvează &amp; Activează</button>
+          <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="font-size:11px;color:#141414;text-decoration:underline">↗ Cheie gratuită Gemini</a>
+        </div>
+        <div id="teamAiCfgMsg" style="font-size:11px;color:#555">Pe Render adaugă aceeași variabilă (ex: <code>GEMINI_API_KEY</code>) în Environment.</div>
+      </div>
     </div>
     <div class="ai-quick-chips">
-      <button type="button" data-ai-quick="Cum răspund dacă clientul zice că are deja site?">Obiecție: are deja site</button>
-      <button type="button" data-ai-quick="Ce fac când clientul cere modificări pe WhatsApp în afara portalului?">Modificări WhatsApp</button>
-      <button type="button" data-ai-quick="Ce fac la apel nepreluat în Power Dialer?">Apel nepreluat</button>
+      <button type="button" data-ai-quick="Ce am de făcut azi și cu ce firme din CRM merită să încep?">Priorități azi</button>
+      <button type="button" data-ai-quick="Scrie-mi un mesaj scurt și natural de WhatsApp pentru Salon Kikoko">Mesaj WhatsApp lead</button>
+      <button type="button" data-ai-quick="Ce pachete și prețuri avem?">Pachete &amp; Prețuri</button>
+      <button type="button" data-ai-quick="Analizează lead-urile mele din Vrancea și propune o strategie">Analiză CRM</button>
     </div>
     <div class="ai-feed" id="teamAiFeed">
       <div class="ai-msg ai-bot">
-        <div class="ai-msg-text">Întreabă-mă orice despre proceduri, pachete, obiecții sau stadiul unui client/lead. Citez strict fișierele active din <code>data/knowledge/</code> și nu pot modifica date.</div>
+        <div class="ai-msg-text">Salut! Am acces read-only la lead-urile, clienții, ofertele, proiectele și procedurile tale reale din Atelier Web. Întreabă-mă orice sau hai să discutăm liber despre cum abordăm firmele din CRM!</div>
       </div>
     </div>
     <form class="ai-form" id="teamAiForm">
-      <input type="text" id="teamAiInput" placeholder="Întreabă o regulă sau nume client..." autocomplete="off" />
-      <button type="submit" class="btn btn-primary btn-sm">Întreabă</button>
+      <input type="text" id="teamAiInput" placeholder="Scrie orice... (ex: ce firmă să sun azi?)" autocomplete="off" />
+      <button type="submit" class="btn btn-primary btn-sm" id="btnSendTeamAi">Trimite</button>
     </form>
   </aside>
 

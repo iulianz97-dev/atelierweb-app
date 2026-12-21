@@ -1914,6 +1914,57 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  // STATUS & CONFIGURARE PROVIDER AI CONVERSAȚIONAL (Gemini / Groq / OpenAI / Ollama)
+  if (pathname === '/api/team-ai/status' && req.method === 'GET') {
+    const status = teamAssistant && teamAssistant.getAiProviderStatus
+      ? teamAssistant.getAiProviderStatus()
+      : { configured: false, activeProvider: 'local', activeModel: 'local', providers: {} };
+    return sendJson(res, 200, { success: true, isAdmin: currentRole === 'admin', ...status });
+  }
+
+  if (pathname === '/api/team-ai/config' && req.method === 'POST') {
+    if (currentRole !== 'admin') return sendJson(res, 403, { success: false, error: 'Doar Adminul poate configura cheia AI.' });
+    try {
+      const body = await readBody(req);
+      const provider = String(body.provider || 'gemini').toLowerCase().trim();
+      const apiKey = String(body.apiKey || '').trim().replace(/[\r\n]/g, '');
+      const model = String(body.model || '').trim().replace(/[\r\n]/g, '');
+
+      const envMap = {
+        gemini: { keyVar: 'GEMINI_API_KEY', modelVar: 'GEMINI_MODEL' },
+        groq: { keyVar: 'GROQ_API_KEY', modelVar: 'GROQ_MODEL' },
+        openai: { keyVar: 'OPENAI_API_KEY', modelVar: 'OPENAI_MODEL' },
+        ollama: { keyVar: 'OLLAMA_URL', modelVar: 'OLLAMA_MODEL' }
+      };
+      const cfg = envMap[provider];
+      if (!cfg) return sendJson(res, 400, { success: false, error: 'Provider invalid (folosește gemini, groq, openai sau ollama).' });
+      if (!apiKey) return sendJson(res, 400, { success: false, error: provider === 'ollama' ? 'Introduceți URL-ul Ollama (ex: http://127.0.0.1:11434).' : 'Introduceți cheia API.' });
+
+      // Activăm instant în memorie (fără restart server)
+      process.env[cfg.keyVar] = apiKey;
+      if (model) process.env[cfg.modelVar] = model;
+
+      // Salvăm și în .env local (protejat de .gitignore) ca să persiste după restart local
+      try {
+        const envPath = path.join(__dirname, '.env');
+        let envContent = fs.existsSync(envPath) ? fs.readFileSync(envPath, 'utf8') : '# Configurație locală Atelier Web (ignorată de Git prin .gitignore)\n';
+        const upsertVar = (text, varName, val) => {
+          const rx = new RegExp(`^${varName}=.*$`, 'm');
+          const line = `${varName}=${val}`;
+          return rx.test(text) ? text.replace(rx, line) : (text.endsWith('\n') ? text : text + '\n') + line + '\n';
+        };
+        envContent = upsertVar(envContent, cfg.keyVar, apiKey);
+        if (model) envContent = upsertVar(envContent, cfg.modelVar, model);
+        fs.writeFileSync(envPath, envContent, 'utf8');
+      } catch {}
+
+      const status = teamAssistant && teamAssistant.getAiProviderStatus ? teamAssistant.getAiProviderStatus() : { configured: true, activeProvider: provider };
+      return sendJson(res, 200, { success: true, ...status, envVarName: cfg.keyVar });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
   // ASISTENT INTERN AI READ-ONLY PENTRU ECHIPĂ (Admin + Angajat, izolat de Portal Client)
   if (pathname === '/api/team-ai/ask' && req.method === 'POST') {
     const flags = opsCore ? opsCore.getFeatureFlags() : {};
@@ -1924,11 +1975,16 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req);
       const leads = readJsonSafe(LEADS_FILE, []);
       const clients = readJsonSafe(CLIENTS_FILE, []);
+      const offers = readJsonSafe(OFFERS_FILE, []);
+      const projects = readJsonSafe(PROJECTS_FILE, []);
       const reply = await teamAssistant.askTeamAssistant({
         question: body.question || '',
+        history: Array.isArray(body.history) ? body.history : [],
         role: currentRole,
         leads,
-        clients
+        clients,
+        offers,
+        projects
       });
       return sendJson(res, 200, { success: true, role: currentRole, ...reply });
     } catch (err) {

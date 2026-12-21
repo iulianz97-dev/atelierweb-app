@@ -218,34 +218,98 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch {}
   }
 
-  // 3. ASISTENT INTERN AI READ-ONLY (Chat Drawer izolat pentru echipă)
-  function appendAiBubble(roleType, text, sources = []) {
+  // 3. ASISTENT INTERN AI CONVERSAȚIONAL MULTI-TURN (Conectat la Datele Reale CRM + SOP)
+  let teamAiHistory = [];
+
+  async function refreshTeamAiStatus() {
+    const badge = document.getElementById('teamAiStatusBadge');
+    if (!badge) return;
+    try {
+      const st = await apiJson('/api/team-ai/status');
+      if (st.configured) {
+        badge.textContent = `● AI LIBER ACTIV: ${String(st.activeProvider || '').toUpperCase()} · DATE REALE`;
+        badge.style.color = '#166534';
+      } else {
+        badge.textContent = '○ MOD LOCAL · APASĂ ⚙️ PT. CHEIE AI GRATUITĂ';
+        badge.style.color = '#92400e';
+      }
+    } catch {}
+  }
+
+  function appendAiBubble(roleType, text, sources = [], modeLabel = '') {
     const feed = document.getElementById('teamAiFeed');
-    if (!feed) return;
+    if (!feed) return null;
     const div = document.createElement('div');
     div.className = `ai-msg ai-${roleType}`;
     const srcHtml = sources && sources.length
-      ? `<div class="ai-sources">Sursă: ${sources.map(s => `<code>${esc(s)}</code>`).join(', ')}</div>`
+      ? `<div class="ai-sources">${modeLabel ? `<span>${esc(modeLabel)}</span> · ` : ''}Sursă: ${sources.map(s => `<code>${esc(s)}</code>`).join(', ')}</div>`
       : '';
     div.innerHTML = `<div class="ai-msg-text">${esc(text).replace(/\n/g, '<br/>')}</div>${srcHtml}`;
     feed.appendChild(div);
     feed.scrollTop = feed.scrollHeight;
+    return div;
   }
 
   async function sendTeamAiQuestion(qText) {
     const q = String(qText || '').trim();
     if (!q) return;
+    const sendBtn = document.getElementById('btnSendTeamAi');
     appendAiBubble('user', q);
+    const pendingEl = appendAiBubble('bot', 'Se gândește pe datele tale...', []);
+    if (sendBtn) sendBtn.disabled = true;
     try {
       const res = await apiJson('/api/team-ai/ask', {
         method: 'POST',
-        body: JSON.stringify({ question: q })
+        body: JSON.stringify({ question: q, history: teamAiHistory.slice(-14) })
       });
-      appendAiBubble('bot', res.answer, res.sources || []);
+      if (pendingEl) pendingEl.remove();
+      teamAiHistory.push({ role: 'user', text: q });
+      teamAiHistory.push({ role: 'assistant', text: res.answer || '' });
+      if (teamAiHistory.length > 20) teamAiHistory = teamAiHistory.slice(-20);
+      appendAiBubble('bot', res.answer, res.sources || [], res.llmUsed ? res.mode : '');
+      if (res.needsApiKey && currentUser.isAdmin) {
+        document.getElementById('teamAiCfgBox')?.classList.remove('hidden');
+      }
     } catch (err) {
+      if (pendingEl) pendingEl.remove();
       appendAiBubble('bot', 'Eroare asistent: ' + err.message, []);
+    } finally {
+      if (sendBtn) sendBtn.disabled = false;
     }
   }
+
+  document.getElementById('btnResetTeamAi')?.addEventListener('click', () => {
+    teamAiHistory = [];
+    const feed = document.getElementById('teamAiFeed');
+    if (feed) {
+      feed.innerHTML = '<div class="ai-msg ai-bot"><div class="ai-msg-text">Conversație nouă pornită! Întreabă-mă orice despre lead-urile, clienții, ofertele sau procedurile tale reale.</div></div>';
+    }
+  });
+
+  document.getElementById('btnToggleTeamAiCfg')?.addEventListener('click', () => {
+    document.getElementById('teamAiCfgBox')?.classList.toggle('hidden');
+  });
+
+  document.getElementById('btnSaveTeamAiCfg')?.addEventListener('click', async () => {
+    const prov = document.getElementById('teamAiProvSel')?.value || 'gemini';
+    const keyInp = document.getElementById('teamAiKeyInput');
+    const msgEl = document.getElementById('teamAiCfgMsg');
+    const apiKey = keyInp?.value.trim() || '';
+    if (!apiKey) { toast('Introdu cheia API sau URL-ul Ollama.', 'info'); return; }
+    try {
+      const res = await apiJson('/api/team-ai/config', {
+        method: 'POST',
+        body: JSON.stringify({ provider: prov, apiKey })
+      });
+      if (keyInp) keyInp.value = '';
+      if (msgEl) msgEl.textContent = `✓ Activat ${String(res.activeProvider).toUpperCase()} (${res.activeModel})! Salvat și în .env local. Pe Render setează ${res.envVarName}.`;
+      toast(`AI conversațional activat: ${String(res.activeProvider).toUpperCase()}!`, 'success');
+      refreshTeamAiStatus();
+      setTimeout(() => document.getElementById('teamAiCfgBox')?.classList.add('hidden'), 1800);
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  });
 
   // Evenimente UI
   document.querySelectorAll('.module-btn[data-module="governance"]').forEach(btn => {
@@ -293,7 +357,10 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   const aiDrawer = document.getElementById('teamAiDrawer');
-  document.getElementById('btnOpenTeamAi')?.addEventListener('click', () => aiDrawer?.classList.toggle('hidden'));
+  document.getElementById('btnOpenTeamAi')?.addEventListener('click', () => {
+    aiDrawer?.classList.toggle('hidden');
+    if (aiDrawer && !aiDrawer.classList.contains('hidden')) refreshTeamAiStatus();
+  });
   document.getElementById('btnCloseTeamAi')?.addEventListener('click', () => aiDrawer?.classList.add('hidden'));
   document.getElementById('teamAiForm')?.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -307,5 +374,5 @@ document.addEventListener('DOMContentLoaded', () => {
     b.addEventListener('click', () => sendTeamAiQuestion(b.dataset.aiQuick));
   });
 
-  initRoleAndFlags();
+  initRoleAndFlags().then(refreshTeamAiStatus);
 });
