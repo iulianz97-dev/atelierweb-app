@@ -1963,8 +1963,11 @@
           <option value="ollama">Ollama Local (100% gratuit pe PC-ul tău)</option>
         </select>
         <input type="password" id="teamAiKeyInput" placeholder="Lipește API Key (sau http://127.0.0.1:11434 pt Ollama)" style="padding:6px 8px;border:1px solid #ccc;background:#fff;font-size:12px" />
-        <div style="display:flex;gap:6px;align-items:center;justify-content:space-between">
-          <button type="button" class="btn btn-primary btn-sm" id="btnSaveTeamAiCfg">Salvează &amp; Activează</button>
+        <div style="display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap">
+          <div style="display:flex;gap:6px">
+            <button type="button" class="btn btn-primary btn-sm" id="btnSaveTeamAiCfg">Salvează &amp; Activează</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnTestTeamAi">Testează Cheia</button>
+          </div>
           <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="font-size:11px;color:#141414;text-decoration:underline">↗ Cheie gratuită Gemini</a>
         </div>
         <div id="teamAiCfgMsg" style="font-size:11px;color:#555">Pe Render adaugă aceeași variabilă (ex: <code>GEMINI_API_KEY</code>) în Environment.</div>

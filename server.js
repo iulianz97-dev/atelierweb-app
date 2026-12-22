@@ -1018,6 +1018,94 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  // Self-Service Portal: Biroul Digital Client — Generare 1-Click Acte Tip Pre-Completate cu Datele Firmei Clientului
+  if (pathname.match(/^\/api\/public\/portal\/[^/]+\/render-doc$/) && req.method === 'POST') {
+    const docRl = security.checkRateLimit('portal_doc', clientIp, 30, 60 * 1000);
+    if (!docRl.allowed) return sendJson(res, 429, { success: false, error: 'Prea multe cereri. Încearcă peste 1 minut.' });
+    try {
+      const token = opsCore ? opsCore.sanitizeToken(pathname.split('/')[4]) : pathname.split('/')[4];
+      const clients = readJsonSafe(CLIENTS_FILE, []);
+      const c = clients.find(x => x.portalToken && x.portalToken === token);
+      if (!c) return sendJson(res, 404, { success: false, error: 'Portal invalid.' });
+
+      const body = await readBody(req);
+      const key = String(body.key || '').trim();
+      const allowedKeys = Array.isArray(sabloane.CLIENT_PORTAL_DOC_KEYS)
+        ? sabloane.CLIENT_PORTAL_DOC_KEYS
+        : ['imputernicire', 'pv-predare-primire', 'oferta-comerciala', 'notificare-plata', 'acord-marketing', 'nota-informare-gdpr'];
+      if (!allowedKeys.includes(key)) {
+        return sendJson(res, 403, { success: false, error: 'Acest șablon nu este disponibil în Portalul Client.' });
+      }
+      const tpl = sabloane.byKey(key);
+      if (!tpl) return sendJson(res, 404, { success: false, error: 'Șablon negăsit.' });
+
+      const mat = c.clientMaterials || {};
+      const firma = {
+        denumire: c.numeFirma || '',
+        cui: mat.cui || c.cui || '',
+        sediu: c.adresa || [c.localitate, c.judet].filter(Boolean).join(', '),
+        email: c.email || '',
+        telefon: c.telefon || '',
+        reprezentant: String(body.reprezentantFirma || c.persoanaContact || '').trim(),
+        iban: String(body.ibanFirma || '').trim(),
+        regCom: String(body.regComFirma || '').trim()
+      };
+      const values = body.values || {};
+      const today = new Date().toLocaleDateString('ro-RO');
+      const docNr = String(body.nr || `${new Date().getFullYear()}-${String(Date.now()).slice(-4)}`);
+      const localitate = String(c.localitate || c.judet || 'România');
+
+      const rendered = tpl.body
+        .replace(/\{\{([^}]+)\}\}/g, (_, rawKey) => {
+          const k = String(rawKey).trim();
+          if (k === 'azi') return today;
+          if (k === 'nr') return docNr;
+          if (k === 'localitate') return localitate;
+          if (k.startsWith('firma.')) {
+            const v = String(firma[k.slice(6)] || '').trim();
+            return v || '..............................';
+          }
+          const v = String(values[k] || '').trim();
+          return v || '..............................';
+        })
+        .replace(/\[\[semnaturi\]\]/g, `\n${firma.denumire || 'Emitent'}                                   Beneficiar / Primitor\nSemnătura: ..............................        Semnătura: ..............................`);
+
+      return sendJson(res, 200, {
+        success: true,
+        key: tpl.key,
+        name: tpl.name,
+        nr: docNr,
+        date: today,
+        text: rendered
+      });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
+  // Self-Service Portal: Biroul Digital Client — Verificare Rapidă Partener / Furnizor în ANAF v9 (Art. 11)
+  if (pathname.match(/^\/api\/public\/portal\/[^/]+\/anaf-check$/) && req.method === 'POST') {
+    const anafRl = security.checkRateLimit('portal_anaf', clientIp, 15, 60 * 1000);
+    if (!anafRl.allowed) return sendJson(res, 429, { success: false, error: 'Limita de 15 verificări/minut atinsă. Încearcă imediat din nou.' });
+    try {
+      const token = opsCore ? opsCore.sanitizeToken(pathname.split('/')[4]) : pathname.split('/')[4];
+      const clients = readJsonSafe(CLIENTS_FILE, []);
+      const c = clients.find(x => x.portalToken && x.portalToken === token);
+      if (!c) return sendJson(res, 404, { success: false, error: 'Portal invalid.' });
+
+      const body = await readBody(req);
+      const cuiRaw = String(body.cui || '').trim();
+      if (!cuiRaw) return sendJson(res, 400, { success: false, error: 'Introduceți un CUI valid (ex: RO14399840).' });
+      const cached = opsCore ? opsCore.getCachedAnaf(cuiRaw) : null;
+      const data = cached || await anaf.lookup(cuiRaw);
+      if (!data) return sendJson(res, 404, { success: false, error: 'Firma nu a fost găsită în registrul oficial ANAF.' });
+      if (!cached && opsCore) opsCore.setCachedAnaf(cuiRaw, data);
+      return sendJson(res, 200, { success: true, company: data });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
   // ====== 2. AUTENTIFICARE STUDIO (/studio, /api/studio/login, /studio/logout) ======
   if (pathname === '/api/studio/login' && req.method === 'POST') {
     const loginRl = security.checkRateLimit('studio_login', clientIp, 5, 15 * 60 * 1000);
@@ -1914,12 +2002,20 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  // STATUS & CONFIGURARE PROVIDER AI CONVERSAȚIONAL (Gemini / Groq / OpenAI / Ollama)
+  // STATUS, TEST & CONFIGURARE PROVIDER AI CONVERSAȚIONAL (Gemini / Groq / OpenAI / Ollama)
   if (pathname === '/api/team-ai/status' && req.method === 'GET') {
     const status = teamAssistant && teamAssistant.getAiProviderStatus
       ? teamAssistant.getAiProviderStatus()
       : { configured: false, activeProvider: 'local', activeModel: 'local', providers: {} };
     return sendJson(res, 200, { success: true, isAdmin: currentRole === 'admin', ...status });
+  }
+
+  if (pathname === '/api/team-ai/test' && req.method === 'POST') {
+    if (currentRole !== 'admin') return sendJson(res, 403, { success: false, error: 'Doar Adminul poate testa conexiunea AI.' });
+    const resTest = teamAssistant && teamAssistant.testAiConnection
+      ? await teamAssistant.testAiConnection()
+      : { ok: false, error: 'Modulul team-assistant lipsește.' };
+    return sendJson(res, 200, { success: true, ...resTest });
   }
 
   if (pathname === '/api/team-ai/config' && req.method === 'POST') {

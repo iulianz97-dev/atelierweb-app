@@ -236,15 +236,43 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch {}
   }
 
-  function appendAiBubble(roleType, text, sources = [], modeLabel = '') {
+  function executeAiShortcutAction(action) {
+    if (!action) return;
+    if (action === 'open-add-client') {
+      if (window.AtelierBridge && window.AtelierBridge.switchModule) window.AtelierBridge.switchModule('clients');
+      setTimeout(() => document.getElementById('btnOpenAddClient')?.click(), 80);
+      return;
+    }
+    if (action === 'open-add-lead') {
+      if (window.AtelierBridge && window.AtelierBridge.switchModule) window.AtelierBridge.switchModule('crm');
+      setTimeout(() => document.getElementById('btnOpenAddLead')?.click(), 80);
+      return;
+    }
+    if (action.startsWith('switch-module:')) {
+      const mod = action.slice('switch-module:'.length);
+      if (window.AtelierBridge && window.AtelierBridge.switchModule) window.AtelierBridge.switchModule(mod);
+    }
+  }
+
+  function appendAiBubble(roleType, text, sources = [], modeLabel = '', actionButton = null) {
     const feed = document.getElementById('teamAiFeed');
     if (!feed) return null;
     const div = document.createElement('div');
     div.className = `ai-msg ai-${roleType}`;
+    const formatted = esc(text)
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/\n/g, '<br/>');
+    const actHtml = actionButton && actionButton.label
+      ? `<div style="margin-top:8px"><button type="button" class="btn btn-primary btn-sm" data-ai-shortcut="${esc(actionButton.action)}">${esc(actionButton.label)}</button></div>`
+      : '';
     const srcHtml = sources && sources.length
       ? `<div class="ai-sources">${modeLabel ? `<span>${esc(modeLabel)}</span> · ` : ''}Sursă: ${sources.map(s => `<code>${esc(s)}</code>`).join(', ')}</div>`
       : '';
-    div.innerHTML = `<div class="ai-msg-text">${esc(text).replace(/\n/g, '<br/>')}</div>${srcHtml}`;
+    div.innerHTML = `<div class="ai-msg-text">${formatted}</div>${actHtml}${srcHtml}`;
+    div.querySelector('[data-ai-shortcut]')?.addEventListener('click', (e) => {
+      executeAiShortcutAction(e.currentTarget.dataset.aiShortcut);
+    });
     feed.appendChild(div);
     feed.scrollTop = feed.scrollHeight;
     return div;
@@ -266,8 +294,8 @@ document.addEventListener('DOMContentLoaded', () => {
       teamAiHistory.push({ role: 'user', text: q });
       teamAiHistory.push({ role: 'assistant', text: res.answer || '' });
       if (teamAiHistory.length > 20) teamAiHistory = teamAiHistory.slice(-20);
-      appendAiBubble('bot', res.answer, res.sources || [], res.llmUsed ? res.mode : '');
-      if (res.needsApiKey && currentUser.isAdmin) {
+      appendAiBubble('bot', res.answer, res.sources || [], res.llmUsed ? res.mode : '', res.actionButton || null);
+      if (res.needsApiKey && currentUser.isAdmin && !res.found) {
         document.getElementById('teamAiCfgBox')?.classList.remove('hidden');
       }
     } catch (err) {
@@ -288,6 +316,24 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.getElementById('btnToggleTeamAiCfg')?.addEventListener('click', () => {
     document.getElementById('teamAiCfgBox')?.classList.toggle('hidden');
+  });
+
+  document.getElementById('btnTestTeamAi')?.addEventListener('click', async () => {
+    const msgEl = document.getElementById('teamAiCfgMsg');
+    if (msgEl) msgEl.textContent = 'Se testează conexiunea live cu AI-ul...';
+    try {
+      const res = await apiJson('/api/team-ai/test', { method: 'POST', body: '{}' });
+      if (res.ok) {
+        if (msgEl) msgEl.innerHTML = `<strong style="color:#166534">✓ Conectat: ${esc(res.mode)}</strong> (variabilă: <code>${esc(res.matchedEnvVar || '')}</code>)`;
+        toast(`AI conectat: ${res.mode}`, 'success');
+      } else {
+        if (msgEl) msgEl.innerHTML = `<strong style="color:#991b1b">✗ Eroare AI:</strong> ${esc(res.error)}`;
+        toast('Test AI eșuat — vezi mesajul din panoul ⚙️.', 'error');
+      }
+      refreshTeamAiStatus();
+    } catch (err) {
+      if (msgEl) msgEl.textContent = 'Eroare test: ' + err.message;
+    }
   });
 
   document.getElementById('btnSaveTeamAiCfg')?.addEventListener('click', async () => {
