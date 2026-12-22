@@ -2,6 +2,7 @@
   {
     "id": "cli_demo_activ_2026",
     "portalToken": "demo-activ-2026",
+    "clientAccessCode": "demo1234",
     "numeFirma": "SC Salon Lumina Demo SRL",
     "cui": "RO41234567",
     "domeniu": "Salon înfrumusețare",
@@ -91,6 +92,7 @@
   {
     "id": "cli_demo_avans_2026",
     "portalToken": "demo-avans-2026",
+    "clientAccessCode": "demo1234",
     "numeFirma": "SC Service Rapid Demo SRL",
     "cui": "RO38765432",
     "domeniu": "Service Auto & ITP",

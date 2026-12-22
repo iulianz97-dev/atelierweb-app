@@ -761,7 +761,7 @@ document.addEventListener('DOMContentLoaded', () => {
           ${c.paymentState === 'SIGNED_UNPAID' && isAdmin ? `<button type="button" class="btn btn-outline-win btn-sm" id="btnCliConfirmPayment">✓ Confirmă Plată &amp; Deblochează Portal</button>` : ''}
           ${waHref ? `<a class="btn btn-secondary btn-sm" href="${esc(waHref)}" target="_blank" rel="noopener">↗ WhatsApp</a>` : ''}
           ${c.portalToken ? `<a class="btn btn-primary btn-sm" href="/portal/${esc(c.portalToken)}" target="_blank" rel="noopener">↗ Portal Client</a>` : ''}
-          ${c.portalToken ? `<button type="button" class="btn btn-secondary btn-sm" id="btnCopyPortalLink">Copiază Link Portal</button>` : ''}
+          ${c.portalToken ? `<button type="button" class="btn btn-secondary btn-sm" id="btnCopyPortalLink">Copiază Acces Client (${esc(c.clientAccessCode || 'cod')})</button>` : ''}
           <button type="button" class="btn btn-secondary btn-sm" id="btnCliOpenBuilder">Constructor Site</button>
           <button type="button" class="btn btn-secondary btn-sm" id="btnCliOpenVideo">🎬 Reclamă Video</button>
           <button type="button" class="btn btn-secondary btn-sm" id="btnCliOpenAudit">Audit Cyber/GDPR</button>
@@ -974,9 +974,12 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     document.getElementById('btnCliOpenAutoKit')?.addEventListener('click', () => openClientAutomationKit(c));
     document.getElementById('btnCopyPortalLink')?.addEventListener('click', async () => {
-      const url = `${location.origin}/portal/${c.portalToken}`;
-      try { await navigator.clipboard.writeText(url); } catch {}
-      toast(`Link Portal Client copiat: ${url}`, 'success');
+      const loginUrl = `${location.origin}/client`;
+      const directUrl = `${location.origin}/portal/${c.portalToken}`;
+      const ident = c.cui || c.telefon || c.email || c.portalToken;
+      const msg = `Acces Cont Client — ${c.numeFirma}\n• Autentificare: ${loginUrl}\n• CUI / Telefon: ${ident}\n• Cod acces: ${c.clientAccessCode || '—'}\n• Sau link direct 1-click: ${directUrl}`;
+      try { await navigator.clipboard.writeText(msg); } catch {}
+      toast(`Date acces client copiate (Cod: ${c.clientAccessCode || '—'})!`, 'success');
     });
     document.getElementById('btnCliOpenBuilder')?.addEventListener('click', () => {
       window.AtelierBridge.loadEntityIntoBuilder(c);

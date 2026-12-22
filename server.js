@@ -197,6 +197,82 @@ function verifyPasswordRole(input) {
   return null;
 }
 
+function renderClientLoginPage() {
+  return `<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Autentificare Cont Client — Atelier Web</title>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: #E8E5E0; color: #141414; font-family: 'Inter', system-ui, sans-serif; }
+    .card { width: 100%; max-width: 440px; background: #fff; border: 1px solid #DCD8D1; padding: 34px 30px; box-shadow: 0 20px 50px rgba(20,20,20,0.08); }
+    .eyebrow { display: block; font-family: 'Barlow Condensed', sans-serif; font-size: 11px; letter-spacing: 0.18em; color: #6F6A63; text-transform: uppercase; margin-bottom: 6px; }
+    h1 { font-family: 'Barlow Condensed', sans-serif; font-size: 32px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 8px; line-height: 1.05; }
+    p { font-size: 13.5px; color: #52525b; margin-bottom: 20px; line-height: 1.5; }
+    .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 13px; }
+    label { font-size: 12px; font-weight: 600; color: #141414; }
+    input { width: 100%; padding: 11px 12px; border: 1px solid #DCD8D1; font: inherit; font-size: 14px; background: #fff; }
+    input:focus { outline: none; border-color: #141414; }
+    button { width: 100%; margin-top: 6px; padding: 12px; background: #141414; color: #fff; border: 1px solid #141414; font-family: 'Barlow Condensed', sans-serif; font-size: 15px; letter-spacing: 0.16em; text-transform: uppercase; cursor: pointer; }
+    button:hover { background: #333; }
+    .err { color: #991B1B; font-size: 13px; margin-top: 10px; min-height: 18px; }
+    .foot { margin-top: 18px; padding-top: 14px; border-top: 1px solid #DCD8D1; display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: #6F6A63; gap: 8px; flex-wrap: wrap; }
+    .foot a { color: #141414; text-decoration: none; border-bottom: 1px solid #141414; }
+  </style>
+</head>
+<body>
+  <form class="card" id="clientLoginForm">
+    <span class="eyebrow">ATELIER WEB · PORTAL PRIVAT</span>
+    <h1>INTRĂ ÎN CONTUL TĂU DE CLIENT</h1>
+    <p>Accesează progresul site-ului, Biroul Digital (acte tip PDF, verificare ANAF, TVA) și materialele proiectului tău.</p>
+    <div class="field">
+      <label for="clIdent">CUI firmă, Telefon sau Email</label>
+      <input type="text" id="clIdent" required placeholder="Ex: RO41234567 sau 0744 123 456" autofocus />
+    </div>
+    <div class="field">
+      <label for="clCode">Cod acces client</label>
+      <input type="password" id="clCode" required placeholder="Codul primit pe WhatsApp / Email" />
+    </div>
+    <button type="submit" id="clSubmit">Intră în Portal Client →</button>
+    <div class="err" id="clErr"></div>
+    <div class="foot">
+      <span>Ai uitat codul? Scrie-ne pe WhatsApp.</span>
+      <a href="/">← Înapoi la Atelier Web</a>
+    </div>
+  </form>
+  <script>
+    document.getElementById('clientLoginForm').addEventListener('submit', async function(e){
+      e.preventDefault();
+      var btn = document.getElementById('clSubmit'), err = document.getElementById('clErr');
+      btn.disabled = true; btn.textContent = 'Se verifică...'; err.textContent = '';
+      try {
+        var r = await fetch('/api/public/client/login', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            identifier: document.getElementById('clIdent').value.trim(),
+            accessCode: document.getElementById('clCode').value.trim()
+          })
+        });
+        var d = await r.json().catch(function(){ return {}; });
+        if (!r.ok || !d.success) throw new Error(d.error || 'Date de acces incorecte.');
+        location.href = d.portalUrl;
+      } catch (ex) {
+        err.textContent = ex.message;
+        btn.disabled = false; btn.textContent = 'Intră în Portal Client →';
+      }
+    });
+  </script>
+</body>
+</html>`;
+}
+
+function generateClientAccessCode() {
+  return 'AW' + String(1000 + crypto.randomInt(0, 9000));
+}
+
 function renderStudioLoginPage() {
   return `<!DOCTYPE html>
 <html lang="ro">
@@ -693,6 +769,78 @@ const server = http.createServer(async (req, res) => {
       return res.end('Video negăsit.');
     }
     return serveStaticFile(res, targetFile, req);
+  }
+
+  // Autentificare Cont Client (/client, /portal, /client/logout, POST /api/public/client/login)
+  if ((pathname === '/client' || pathname === '/client/' || pathname === '/portal' || pathname === '/portal/') && req.method === 'GET') {
+    res.writeHead(200, { ...security.getSecurityHeaders(req), 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+    return res.end(renderClientLoginPage());
+  }
+
+  if (pathname === '/client/logout' && req.method === 'GET') {
+    res.writeHead(302, {
+      ...security.getSecurityHeaders(req),
+      'Set-Cookie': 'aw_client_session=; HttpOnly; Path=/; Max-Age=0; SameSite=Lax',
+      Location: '/client'
+    });
+    return res.end();
+  }
+
+  if (pathname === '/api/public/client/login' && req.method === 'POST') {
+    const clRl = security.checkRateLimit('client_login', clientIp, 10, 15 * 60 * 1000);
+    if (!clRl.allowed) {
+      return sendJson(res, 429, { success: false, error: `Prea multe încercări. Încearcă din nou peste ${clRl.retryAfterSec}s.` });
+    }
+    try {
+      const body = await readBody(req);
+      const rawId = String(body.identifier || '').trim();
+      const rawCode = String(body.accessCode || '').trim();
+      if (!rawId || !rawCode) {
+        return sendJson(res, 400, { success: false, error: 'Completează CUI / Telefon / Email și codul de acces.' });
+      }
+      const idLower = rawId.toLowerCase();
+      const idDigits = rawId.replace(/\D/g, '');
+      const idCui = rawId.toUpperCase().replace(/^RO/i, '').replace(/\D/g, '');
+
+      const clients = readJsonSafe(CLIENTS_FILE, []);
+      let changed = false;
+      for (const item of clients) {
+        if (!item.portalToken) { item.portalToken = crypto.randomBytes(8).toString('hex'); changed = true; }
+        if (!item.clientAccessCode) { item.clientAccessCode = generateClientAccessCode(); changed = true; }
+      }
+      if (changed) writeJsonSafe(CLIENTS_FILE, clients);
+
+      const client = clients.find(c => {
+        const cCui = String(c.cui || '').toUpperCase().replace(/^RO/i, '').replace(/\D/g, '');
+        const cTel = String(c.telefon || '').replace(/\D/g, '');
+        const cEmail = String(c.email || '').trim().toLowerCase();
+        const cTok = String(c.portalToken || '').trim().toLowerCase();
+        if (idCui && cCui && idCui === cCui) return true;
+        if (idDigits.length >= 8 && cTel.length >= 8 && cTel.slice(-9) === idDigits.slice(-9)) return true;
+        if (cEmail && idLower === cEmail) return true;
+        if (cTok && idLower === cTok) return true;
+        return false;
+      });
+
+      if (!client || String(client.clientAccessCode || '').trim().toLowerCase() !== rawCode.toLowerCase()) {
+        return sendJson(res, 401, { success: false, error: 'Date de autentificare incorecte. Verifică CUI-ul / telefonul și codul de acces primit.' });
+      }
+
+      const tokCookie = crypto.createHmac('sha256', SESSION_SECRET).update(`cli:${client.id}:${client.portalToken}`).digest('hex').slice(0, 32);
+      const secureFlag = process.env.NODE_ENV === 'production' ? '; Secure' : '';
+      res.writeHead(200, {
+        ...security.getSecurityHeaders(req),
+        'Content-Type': 'application/json; charset=utf-8',
+        'Set-Cookie': `aw_client_session=${encodeURIComponent(client.portalToken + '.' + tokCookie)}; HttpOnly; Path=/; Max-Age=${Math.floor(SESSION_TTL_MS / 1000)}; SameSite=Lax${secureFlag}`
+      });
+      return res.end(JSON.stringify({
+        success: true,
+        numeFirma: client.numeFirma,
+        portalUrl: `/portal/${client.portalToken}`
+      }));
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
   }
 
   // Portal privat auto-servire client (/portal/<token>)
@@ -1765,6 +1913,7 @@ const server = http.createServer(async (req, res) => {
     let changed = false;
     const enriched = clients.map(c => {
       if (!c.portalToken) { c.portalToken = crypto.randomBytes(8).toString('hex'); changed = true; }
+      if (!c.clientAccessCode) { c.clientAccessCode = generateClientAccessCode(); changed = true; }
       const sla = lifecycle ? lifecycle.evaluateClientSla(c) : null;
       const semaphore = lifecycle ? lifecycle.computeBillingSemaphore(c) : null;
       const arbiter = lifecycle ? lifecycle.decideNextClientMessage(c) : null;
