@@ -1,1 +1,147 @@
-[]
+[
+  {
+    "id": "cli_demo_activ_2026",
+    "portalToken": "demo-activ-2026",
+    "numeFirma": "SC Salon Lumina Demo SRL",
+    "cui": "RO41234567",
+    "domeniu": "Salon înfrumusețare",
+    "judet": "Vrancea",
+    "localitate": "Focșani",
+    "adresa": "Bd. Unirii nr. 24, Focșani",
+    "telefon": "0744 123 456",
+    "email": "contact@salonlumina-demo.ro",
+    "persoanaContact": "Andreea Ionescu",
+    "websiteUrl": "https://salonlumina-demo.ro",
+    "pachet": "Pachet Creștere IMM — Site + Programări & WhatsApp",
+    "oneTimeValue": 2950,
+    "mrrValue": 550,
+    "statusClient": "În livrare",
+    "paymentState": "PAID_ONBOARDING",
+    "receiptHash": "a94f2c8e1d7b60329f4a81c0e5d27b91",
+    "paidAt": "2026-12-20T10:30:00.000Z",
+    "createdAt": "2026-12-19T14:00:00.000Z",
+    "updatedAt": "2026-12-22T18:00:00.000Z",
+    "checklist": {
+      "contractSemnat": true,
+      "avansIncasat": true,
+      "materialePrimite": true,
+      "sitePublicat": true,
+      "gdprAnpcVerificat": true,
+      "cyber10Activat": false,
+      "seoLocalSetat": false,
+      "automatizariTestate": false
+    },
+    "renewals": {
+      "nextBillingDate": "2027-01-20",
+      "domainExpiry": "2027-12-19",
+      "sslExpiry": "2027-03-20 (Auto-SSL)",
+      "hostingExpiry": "2027-12-19"
+    },
+    "services": [
+      {
+        "id": "site_prezentare",
+        "name": "Site Prezentare Minimalist & Mobil",
+        "category": "Web",
+        "oneTime": 1900,
+        "mrr": 200,
+        "status": "Finalizat"
+      },
+      {
+        "id": "bot_whatsapp_programari",
+        "name": "Bot WhatsApp Programări 24/7 + Reminder 24h",
+        "category": "Automatizări",
+        "oneTime": 1050,
+        "mrr": 350,
+        "status": "În lucru"
+      }
+    ],
+    "clientMaterials": {
+      "cui": "RO41234567",
+      "schedule": "Luni–Sâmbătă: 09:00–19:00",
+      "whatsappDedicated": "0744 999 888",
+      "calendarEmail": "programari@salonlumina-demo.ro",
+      "servicesText": "Tuns damă — 90 LEI\nVopsit + Styling — 260 LEI\nManichiură semipermanentă — 110 LEI",
+      "notes": "Pozele reale din salon sunt pregătite; dorim accent cald minimalist.",
+      "updatedAt": "2026-12-21T09:15:00.000Z"
+    },
+    "deliveryTasks": [
+      { "id": "t1", "day": 1, "title": "Colectare materiale, logo, CUI & program", "done": true },
+      { "id": "t2", "day": 2, "title": "Configurare site minimalist + conformitate ANPC/GDPR", "done": true },
+      { "id": "t3", "day": 3, "title": "Conectare Bot WhatsApp + Google Calendar (n8n)", "done": false },
+      { "id": "t4", "day": 4, "title": "Audit final Cyber 10/10, SEO local & predare live", "done": false }
+    ],
+    "payments": [
+      {
+        "id": "pay_demo_1",
+        "date": "2026-12-20",
+        "type": "Avans 50%",
+        "amount": 1475,
+        "invoiceNo": "AV-2601",
+        "status": "Încasat",
+        "note": "Confirmare plată avans — Portal deblocat"
+      }
+    ],
+    "tickets": [],
+    "activityLog": [
+      { "at": "2026-12-21T09:15:00.000Z", "text": "📥 Clientul a trimis materialele prin Portal (program, servicii, număr Bot WhatsApp)." },
+      { "at": "2026-12-20T10:30:00.000Z", "text": "✅ Plată avans confirmată (Admin) → Portal deblocat și livrare pornită." }
+    ],
+    "notes": "Cont demonstrativ activ pentru previzualizarea Portalului Client (poate fi șters oricând)."
+  },
+  {
+    "id": "cli_demo_avans_2026",
+    "portalToken": "demo-avans-2026",
+    "numeFirma": "SC Service Rapid Demo SRL",
+    "cui": "RO38765432",
+    "domeniu": "Service Auto & ITP",
+    "judet": "Buzău",
+    "localitate": "Buzău",
+    "adresa": "Șos. Spătarului nr. 12, Buzău",
+    "telefon": "0722 654 321",
+    "email": "office@servicerapid-demo.ro",
+    "persoanaContact": "Mihai Popescu",
+    "websiteUrl": "",
+    "pachet": "Pachet Start Local — Site + Alerte ITP/Revizii",
+    "oneTimeValue": 1900,
+    "mrrValue": 350,
+    "statusClient": "Așteaptă avans",
+    "paymentState": "SIGNED_UNPAID",
+    "receiptHash": "e71b4c20f93a8411c6b2d09e47f1a853",
+    "createdAt": "2026-12-22T16:00:00.000Z",
+    "updatedAt": "2026-12-22T16:00:00.000Z",
+    "checklist": {
+      "contractSemnat": true,
+      "avansIncasat": false,
+      "materialePrimite": false,
+      "sitePublicat": false,
+      "gdprAnpcVerificat": false,
+      "cyber10Activat": false,
+      "seoLocalSetat": false,
+      "automatizariTestate": false
+    },
+    "renewals": {
+      "nextBillingDate": "2027-01-22",
+      "domainExpiry": "Se activează după avans",
+      "sslExpiry": "Inclus",
+      "hostingExpiry": "Se activează după avans"
+    },
+    "services": [
+      {
+        "id": "site_prezentare",
+        "name": "Site Prezentare Service Auto",
+        "category": "Web",
+        "oneTime": 1900,
+        "mrr": 350,
+        "status": "În așteptare avans"
+      }
+    ],
+    "clientMaterials": {},
+    "deliveryTasks": [],
+    "payments": [],
+    "tickets": [],
+    "activityLog": [
+      { "at": "2026-12-22T16:00:00.000Z", "text": "✍️ Oferta a fost acceptată online — portal în mod previzualizare/proformă 50% până la confirmarea avansului." }
+    ],
+    "notes": "Cont demonstrativ în stare SIGNED_UNPAID pentru a vedea ecranul de Proformă 50% al clientului (poate fi șters oricând)."
+  }
+]
