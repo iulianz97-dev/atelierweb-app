@@ -9,8 +9,8 @@
     "domeniu": "Vânzare Asigurări (RCA · CASCO · PAD · Flote · Viață)",
     "judet": "Vrancea",
     "localitate": "Focșani",
-    "adresa": "",
-    "telefon": "",
+    "adresa": "Focșani, Vrancea",
+    "telefon": "0721 632 956",
     "email": "",
     "persoanaContact": "Negrea Mariana",
     "websiteUrl": "",
@@ -20,7 +20,7 @@
     "statusClient": "Activ",
     "paymentState": "PAID_ONBOARDING",
     "createdAt": "2026-12-23T09:26:00.000Z",
-    "updatedAt": "2026-12-23T09:26:00.000Z",
+    "updatedAt": "2026-12-23T09:39:00.000Z",
     "checklist": {
       "contractSemnat": true,
       "avansIncasat": true,
@@ -57,6 +57,7 @@
     ],
     "clientMaterials": {
       "schedule": "Luni–Vineri: 09:00–18:00",
+      "whatsappDedicated": "0721 632 956",
       "servicesText": "RCA Auto (comparativ pe WhatsApp + Reminder expirare 14 zile)\nCASCO & Asistență Rutieră\nAsigurare Locuință (PAD Obligatoriu + Facultativă)\nAsigurări Flote Auto Firme & CMR\nAsigurări Călătorie & Viață"
     },
     "clientSiteConfig": {
@@ -64,7 +65,7 @@
       "heroSubtitle": "Primești variante comparative RCA, CASCO, Locuință (PAD + Facultativă) și Flote direct pe WhatsApp + reminder gratuit înainte de expirare.",
       "ctaText": "Cere Ofertă pe WhatsApp",
       "accentColor": "#141414",
-      "phone": "",
+      "phone": "0721 632 956",
       "schedule": "Luni–Vineri: 09:00–18:00",
       "address": "Emitere 100% online în toată România",
       "servicesText": "RCA Auto — Ofertă comparativă în 5 min\nCASCO — Variante personalizate\nLocuință (PAD + Facultativă) — Protecție completă\nFlote Auto & CMR — Calendar gratuit scadențe\nCălătorie & Viață — Emitere rapidă online"

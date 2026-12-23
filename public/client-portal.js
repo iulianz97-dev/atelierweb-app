@@ -20,14 +20,32 @@
   }
 
   function openPrintDoc(title, text) {
-    const w = window.open('', '_blank');
-    if (!w) return;
-    w.document.write(`<!DOCTYPE html><html lang="ro"><head><meta charset="UTF-8"><title>${esc(title)}</title>
+    const html = `<!DOCTYPE html><html lang="ro"><head><meta charset="UTF-8"><title>${esc(title)}</title>
       <style>body{font-family:Inter,Arial,sans-serif;max-width:740px;margin:36px auto;line-height:1.65;font-size:13.5px;color:#111;white-space:pre-wrap}@media print{body{margin:15mm}}</style>
-      </head><body>${esc(text)}</body></html>`);
-    w.document.close();
-    w.focus();
-    setTimeout(() => w.print(), 200);
+      </head><body>${esc(text)}</body></html>`;
+    const w = window.open('', '_blank');
+    if (w) {
+      w.document.write(html);
+      w.document.close();
+      w.focus();
+      setTimeout(() => w.print(), 200);
+      return;
+    }
+    // Fallback sigur fără pop-up (funcționează chiar și când browserul blochează window.open!)
+    let frame = document.getElementById('__awPrintFrame');
+    if (!frame) {
+      frame = document.createElement('iframe');
+      frame.id = '__awPrintFrame';
+      frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+      document.body.appendChild(frame);
+    }
+    frame.srcdoc = html;
+    frame.onload = () => {
+      try {
+        frame.contentWindow.focus();
+        frame.contentWindow.print();
+      } catch {}
+    };
   }
 
   // =========================================================================
@@ -58,6 +76,43 @@
     e.currentTarget.textContent = 'Link Copiat ✓';
     setTimeout(() => { e.currentTarget.textContent = 'Copiază Link'; }, 1600);
   });
+
+  // Încarcă cererile de asigurări primite direct pe Acasă (cu alertă WhatsApp completă)
+  async function loadMyInsuranceLeads() {
+    const box = document.getElementById('cpMyInsLeadsList');
+    if (!box || BOOT.isGuest) return;
+    try {
+      const r = await fetch(`/api/public/portal/${encodeURIComponent(TOKEN)}/insurance-leads`);
+      const d = await r.json();
+      if (!r.ok || !d.success) throw new Error(d.error || 'Eroare');
+      const rows = d.leads || [];
+      if (!rows.length) {
+        box.innerHTML = '<div style="font-size:12.5px;color:#52525b">Încă nu ai cereri completate. Testează pagina ta de asigurări (butonul verde de sus) și fiecare lead apare instant aici + cu alertă WhatsApp completă!</div>';
+        return;
+      }
+      box.innerHTML = `<div style="display:flex;flex-direction:column;gap:8px">` + rows.slice(0, 10).map(item => `
+        <div style="background:#fff;border:1px solid #bbf7d0;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+          <div>
+            <strong>${esc(item.nume)}</strong> · <span class="pill-ok">${esc(item.policyType)}</span>
+            <div style="font-size:12px;color:#52525b;margin-top:3px">
+              Tel: <strong>${esc(item.telefon)}</strong>
+              ${item.plateOrAsset ? ' · Auto/Bun: <strong>' + esc(item.plateOrAsset) + '</strong>' : ''}
+              ${item.expiryDate ? ' · Expiră: <strong>' + esc(item.expiryDate) + '</strong>' : ''}
+              ${item.county ? ' · ' + esc(item.county) : ''}
+              ${item.notes ? ' · ' + esc(item.notes) : ''}
+            </div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            ${item.whatsappUrl ? `<a class="btn btn-sm" style="background:#166534;border-color:#166534" href="${esc(item.whatsappUrl)}" target="_blank" rel="noopener">↗ Răspunde Client WA</a>` : ''}
+            ${item.agentAlertWaUrl ? `<a class="btn btn-out btn-sm" href="${esc(item.agentAlertWaUrl)}" target="_blank" rel="noopener">↗ Alertă WA (${esc(BOOT.telefon || 'eu')})</a>` : ''}
+          </div>
+        </div>
+      `).join('') + `</div>`;
+    } catch {
+      box.textContent = 'Nu s-au putut încărca cererile.';
+    }
+  }
+  loadMyInsuranceLeads();
 
   document.querySelectorAll('[data-cp-nav]').forEach(btn => {
     btn.addEventListener('click', () => switchPage(btn.dataset.cpNav));
@@ -722,7 +777,8 @@
       { k: 'nume', l: 'Nume persoană împuternicită', p: 'Ex: Popescu Andrei' },
       { k: 'act_identitate', l: 'CI / Serie & Număr', p: 'Ex: CI seria VN nr. 123456' },
       { k: 'institutie', l: 'Instituție / Partener', p: 'Ex: Primăria / ANAF / Bancă' },
-      { k: 'obiect', l: 'Pentru ce este împuternicit', p: 'Ex: depunere și ridicare documente' }
+      { k: 'actiuni', l: 'Pentru ce este împuternicit', p: 'Ex: depunere și ridicare documente' },
+      { k: 'valabila_pana', l: 'Valabilă până la data', p: 'Ex: 31.12.2026' }
     ],
     'adeverinta-salariat': [
       { k: 'nume', l: 'Nume salariat', p: 'Ex: Ionescu Maria' },
@@ -742,25 +798,38 @@
     'pv-predare-primire': [
       { k: 'nume', l: 'Nume / Firmă primitor', p: 'Ex: SC Client SRL' },
       { k: 'cui', l: 'CUI / CNP primitor', p: 'Ex: RO12345678' },
+      { k: 'reprezentant', l: 'Reprezentant primitor', p: 'Ex: Ionescu Vlad' },
       { k: 'ce_se_preda', l: 'Ce se predă', p: 'Ex: Echipamente / acte / chei' },
       { k: 'stare', l: 'Starea la predare', p: 'Bună, conformă' }
     ],
     'oferta-comerciala': [
       { k: 'nume', l: 'Nume client / firmă', p: 'Ex: SC Beneficiar SRL' },
-      { k: 'descriere', l: 'Descriere servicii ofertate', p: 'Ex: Servicii complete conform cererii' },
+      { k: 'reprezentant', l: 'În atenția (persoană contact)', p: 'Ex: Director Popescu' },
+      { k: 'descriere_oferta', l: 'Descriere servicii ofertate', p: 'Ex: Servicii complete conform cererii' },
       { k: 'pret', l: 'Preț total', p: 'Ex: 1.450 LEI' },
-      { k: 'termen_livrare', l: 'Termen livrare', p: 'Ex: 3 zile lucrătoare' }
+      { k: 'termen_livrare', l: 'Termen livrare', p: 'Ex: 3 zile lucrătoare' },
+      { k: 'valabilitate_zile', l: 'Valabilitate ofertă (zile)', p: '15' }
     ],
     'notificare-plata': [
       { k: 'nume', l: 'Firmă / Client restant', p: 'Ex: SC Debitor SRL' },
-      { k: 'cui', l: 'CUI debitor', p: 'Ex: RO87654321' },
-      { k: 'factura_nr', l: 'Număr & dată factură', p: 'Ex: FAC-2026-108' },
+      { k: 'adresa', l: 'Adresa debitorului', p: 'Ex: Str. Unirii nr. 10, Focșani' },
+      { k: 'nr_factura', l: 'Număr factură', p: 'Ex: FAC-2026-108' },
+      { k: 'data_factura', l: 'Data emiterii facturii', p: 'Ex: 15.10.2026' },
       { k: 'suma', l: 'Sumă restantă', p: 'Ex: 3.400 LEI' },
-      { k: 'termen_zile', l: 'Termen plată (zile)', p: '5' }
+      { k: 'scadenta', l: 'Data scadenței', p: 'Ex: 30.10.2026' },
+      { k: 'zile_plata', l: 'Termen plată (zile)', p: '5' },
+      { k: 'firma_iban', l: 'IBAN-ul firmei tale', p: 'Ex: RO49 BTRL ...' },
+      { k: 'firma_banca', l: 'Banca firmei tale', p: 'Ex: Banca Transilvania' }
+    ],
+    'notificare-legea-9': [
+      { k: 'institutie', l: 'Instituție publică vizată', p: 'Ex: Primăria / DSP / ONRC' },
+      { k: 'nr_dosar', l: 'Nr. dosar / solicitare', p: 'Ex: Dosar nr. 1420 / 2026' },
+      { k: 'zile_raspuns', l: 'Termen răspuns (zile lucrătoare)', p: '5' }
     ],
     'ordin-deplasare': [
       { k: 'nume', l: 'Persoană delegată', p: 'Ex: Marinescu Vlad' },
       { k: 'functie', l: 'Funcția', p: 'Ex: Manager' },
+      { k: 'act_identitate', l: 'CI / Serie & Număr', p: 'Ex: CI seria VN nr. 445566' },
       { k: 'destinatie', l: 'Destinație', p: 'Ex: București' },
       { k: 'perioada', l: 'Perioada', p: 'Ex: 24.12.2026 – 25.12.2026' },
       { k: 'scop', l: 'Scop', p: 'Ex: Întâlnire furnizori' },
@@ -854,6 +923,36 @@
   });
 
   // Legea 72/2013 (Client Apps Lab)
+  let lastCl72Notice = '';
+  function buildCl72NoticeText() {
+    const v = recalcL72();
+    const debt = document.getElementById('cl72Debt')?.value.trim() || 'SC DEBITOR SRL';
+    const debtCui = document.getElementById('cl72DebtCui')?.value.trim() || 'RO........';
+    const invNo = document.getElementById('cl72InvNo')?.value.trim() || 'Factura restantă';
+    const iban = document.getElementById('cl72Iban')?.value.trim() || 'RO00 XXXX XXXX XXXX XXXX XXXX';
+    lastCl72Notice = [
+      `SOMAȚIE COMERCIALĂ OFICIALĂ DE PLATĂ — LEGEA NR. 72/2013 (ORDONANȚĂ DE PLATĂ)`,
+      `Temei legal: Legea nr. 72/2013 (Art. 3, Art. 8, Art. 10), OG nr. 13/2011 (Art. 3 alin. 2¹), Art. 1.014–1.025 CPC`,
+      `Data emiterii: ${new Date().toLocaleDateString('ro-RO')}`,
+      ``,
+      `CREDITOR: ${BOOT.numeFirma} | CUI: ${BOOT.cui || '—'}${BOOT.adresa ? ' | Sediu: ' + BOOT.adresa : ''}`,
+      `DEBITOR:  ${debt} | CUI: ${debtCui}`,
+      ``,
+      `Prin prezenta vă somăm oficial să achitați în termen de 15 zile calendaristice (Art. 1.015 CPC) suma totală de ${fmt2(v.total)} LEI:`,
+      `- Factura ${invNo} — Debit principal (${v.days} zile întârziere): ${fmt2(v.sum)} LEI`,
+      `- Daune-interese minimale fixe Art. 10 Legea 72/2013 (40 EUR): ${fmt2(v.fixed40)} LEI`,
+      `- Dobândă legală penalizatoare (BNR + 8% = 14,5%/an): ${fmt2(v.interest)} LEI`,
+      `- TOTAL DE PLATĂ: ${fmt2(v.total)} LEI`,
+      ``,
+      `Plata se efectuează în contul IBAN: ${iban} (titular: ${BOOT.numeFirma}).`,
+      `În lipsa plății integrale în termenul de 15 zile, vom demara procedura de Ordonanță de Plată (Art. 1.014 CPC) cu solicitarea cheltuielilor de judecată și executare.`,
+      ``,
+      `Cu stimă,`,
+      `${BOOT.numeFirma} — Semnătura: ..............................`
+    ].join('\n');
+    return { debt, text: lastCl72Notice };
+  }
+
   function recalcL72() {
     const sum = Math.max(0, Number(document.getElementById('cl72Sum')?.value) || 0);
     const days = Math.max(0, Number(document.getElementById('cl72Days')?.value) || 0);
@@ -870,13 +969,31 @@
     }
     return { sum, days, fixed40, interest, total };
   }
-  ['cl72Sum', 'cl72Days', 'cl72Debt'].forEach(id => document.getElementById(id)?.addEventListener('input', recalcL72));
+  ['cl72Sum', 'cl72Days', 'cl72Debt', 'cl72DebtCui', 'cl72InvNo', 'cl72Iban'].forEach(id => document.getElementById(id)?.addEventListener('input', recalcL72));
   recalcL72();
+
+  document.getElementById('btnCl72Gen')?.addEventListener('click', () => {
+    const built = buildCl72NoticeText();
+    const pv = document.getElementById('cl72Preview');
+    const wrap = document.getElementById('cl72PreviewWrap');
+    const msg = document.getElementById('cl72Msg');
+    if (pv) pv.textContent = built.text;
+    if (wrap) wrap.style.display = 'block';
+    if (msg) { msg.style.color = '#166534'; msg.textContent = '✓ Somație Legea 72/2013 generată — gata de copiat sau printat PDF!'; }
+  });
+  document.getElementById('btnCl72Copy')?.addEventListener('click', () => {
+    const built = buildCl72NoticeText();
+    navigator.clipboard?.writeText(built.text);
+    const msg = document.getElementById('cl72Msg');
+    if (msg) { msg.style.color = '#166534'; msg.textContent = '✓ Somația a fost copiată în clipboard!'; }
+  });
   document.getElementById('btnCl72Print')?.addEventListener('click', () => {
-    const v = recalcL72();
-    const debt = document.getElementById('cl72Debt')?.value.trim() || 'SC DEBITOR SRL';
-    const txt = `SOMAȚIE COMERCIALĂ DE PLATĂ — LEGEA NR. 72/2013\nData: ${new Date().toLocaleDateString('ro-RO')}\n\nCREDITOR: ${BOOT.numeFirma} (CUI ${BOOT.cui || '—'})\nDEBITOR: ${debt}\n\nVă somăm să achitați în termen de 15 zile (Art. 1.015 CPC) suma totală de ${fmt2(v.total)} LEI:\n- Debit principal restant (${v.days} zile întârziere): ${fmt2(v.sum)} LEI\n- Daune-interese minimale Art. 10 Legea 72/2013 (40 EUR): ${fmt2(v.fixed40)} LEI\n- Dobândă legală penalizatoare (BNR+8% = 14,5%/an): ${fmt2(v.interest)} LEI\n\nSemnătura: ..............................`;
-    openPrintDoc(`Somație Legea 72/2013 — ${debt}`, txt);
+    const built = buildCl72NoticeText();
+    const pv = document.getElementById('cl72Preview');
+    const wrap = document.getElementById('cl72PreviewWrap');
+    if (pv) pv.textContent = built.text;
+    if (wrap) wrap.style.display = 'block';
+    openPrintDoc(`Somație Legea 72/2013 — ${built.debt}`, built.text);
   });
 
   // Art. 460 (5% -> 1.3%)

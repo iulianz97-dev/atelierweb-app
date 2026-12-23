@@ -266,14 +266,7 @@ document.addEventListener('DOMContentLoaded', () => {
     copyText(lastArt460Msg, 'Mesajul scurt Art. 460 (5% → 1%) a fost copiat!');
   });
   document.getElementById('btnPrintArt460Sheet')?.addEventListener('click', () => {
-    const win = window.open('', '_blank');
-    if (!win) return;
-    win.document.write(`<!DOCTYPE html><html lang="ro"><head><meta charset="UTF-8"><title>Reducere Impozit Clădiri Art. 460</title>
-      <style>body{font-family:Inter,Segoe UI,Arial,sans-serif;max-width:740px;margin:40px auto;color:#111;line-height:1.65;font-size:13.5px;white-space:pre-wrap}@media print{body{margin:15mm}}</style>
-      </head><body>${esc(lastArt460Sheet)}</body></html>`);
-    win.document.close();
-    win.focus();
-    setTimeout(() => win.print(), 200);
+    openPrintableTextDoc('Reducere Impozit Clădiri Art. 460', lastArt460Sheet);
   });
 
   // Populare județe pentru Radar Firme cu Hale / Clădiri
@@ -520,14 +513,7 @@ Semnătura: ..............................`;
 
   document.getElementById('btnPrintUnLegal')?.addEventListener('click', () => {
     if (!lastGeneratedLetter.text) { toast('Generează mai întâi una dintre cereri.', 'info'); return; }
-    const win = window.open('', '_blank');
-    if (!win) return;
-    win.document.write(`<!DOCTYPE html><html lang="ro"><head><meta charset="UTF-8"><title>${esc(lastGeneratedLetter.title)}</title>
-      <style>body{font-family:Inter,Segoe UI,Arial,sans-serif;max-width:740px;margin:40px auto;color:#111;line-height:1.6;font-size:13.5px;white-space:pre-wrap}@media print{body{margin:15mm}}</style>
-      </head><body>${esc(lastGeneratedLetter.text)}</body></html>`);
-    win.document.close();
-    win.focus();
-    setTimeout(() => win.print(), 200);
+    openPrintableTextDoc(lastGeneratedLetter.title, lastGeneratedLetter.text);
   });
 
   // =========================================================================
@@ -558,12 +544,7 @@ Semnătura: ..............................`;
   //    D) Concedii Medicale FNUASS (90z) · Fond Handicap (Art. 78) · Acciză
   // =========================================================================
   function openPrintableTextDoc(title, bodyText) {
-    const win = window.open('', '_blank');
-    if (!win) {
-      toast('Browserul a blocat fereastra de printare — permite pop-up-urile pentru PDF.', 'info');
-      return;
-    }
-    win.document.write(`<!DOCTYPE html><html lang="ro"><head><meta charset="UTF-8"><title>${esc(title)}</title>
+    const html = `<!DOCTYPE html><html lang="ro"><head><meta charset="UTF-8"><title>${esc(title)}</title>
       <style>
         body{font-family:Inter,Segoe UI,Arial,sans-serif;max-width:780px;margin:36px auto;color:#111;line-height:1.65;font-size:13.2px}
         .doc-head{border-bottom:2px solid #141414;padding-bottom:10px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:flex-end}
@@ -574,10 +555,26 @@ Semnătura: ..............................`;
       </head><body>
       <div class="doc-head"><h1>${esc(title)}</h1><small>${esc(new Date().toLocaleDateString('ro-RO'))}</small></div>
       <div class="doc-body">${esc(bodyText)}</div>
-      </body></html>`);
-    win.document.close();
-    win.focus();
-    setTimeout(() => win.print(), 200);
+      </body></html>`;
+    const win = window.open('', '_blank');
+    if (win) {
+      win.document.write(html);
+      win.document.close();
+      win.focus();
+      setTimeout(() => win.print(), 200);
+      return;
+    }
+    let frame = document.getElementById('__awUnusedPrintFrame');
+    if (!frame) {
+      frame = document.createElement('iframe');
+      frame.id = '__awUnusedPrintFrame';
+      frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+      document.body.appendChild(frame);
+    }
+    frame.srcdoc = html;
+    frame.onload = () => {
+      try { frame.contentWindow.focus(); frame.contentWindow.print(); } catch {}
+    };
   }
 
   // --- A) DIAGNOSTIC UNIFICAT BANI PIERDUȚI (7 PÂRGHII LEGALE) ---

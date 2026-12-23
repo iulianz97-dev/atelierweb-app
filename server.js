@@ -951,6 +951,23 @@ const server = http.createServer(async (req, res) => {
       if (telefon.replace(/\D/g, '').length < 9) return sendJson(res, 400, { success: false, error: 'Introduceți un număr de telefon WhatsApp valid.' });
 
       const reminderDate = insuranceBoost ? insuranceBoost.computeReminderDate(expiryDate, 14) : new Date().toISOString().slice(0, 10);
+      const agentName = String(body.agentName || '').trim().slice(0, 80);
+      const agentPhoneRaw = String(body.agentPhone || process.env.WHATSAPP_PUBLIC_PHONE || '').trim();
+      const agentWhatsapp = insuranceBoost ? insuranceBoost.normalizeWaPhone(agentPhoneRaw) : '';
+      const alertSummaryLines = [
+        `🛡️ LEAD NOU ASIGURĂRI — ${policyType}`,
+        `• Client: ${nume}`,
+        `• Telefon: ${telefon}`,
+        plateOrAsset ? `• Auto / Bun: ${plateOrAsset}` : '',
+        expiryDate ? `• Expiră polița: ${expiryDate} (Reminder T-14z: ${reminderDate})` : '',
+        county ? `• Oraș / Județ: ${county}` : '',
+        notes ? `• Detalii client: ${notes}` : '',
+        agentName ? `• Sursă pagină: ${agentName}` : ''
+      ].filter(Boolean).join('\n');
+      const agentAlertWaUrl = agentWhatsapp.length >= 10
+        ? `https://wa.me/${agentWhatsapp}?text=${encodeURIComponent(alertSummaryLines)}`
+        : '';
+
       const now = new Date().toISOString();
       const insEntry = {
         id: 'ins_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
@@ -962,7 +979,11 @@ const server = http.createServer(async (req, res) => {
         plateOrAsset,
         county,
         notes,
-        source: String(body.source || 'Landing /asigurari').trim(),
+        agentName,
+        agentWhatsapp,
+        alertSummaryText: alertSummaryLines,
+        agentAlertWaUrl,
+        source: String(body.source || (agentName ? `Landing /asigurari (${agentName})` : 'Landing /asigurari')).trim(),
         status: 'Nou',
         createdAt: now,
         updatedAt: now
@@ -988,7 +1009,7 @@ const server = http.createServer(async (req, res) => {
         statusSite: 'Cerere Asigurare',
         statusLead: 'De sunat',
         nextFollowUp: reminderDate,
-        note: `Tip: ${policyType}${expiryDate ? ' | Expiră: ' + expiryDate + ' (Reminder T-14z: ' + reminderDate + ')' : ''}${plateOrAsset ? ' | Auto/Bun: ' + plateOrAsset : ''}${notes ? ' | ' + notes : ''}`,
+        note: alertSummaryLines.replace(/\n/g, ' | '),
         winScore: 92,
         priority: 'Fierbinte',
         createdAt: now,
@@ -997,17 +1018,21 @@ const server = http.createServer(async (req, res) => {
       leads.unshift(crmLead);
       writeJsonSafe(LEADS_FILE, leads);
 
+      // Notificare completă (Telegram/CallMeBot + dacă agentPhone e setat și e CallMeBot/WhatsApp, conține toate câmpurile completate!)
       notifyWithRetry({
         numeFirma: `🛡️ LEAD ASIGURĂRI (${policyType}): ${nume}`,
-        persoanaContact: `${plateOrAsset || 'Cerere nouă'}${expiryDate ? ' · Expiră ' + expiryDate : ''}`,
-        telefon
+        persoanaContact: [plateOrAsset, expiryDate ? 'Expiră ' + expiryDate : '', county, notes].filter(Boolean).join(' · ') || 'Cerere nouă',
+        telefon,
+        note: alertSummaryLines
       });
       scheduleGitHubBackup(`Lead asigurări: ${nume} (${policyType})`);
 
       return sendJson(res, 200, {
         success: true,
         entry: insEntry,
-        agentWhatsapp: insuranceBoost ? insuranceBoost.normalizeWaPhone(process.env.WHATSAPP_PUBLIC_PHONE || '') : ''
+        agentWhatsapp,
+        agentAlertWaUrl,
+        alertSummaryText: alertSummaryLines
       });
     } catch (err) {
       return sendJson(res, 500, { success: false, error: err.message });
@@ -1580,21 +1605,29 @@ const server = http.createServer(async (req, res) => {
       if (!tpl) return sendJson(res, 404, { success: false, error: 'Șablon negăsit.' });
 
       const mat = c.clientMaterials || {};
+      const values = body.values || {};
       const firma = {
         denumire: c.numeFirma || '',
         cui: mat.cui || c.cui || '',
         sediu: c.adresa || [c.localitate, c.judet].filter(Boolean).join(', '),
-        email: c.email || '',
+        email: String(values.firma_email || c.email || '').trim(),
         telefon: c.telefon || '',
         reprezentant: String(body.reprezentantFirma || c.persoanaContact || '').trim(),
-        iban: String(body.ibanFirma || '').trim(),
-        regCom: String(body.regComFirma || '').trim()
+        iban: String(body.ibanFirma || values.firma_iban || c.iban || '').trim(),
+        banca: String(body.bancaFirma || values.firma_banca || c.banca || '').trim(),
+        regCom: String(body.regComFirma || c.regCom || '').trim()
       };
-      const values = body.values || {};
+      const aliasMap = {
+        nr_factura: ['nr_factura', 'factura_nr'],
+        zile_plata: ['zile_plata', 'termen_zile'],
+        actiuni: ['actiuni', 'obiect'],
+        descriere_oferta: ['descriere_oferta', 'descriere']
+      };
       const today = new Date().toLocaleDateString('ro-RO');
       const docNr = String(body.nr || `${new Date().getFullYear()}-${String(Date.now()).slice(-4)}`);
       const localitate = String(c.localitate || c.judet || 'România');
 
+      const missing = [];
       const rendered = tpl.body
         .replace(/\{\{([^}]+)\}\}/g, (_, rawKey) => {
           const k = String(rawKey).trim();
@@ -1603,10 +1636,17 @@ const server = http.createServer(async (req, res) => {
           if (k === 'localitate') return localitate;
           if (k.startsWith('firma.')) {
             const v = String(firma[k.slice(6)] || '').trim();
-            return v || '..............................';
+            if (v) return v;
+            missing.push(k);
+            return '..............................';
           }
-          const v = String(values[k] || '').trim();
-          return v || '..............................';
+          const keysToCheck = aliasMap[k] || [k];
+          for (const candidate of keysToCheck) {
+            const v = String(values[candidate] || '').trim();
+            if (v) return v;
+          }
+          missing.push(k);
+          return '..............................';
         })
         .replace(/\[\[semnaturi\]\]/g, `\n${firma.denumire || 'Emitent'}                                   Beneficiar / Primitor\nSemnătura: ..............................        Semnătura: ..............................`);
 
@@ -1616,6 +1656,7 @@ const server = http.createServer(async (req, res) => {
         name: tpl.name,
         nr: docNr,
         date: today,
+        missing,
         text: rendered
       });
     } catch (err) {
@@ -1644,6 +1685,25 @@ const server = http.createServer(async (req, res) => {
     } catch (err) {
       return sendJson(res, 400, { success: false, error: err.message });
     }
+  }
+
+  // Self-Service Portal: Lead-uri Asigurări primite de client + Alerte WhatsApp cu toate datele completate
+  if (pathname.match(/^\/api\/public\/portal\/[^/]+\/insurance-leads$/) && req.method === 'GET') {
+    const token = opsCore ? opsCore.sanitizeToken(pathname.split('/')[4]) : pathname.split('/')[4];
+    const clients = readJsonSafe(CLIENTS_FILE, []);
+    const c = clients.find(x => x.portalToken && x.portalToken === token);
+    if (!c) return sendJson(res, 404, { success: false, error: 'Portal invalid.' });
+    const myWa = insuranceBoost ? insuranceBoost.normalizeWaPhone(c.telefon || '') : '';
+    const myNameNorm = String(c.persoanaContact || c.numeFirma || '').toLowerCase();
+    const all = readJsonSafe(INSURANCE_LEADS_FILE, []);
+    const mine = all.filter(item => {
+      if (myWa && item.agentWhatsapp && item.agentWhatsapp === myWa) return true;
+      if (myNameNorm && item.agentName && String(item.agentName).toLowerCase().includes(myNameNorm.split(' ')[0])) return true;
+      if (!item.agentWhatsapp && !item.agentName) return true;
+      return false;
+    });
+    const sorted = insuranceBoost ? insuranceBoost.sortInsuranceLeads(mine) : mine;
+    return sendJson(res, 200, { success: true, myWhatsapp: myWa, count: sorted.length, leads: sorted });
   }
 
   // Self-Service Portal: Marketing — Editare Directă Site Client & Publicare Live (/sites/client-<slug>/)

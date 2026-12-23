@@ -703,19 +703,33 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   document.getElementById('btnPrintGeneratedDoc')?.addEventListener('click', () => {
     if (!lastRenderedDoc) { toast('Generează mai întâi documentul sau dosarul complet.', 'info'); return; }
-    const win = window.open('', '_blank');
-    if (!win) return;
-    win.document.write(`<!DOCTYPE html><html lang="ro"><head><meta charset="UTF-8"><title>${esc(lastRenderedDoc.name)}</title>
+    const html = `<!DOCTYPE html><html lang="ro"><head><meta charset="UTF-8"><title>${esc(lastRenderedDoc.name)}</title>
       <style>body{font-family:Inter,Segoe UI,Arial,sans-serif;max-width:760px;margin:36px auto;color:#111;line-height:1.55;font-size:13.5px}
       h1{font-size:20px;text-align:center;margin-bottom:6px}h2{font-size:15px;margin:18px 0 6px}p{margin:8px 0}ul{margin:6px 0 10px 22px}
       .doc-pack-banner{font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#555;border-bottom:1px solid #111;padding-bottom:4px;margin-bottom:14px}
       .doc-pack-break{margin-top:40px;padding-top:24px;border-top:2px dashed #ccc}
       .doc-sigs{display:flex;justify-content:space-between;margin-top:42px;padding-top:12px}
       .doc-foot-hash{margin-top:36px;padding-top:10px;border-top:1px solid #ddd;font-size:10.5px;color:#666;font-family:monospace;word-break:break-all}
-      @media print{body{margin:14mm}.doc-pack-break{page-break-before:always;border-top:none;margin-top:0;padding-top:0}}</style></head><body>${document.getElementById('docPreviewPaper').innerHTML}</body></html>`);
-    win.document.close();
-    win.focus();
-    setTimeout(() => win.print(), 250);
+      @media print{body{margin:14mm}.doc-pack-break{page-break-before:always;border-top:none;margin-top:0;padding-top:0}}</style></head><body>${document.getElementById('docPreviewPaper').innerHTML}</body></html>`;
+    const win = window.open('', '_blank');
+    if (win) {
+      win.document.write(html);
+      win.document.close();
+      win.focus();
+      setTimeout(() => win.print(), 250);
+      return;
+    }
+    let frame = document.getElementById('__awDocPrintFrame');
+    if (!frame) {
+      frame = document.createElement('iframe');
+      frame.id = '__awDocPrintFrame';
+      frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+      document.body.appendChild(frame);
+    }
+    frame.srcdoc = html;
+    frame.onload = () => {
+      try { frame.contentWindow.focus(); frame.contentWindow.print(); } catch {}
+    };
   });
 
   // =========================================================================
