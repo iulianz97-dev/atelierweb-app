@@ -647,7 +647,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   // ====== 1. RUTE PUBLICE (PENTRU CLIENȚI) ======
-  if ((pathname === '/' || pathname === '/cerere' || pathname === '/landing' || pathname === '/client') && req.method === 'GET') {
+  if ((pathname === '/' || pathname === '/cerere' || pathname === '/landing') && req.method === 'GET') {
     const landingPath = resolvePublicOrRoot('landing.html');
     if (fs.existsSync(landingPath)) {
       return serveStaticFile(res, landingPath, req);
