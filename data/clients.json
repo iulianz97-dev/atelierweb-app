@@ -1,5 +1,83 @@
 [
   {
+    "id": "cli_negrea_mariana",
+    "username": "negrea.mariana",
+    "portalToken": "negrea-mariana",
+    "clientAccessCode": "Flex1234",
+    "numeFirma": "Negrea Mariana — Asigurări",
+    "cui": "",
+    "domeniu": "Vânzare Asigurări (RCA · CASCO · PAD · Flote · Viață)",
+    "judet": "Vrancea",
+    "localitate": "Focșani",
+    "adresa": "",
+    "telefon": "",
+    "email": "",
+    "persoanaContact": "Negrea Mariana",
+    "websiteUrl": "",
+    "pachet": "Boost Lead-uri Asigurări & Birou Digital Client",
+    "oneTimeValue": 0,
+    "mrrValue": 0,
+    "statusClient": "Activ",
+    "paymentState": "PAID_ONBOARDING",
+    "createdAt": "2026-12-23T09:26:00.000Z",
+    "updatedAt": "2026-12-23T09:26:00.000Z",
+    "checklist": {
+      "contractSemnat": true,
+      "avansIncasat": true,
+      "materialePrimite": false,
+      "sitePublicat": false,
+      "gdprAnpcVerificat": true,
+      "cyber10Activat": true,
+      "seoLocalSetat": false,
+      "automatizariTestate": false
+    },
+    "renewals": {
+      "nextBillingDate": "",
+      "domainExpiry": "Pregătit pentru conectare",
+      "sslExpiry": "Activ (HTTPS)",
+      "hostingExpiry": "Activ"
+    },
+    "services": [
+      {
+        "id": "boost_leaduri_asigurari",
+        "name": "Pagină Captare Lead-uri Asigurări & Reminder Expirări T-14z (/asigurari)",
+        "category": "Asigurări & Automatizări",
+        "oneTime": 0,
+        "mrr": 0,
+        "status": "Activ"
+      },
+      {
+        "id": "studio_apps_lab",
+        "name": "Studio Creativ (Foto / Product Placement / Video) & Apps Lab",
+        "category": "Marketing & Birou Digital",
+        "oneTime": 0,
+        "mrr": 0,
+        "status": "Activ"
+      }
+    ],
+    "clientMaterials": {
+      "schedule": "Luni–Vineri: 09:00–18:00",
+      "servicesText": "RCA Auto (comparativ pe WhatsApp + Reminder expirare 14 zile)\nCASCO & Asistență Rutieră\nAsigurare Locuință (PAD Obligatoriu + Facultativă)\nAsigurări Flote Auto Firme & CMR\nAsigurări Călătorie & Viață"
+    },
+    "clientSiteConfig": {
+      "heroTitle": "Negrea Mariana — Asigurări Simple & Rapide",
+      "heroSubtitle": "Primești variante comparative RCA, CASCO, Locuință (PAD + Facultativă) și Flote direct pe WhatsApp + reminder gratuit înainte de expirare.",
+      "ctaText": "Cere Ofertă pe WhatsApp",
+      "accentColor": "#141414",
+      "phone": "",
+      "schedule": "Luni–Vineri: 09:00–18:00",
+      "address": "Emitere 100% online în toată România",
+      "servicesText": "RCA Auto — Ofertă comparativă în 5 min\nCASCO — Variante personalizate\nLocuință (PAD + Facultativă) — Protecție completă\nFlote Auto & CMR — Calendar gratuit scadențe\nCălătorie & Viață — Emitere rapidă online"
+    },
+    "deliveryTasks": [],
+    "payments": [],
+    "tickets": [],
+    "activityLog": [
+      { "at": "2026-12-23T09:26:00.000Z", "text": "🛡️ Cont creat pentru Negrea Mariana (Vânzare Asigurări) — CUI opțional, poate fi completat ulterior din Contul Meu." }
+    ],
+    "notes": "Cont activ vânzare asigurări (username: negrea.mariana). CUI-ul se poate adăuga oricând din Contul Meu."
+  },
+  {
     "id": "cli_demo_activ_2026",
     "portalToken": "demo-activ-2026",
     "clientAccessCode": "demo1234",

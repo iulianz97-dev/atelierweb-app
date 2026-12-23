@@ -95,6 +95,8 @@ const adCompliance = requireOptional(['./lib/ad-compliance', './ad-compliance'],
 const companyLookup = requireOptional(['./lib/company-lookup', './company-lookup'], null);
 const autopilot = requireOptional(['./lib/autopilot', './autopilot'], null);
 const fiscalArbitrage = requireOptional(['./lib/fiscal-arbitrage', './fiscal-arbitrage'], null);
+const insuranceBoost = requireOptional(['./lib/insurance-boost', './insurance-boost'], null);
+const clientPortal = requireOptional(['./lib/client-portal', './client-portal'], null);
 
 const PORT = process.env.PORT || 3050;
 const STUDIO_PASSWORD = (process.env.STUDIO_PASSWORD || 'atelier2026').trim();
@@ -116,6 +118,7 @@ const AUDITS_FILE = path.join(DATA_DIR, 'audits.json');
 const CLIENTS_FILE = path.join(DATA_DIR, 'clients.json');
 const OFFERS_FILE = path.join(DATA_DIR, 'offers.json');
 const DISCARDED_FILE = path.join(DATA_DIR, 'discarded_prospects.json');
+const INSURANCE_LEADS_FILE = path.join(DATA_DIR, 'insurance_leads.json');
 
 for (const dir of [PUBLIC_DIR, DATA_DIR, SITES_DIR, OFFERS_DIR]) {
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
@@ -125,6 +128,7 @@ if (!fs.existsSync(AUDITS_FILE)) fs.writeFileSync(AUDITS_FILE, '[]', 'utf8');
 if (!fs.existsSync(CLIENTS_FILE)) fs.writeFileSync(CLIENTS_FILE, '[]', 'utf8');
 if (!fs.existsSync(OFFERS_FILE)) fs.writeFileSync(OFFERS_FILE, '[]', 'utf8');
 if (!fs.existsSync(DISCARDED_FILE)) fs.writeFileSync(DISCARDED_FILE, '[]', 'utf8');
+if (!fs.existsSync(INSURANCE_LEADS_FILE)) fs.writeFileSync(INSURANCE_LEADS_FILE, '[]', 'utf8');
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -203,47 +207,154 @@ function renderClientLoginPage() {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Autentificare Cont Client — Atelier Web</title>
+  <title>Cont Client — Autentificare &amp; Creare Cont | Atelier Web</title>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: #E8E5E0; color: #141414; font-family: 'Inter', system-ui, sans-serif; }
-    .card { width: 100%; max-width: 440px; background: #fff; border: 1px solid #DCD8D1; padding: 34px 30px; box-shadow: 0 20px 50px rgba(20,20,20,0.08); }
+    body { min-height: 100vh; display: grid; place-items: center; padding: 24px 14px; background: #E8E5E0; color: #141414; font-family: 'Inter', system-ui, sans-serif; }
+    .card { width: 100%; max-width: 500px; background: #fff; border: 1px solid #141414; padding: 30px 28px; box-shadow: 0 20px 50px rgba(20,20,20,0.08); }
     .eyebrow { display: block; font-family: 'Barlow Condensed', sans-serif; font-size: 11px; letter-spacing: 0.18em; color: #6F6A63; text-transform: uppercase; margin-bottom: 6px; }
-    h1 { font-family: 'Barlow Condensed', sans-serif; font-size: 32px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 8px; line-height: 1.05; }
-    p { font-size: 13.5px; color: #52525b; margin-bottom: 20px; line-height: 1.5; }
-    .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 13px; }
+    h1 { font-family: 'Barlow Condensed', sans-serif; font-size: 30px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 14px; line-height: 1.05; }
+    .mode-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 18px; }
+    .mode-tab { padding: 10px; border: 1px solid #DCD8D1; background: #F6F5F2; color: #141414; font-family: 'Barlow Condensed', sans-serif; font-size: 14px; letter-spacing: 0.14em; text-transform: uppercase; cursor: pointer; }
+    .mode-tab.active { background: #141414; color: #fff; border-color: #141414; }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    p { font-size: 13px; color: #52525b; margin-bottom: 16px; line-height: 1.5; }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 11px; }
     label { font-size: 12px; font-weight: 600; color: #141414; }
-    input { width: 100%; padding: 11px 12px; border: 1px solid #DCD8D1; font: inherit; font-size: 14px; background: #fff; }
-    input:focus { outline: none; border-color: #141414; }
-    button { width: 100%; margin-top: 6px; padding: 12px; background: #141414; color: #fff; border: 1px solid #141414; font-family: 'Barlow Condensed', sans-serif; font-size: 15px; letter-spacing: 0.16em; text-transform: uppercase; cursor: pointer; }
-    button:hover { background: #333; }
-    .err { color: #991B1B; font-size: 13px; margin-top: 10px; min-height: 18px; }
-    .foot { margin-top: 18px; padding-top: 14px; border-top: 1px solid #DCD8D1; display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: #6F6A63; gap: 8px; flex-wrap: wrap; }
+    input, select { width: 100%; padding: 10px 11px; border: 1px solid #DCD8D1; font: inherit; font-size: 13.5px; background: #fff; }
+    input:focus, select:focus { outline: none; border-color: #141414; }
+    .chk-row { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: #52525b; margin: 4px 0 12px; cursor: pointer; }
+    .chk-row input { width: auto; }
+    .btn { width: 100%; margin-top: 4px; padding: 12px; background: #141414; color: #fff; border: 1px solid #141414; font-family: 'Barlow Condensed', sans-serif; font-size: 15px; letter-spacing: 0.16em; text-transform: uppercase; cursor: pointer; text-align: center; text-decoration: none; display: inline-block; }
+    .btn:hover { background: #333; }
+    .btn-guest { background: #F6F5F2; color: #141414; border: 1px dashed #141414; margin-top: 10px; font-size: 13.5px; }
+    .btn-guest:hover { background: #E8E5E0; }
+    .err { color: #991B1B; font-size: 13px; margin-top: 9px; min-height: 18px; }
+    .foot { margin-top: 16px; padding-top: 12px; border-top: 1px solid #DCD8D1; display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: #6F6A63; gap: 8px; flex-wrap: wrap; }
     .foot a { color: #141414; text-decoration: none; border-bottom: 1px solid #141414; }
+    @media (max-width: 540px) { .row2 { grid-template-columns: 1fr; } .card { padding: 22px 18px; } }
   </style>
 </head>
 <body>
-  <form class="card" id="clientLoginForm">
-    <span class="eyebrow">ATELIER WEB · PORTAL PRIVAT</span>
-    <h1>INTRĂ ÎN CONTUL TĂU DE CLIENT</h1>
-    <p>Accesează progresul site-ului, Biroul Digital (acte tip PDF, verificare ANAF, TVA) și materialele proiectului tău.</p>
-    <div class="field">
-      <label for="clIdent">CUI firmă, Telefon sau Email</label>
-      <input type="text" id="clIdent" required placeholder="Ex: RO41234567 sau 0744 123 456" autofocus />
+  <div class="card">
+    <span class="eyebrow">ATELIER WEB · PORTAL CLIENT</span>
+    <h1>CONTUL TĂU DIGITAL</h1>
+
+    <div class="mode-tabs">
+      <button type="button" class="mode-tab active" data-auth-tab="login">Intră în Cont</button>
+      <button type="button" class="mode-tab" data-auth-tab="register">Creează Cont</button>
     </div>
-    <div class="field">
-      <label for="clCode">Cod acces client</label>
-      <input type="password" id="clCode" required placeholder="Codul primit pe WhatsApp / Email" />
-    </div>
-    <button type="submit" id="clSubmit">Intră în Portal Client →</button>
-    <div class="err" id="clErr"></div>
+
+    <!-- TAB 1: LOGIN -->
+    <form class="panel active" id="clientLoginForm" data-auth-panel="login">
+      <p>Autentifică-te cu utilizatorul tău (ex: <code>negrea.mariana</code>), CUI, telefon sau email.</p>
+      <div class="field">
+        <label for="clIdent">Utilizator, CUI, Telefon sau Email</label>
+        <input type="text" id="clIdent" required placeholder="Ex: negrea.mariana sau RO41234567" autofocus />
+      </div>
+      <div class="field">
+        <label for="clCode">Parolă / Cod acces</label>
+        <input type="password" id="clCode" required placeholder="Parola contului tău" />
+      </div>
+      <button type="submit" class="btn" id="clSubmit">Intră în Cont →</button>
+      <a href="/portal/guest" class="btn btn-guest">👁️ Intră ca Guest (Previzualizare Acasă)</a>
+      <div class="err" id="clErr"></div>
+    </form>
+
+    <!-- TAB 2: CREEAZĂ CONT NOU -->
+    <form class="panel" id="clientRegisterForm" data-auth-panel="register">
+      <p>Completează datele contului tău. CUI-ul este opțional — îl poți adăuga oricând mai târziu.</p>
+      <div class="row2">
+        <div class="field">
+          <label for="regContact">Nume și prenume *</label>
+          <input type="text" id="regContact" required placeholder="Ex: Negrea Mariana" />
+        </div>
+        <div class="field">
+          <label for="regUser">Utilizator (username) *</label>
+          <input type="text" id="regUser" required placeholder="Ex: negrea.mariana" />
+        </div>
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label for="regFirm">Nume firmă / Brand *</label>
+          <input type="text" id="regFirm" required placeholder="Ex: Negrea Mariana Asigurări" />
+        </div>
+        <div class="field">
+          <label for="regDomain">Domeniu de activitate *</label>
+          <select id="regDomain">
+            <option value="Vânzare Asigurări (RCA · CASCO · PAD · Viață)">Vânzare Asigurări (RCA · CASCO · PAD · Viață)</option>
+            <option value="Salon înfrumusețare / Estetică">Salon înfrumusețare / Estetică</option>
+            <option value="Service Auto & ITP">Service Auto &amp; ITP</option>
+            <option value="Clinică / Cabinet Medical">Clinică / Cabinet Medical</option>
+            <option value="Contabilitate / Juridic / Imobiliare">Contabilitate / Juridic / Imobiliare</option>
+            <option value="Construcții / Depozite / Retail">Construcții / Depozite / Retail</option>
+            <option value="HoReCa / Restaurant / Pensiune">HoReCa / Restaurant / Pensiune</option>
+            <option value="Servicii & Consultanță">Servicii &amp; Consultanță</option>
+          </select>
+        </div>
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label for="regEmail">Adresă de email *</label>
+          <input type="email" id="regEmail" required placeholder="nume@domeniu.ro" />
+        </div>
+        <div class="field">
+          <label for="regPhone">Telefon / WhatsApp *</label>
+          <input type="tel" id="regPhone" required placeholder="07xx xxx xxx" />
+        </div>
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label for="regCity">Oraș / Județ *</label>
+          <input type="text" id="regCity" required placeholder="Ex: Focșani, Vrancea" />
+        </div>
+        <div class="field">
+          <label for="regCui">CUI firmă (opțional)</label>
+          <input type="text" id="regCui" placeholder="RO12345678" />
+        </div>
+      </div>
+      <label class="chk-row">
+        <input type="checkbox" id="regCuiLater" />
+        <span>Adaug CUI-ul mai târziu din „Contul Meu”</span>
+      </label>
+      <div class="row2">
+        <div class="field">
+          <label for="regPass">Parolă (min. 6 caractere) *</label>
+          <input type="password" id="regPass" required minlength="6" placeholder="••••••" />
+        </div>
+        <div class="field">
+          <label for="regPass2">Confirmă parola *</label>
+          <input type="password" id="regPass2" required minlength="6" placeholder="••••••" />
+        </div>
+      </div>
+      <button type="submit" class="btn" id="regSubmit">Creează Contul Meu →</button>
+      <div class="err" id="regErr"></div>
+    </form>
+
     <div class="foot">
-      <span>Ai uitat codul? Scrie-ne pe WhatsApp.</span>
+      <span>Acces sigur GDPR · Fără spam</span>
       <a href="/">← Înapoi la Atelier Web</a>
     </div>
-  </form>
+  </div>
   <script>
+    function setAuthTab(t) {
+      document.querySelectorAll('[data-auth-tab]').forEach(function(b){ b.classList.toggle('active', b.dataset.authTab === t); });
+      document.querySelectorAll('[data-auth-panel]').forEach(function(p){ p.classList.toggle('active', p.dataset.authPanel === t); });
+    }
+    document.querySelectorAll('[data-auth-tab]').forEach(function(b){
+      b.addEventListener('click', function(){ setAuthTab(b.dataset.authTab); });
+    });
+    if (new URLSearchParams(location.search).get('mode') === 'register') setAuthTab('register');
+
+    document.getElementById('regCuiLater').addEventListener('change', function(){
+      var cui = document.getElementById('regCui');
+      cui.disabled = this.checked;
+      if (this.checked) cui.value = '';
+    });
+
     document.getElementById('clientLoginForm').addEventListener('submit', async function(e){
       e.preventDefault();
       var btn = document.getElementById('clSubmit'), err = document.getElementById('clErr');
@@ -261,7 +372,39 @@ function renderClientLoginPage() {
         location.href = d.portalUrl;
       } catch (ex) {
         err.textContent = ex.message;
-        btn.disabled = false; btn.textContent = 'Intră în Portal Client →';
+        btn.disabled = false; btn.textContent = 'Intră în Cont →';
+      }
+    });
+
+    document.getElementById('clientRegisterForm').addEventListener('submit', async function(e){
+      e.preventDefault();
+      var btn = document.getElementById('regSubmit'), err = document.getElementById('regErr');
+      var p1 = document.getElementById('regPass').value.trim();
+      var p2 = document.getElementById('regPass2').value.trim();
+      if (p1 !== p2) { err.textContent = 'Parolele nu coincid.'; return; }
+      btn.disabled = true; btn.textContent = 'Se creează contul...'; err.textContent = '';
+      try {
+        var r = await fetch('/api/public/client/register', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            persoanaContact: document.getElementById('regContact').value.trim(),
+            username: document.getElementById('regUser').value.trim(),
+            numeFirma: document.getElementById('regFirm').value.trim(),
+            domeniu: document.getElementById('regDomain').value,
+            email: document.getElementById('regEmail').value.trim(),
+            telefon: document.getElementById('regPhone').value.trim(),
+            localitate: document.getElementById('regCity').value.trim(),
+            cui: document.getElementById('regCuiLater').checked ? '' : document.getElementById('regCui').value.trim(),
+            cuiLater: document.getElementById('regCuiLater').checked,
+            password: p1
+          })
+        });
+        var d = await r.json().catch(function(){ return {}; });
+        if (!r.ok || !d.success) throw new Error(d.error || 'Eroare creare cont.');
+        location.href = d.portalUrl;
+      } catch (ex) {
+        err.textContent = ex.message;
+        btn.disabled = false; btn.textContent = 'Creează Contul Meu →';
       }
     });
   </script>
@@ -598,6 +741,7 @@ function buildStateSnapshot() {
     clients: readJsonSafe(CLIENTS_FILE, []),
     offers: readJsonSafe(OFFERS_FILE, []).slice(0, 100),
     discardedProspects: readJsonSafe(DISCARDED_FILE, []).slice(0, 1000),
+    insuranceLeads: readJsonSafe(INSURANCE_LEADS_FILE, []).slice(0, 1000),
     audits: readJsonSafe(AUDITS_FILE, []).slice(0, 50)
   };
 }
@@ -771,6 +915,131 @@ const server = http.createServer(async (req, res) => {
     return serveStaticFile(res, targetFile, req);
   }
 
+  // ====== 1B. PAGINĂ PUBLICĂ & CAPTARE LEAD-URI ASIGURĂRI (/asigurari) ======
+  if ((pathname === '/asigurari' || pathname === '/asigurari/') && req.method === 'GET') {
+    if (!insuranceBoost) {
+      res.writeHead(503, { 'Content-Type': 'text/plain; charset=utf-8' });
+      return res.end('Modulul insurance-boost lipsește.');
+    }
+    const agentName = parsedUrl.searchParams.get('agent') || 'Atelier Web · Asigurări';
+    const agentPhone = parsedUrl.searchParams.get('tel') || process.env.WHATSAPP_PUBLIC_PHONE || '';
+    const city = parsedUrl.searchParams.get('oras') || '';
+    const html = insuranceBoost.renderInsuranceLandingHtml({ agentName, agentPhone, city });
+    res.writeHead(200, { ...security.getSecurityHeaders(req), 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+    return res.end(html);
+  }
+
+  if (pathname === '/api/public/insurance-lead' && req.method === 'POST') {
+    const insRl = security.checkRateLimit('insurance_lead', clientIp, 10, 15 * 60 * 1000);
+    if (!insRl.allowed) {
+      return sendJson(res, 429, { success: false, error: 'Ai trimis prea multe cereri recent. Încearcă peste câteva minute.' }, { 'Retry-After': String(insRl.retryAfterSec) }, req);
+    }
+    try {
+      const body = await readBody(req);
+      if (body.website_url && String(body.website_url).trim().length > 0) {
+        return sendJson(res, 200, { success: true }, {}, req);
+      }
+      const nume = String(body.nume || '').trim().slice(0, 100);
+      const telefon = String(body.telefon || '').trim().slice(0, 30);
+      const policyType = String(body.policyType || 'RCA Auto').trim().slice(0, 60);
+      const expiryDate = String(body.expiryDate || '').trim().slice(0, 20);
+      const plateOrAsset = String(body.plateOrAsset || '').trim().slice(0, 120);
+      const county = String(body.county || 'Vrancea').trim().slice(0, 60);
+      const notes = String(body.notes || '').trim().slice(0, 300);
+
+      if (!nume) return sendJson(res, 400, { success: false, error: 'Introduceți numele și prenumele.' });
+      if (telefon.replace(/\D/g, '').length < 9) return sendJson(res, 400, { success: false, error: 'Introduceți un număr de telefon WhatsApp valid.' });
+
+      const reminderDate = insuranceBoost ? insuranceBoost.computeReminderDate(expiryDate, 14) : new Date().toISOString().slice(0, 10);
+      const now = new Date().toISOString();
+      const insEntry = {
+        id: 'ins_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        policyType,
+        nume,
+        telefon,
+        expiryDate,
+        reminderDate,
+        plateOrAsset,
+        county,
+        notes,
+        source: String(body.source || 'Landing /asigurari').trim(),
+        status: 'Nou',
+        createdAt: now,
+        updatedAt: now
+      };
+      const insList = readJsonSafe(INSURANCE_LEADS_FILE, []);
+      insList.unshift(insEntry);
+      writeJsonSafe(INSURANCE_LEADS_FILE, insList);
+
+      // Oglindire automată și în CRM Pipeline (leads.json) cu follow-up la T-14 zile!
+      const leads = readJsonSafe(LEADS_FILE, []);
+      const crmLead = {
+        id: 'lead_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        judet: county || 'Vrancea',
+        localitate: county || '',
+        numeFirma: `${nume} (${policyType}${plateOrAsset ? ' · ' + plateOrAsset : ''})`,
+        domeniu: `Asigurări — ${policyType}`,
+        telefon,
+        email: '',
+        cui: '',
+        websiteUrl: '',
+        adresa: '',
+        eticheta: `🛡️ Lead Asigurări — ${policyType}`,
+        statusSite: 'Cerere Asigurare',
+        statusLead: 'De sunat',
+        nextFollowUp: reminderDate,
+        note: `Tip: ${policyType}${expiryDate ? ' | Expiră: ' + expiryDate + ' (Reminder T-14z: ' + reminderDate + ')' : ''}${plateOrAsset ? ' | Auto/Bun: ' + plateOrAsset : ''}${notes ? ' | ' + notes : ''}`,
+        winScore: 92,
+        priority: 'Fierbinte',
+        createdAt: now,
+        updatedAt: now
+      };
+      leads.unshift(crmLead);
+      writeJsonSafe(LEADS_FILE, leads);
+
+      notifyWithRetry({
+        numeFirma: `🛡️ LEAD ASIGURĂRI (${policyType}): ${nume}`,
+        persoanaContact: `${plateOrAsset || 'Cerere nouă'}${expiryDate ? ' · Expiră ' + expiryDate : ''}`,
+        telefon
+      });
+      scheduleGitHubBackup(`Lead asigurări: ${nume} (${policyType})`);
+
+      return sendJson(res, 200, {
+        success: true,
+        entry: insEntry,
+        agentWhatsapp: insuranceBoost ? insuranceBoost.normalizeWaPhone(process.env.WHATSAPP_PUBLIC_PHONE || '') : ''
+      });
+    } catch (err) {
+      return sendJson(res, 500, { success: false, error: err.message });
+    }
+  }
+
+  // Endpoint securizat pentru Cron / n8n (returnează polițele care expiră în ≤N zile pentru remindere WhatsApp)
+  if (pathname === '/api/public/insurance/due-renewals' && req.method === 'GET') {
+    const reqSecret = String(parsedUrl.searchParams.get('secret') || req.headers['x-cron-secret'] || '').trim();
+    const isAuthedStudio = Boolean(isStudioAuthenticated(req));
+    if (!isAuthedStudio && (!CRON_SECRET || reqSecret !== CRON_SECRET)) {
+      return sendJson(res, 401, { success: false, error: 'Neautorizat (setează CRON_SECRET sau autentifică-te în Studio).' });
+    }
+    const maxDays = Math.max(1, Math.min(90, Number(parsedUrl.searchParams.get('days')) || 14));
+    const list = readJsonSafe(INSURANCE_LEADS_FILE, []);
+    const enriched = insuranceBoost ? insuranceBoost.sortInsuranceLeads(list) : [];
+    const due = enriched
+      .filter(x => x.daysLeft !== null && x.daysLeft <= maxDays)
+      .map(x => ({
+        id: x.id,
+        nume: x.nume,
+        telefon: x.telefon,
+        waPhone: insuranceBoost.normalizeWaPhone(x.telefon),
+        policyType: x.policyType,
+        plateOrAsset: x.plateOrAsset,
+        expiryDate: x.expiryDate,
+        daysLeft: x.daysLeft,
+        whatsappMessage: x.whatsappMessage
+      }));
+    return sendJson(res, 200, { success: true, count: due.length, due });
+  }
+
   // Autentificare Cont Client (/client, /portal, /client/logout, POST /api/public/client/login)
   if ((pathname === '/client' || pathname === '/client/' || pathname === '/portal' || pathname === '/portal/') && req.method === 'GET') {
     res.writeHead(200, { ...security.getSecurityHeaders(req), 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -811,10 +1080,12 @@ const server = http.createServer(async (req, res) => {
       if (changed) writeJsonSafe(CLIENTS_FILE, clients);
 
       const client = clients.find(c => {
+        const cUser = String(c.username || '').trim().toLowerCase();
         const cCui = String(c.cui || '').toUpperCase().replace(/^RO/i, '').replace(/\D/g, '');
         const cTel = String(c.telefon || '').replace(/\D/g, '');
         const cEmail = String(c.email || '').trim().toLowerCase();
         const cTok = String(c.portalToken || '').trim().toLowerCase();
+        if (cUser && idLower === cUser) return true;
         if (idCui && cCui && idCui === cCui) return true;
         if (idDigits.length >= 8 && cTel.length >= 8 && cTel.slice(-9) === idDigits.slice(-9)) return true;
         if (cEmail && idLower === cEmail) return true;
@@ -843,6 +1114,121 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  // Creare Cont Client Nou (POST /api/public/client/register — CUI opțional / „mai târziu”)
+  if (pathname === '/api/public/client/register' && req.method === 'POST') {
+    const regRl = security.checkRateLimit('client_register', clientIp, 8, 15 * 60 * 1000);
+    if (!regRl.allowed) {
+      return sendJson(res, 429, { success: false, error: `Prea multe încercări. Încearcă peste ${regRl.retryAfterSec}s.` });
+    }
+    try {
+      const body = await readBody(req);
+      const persoanaContact = String(body.persoanaContact || '').trim().slice(0, 100);
+      const username = String(body.username || '').trim().toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 48);
+      const numeFirma = String(body.numeFirma || persoanaContact || '').trim().slice(0, 120);
+      const domeniu = String(body.domeniu || 'Servicii').trim().slice(0, 100);
+      const email = String(body.email || '').trim().toLowerCase().slice(0, 120);
+      const telefon = String(body.telefon || '').trim().slice(0, 32);
+      const localitate = String(body.localitate || '').trim().slice(0, 80);
+      const cui = body.cuiLater ? '' : String(body.cui || '').trim().slice(0, 32);
+      const password = String(body.password || '').trim();
+
+      if (!persoanaContact || !numeFirma) return sendJson(res, 400, { success: false, error: 'Completează numele și denumirea firmei / brandului.' });
+      if (!username || username.length < 3) return sendJson(res, 400, { success: false, error: 'Alege un utilizator (minim 3 caractere, ex: nume.prenume).' });
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return sendJson(res, 400, { success: false, error: 'Introduceți o adresă de email validă.' });
+      if (telefon.replace(/\D/g, '').length < 9) return sendJson(res, 400, { success: false, error: 'Introduceți un număr de telefon valid.' });
+      if (password.length < 6 || password.length > 64) return sendJson(res, 400, { success: false, error: 'Parola trebuie să aibă minim 6 caractere.' });
+
+      const clients = readJsonSafe(CLIENTS_FILE, []);
+      if (clients.some(c => String(c.username || '').toLowerCase() === username)) {
+        return sendJson(res, 409, { success: false, error: 'Acest utilizator există deja. Alege altul sau autentifică-te.' });
+      }
+      if (clients.some(c => String(c.email || '').toLowerCase() === email)) {
+        return sendJson(res, 409, { success: false, error: 'Există deja un cont cu acest email. Autentifică-te din „Intră în Cont”.' });
+      }
+
+      const now = new Date().toISOString();
+      const portalToken = (opsCore ? opsCore.sanitizeSlug(username) : username.replace(/[^a-z0-9]/g, '-')) + '-' + crypto.randomBytes(3).toString('hex');
+      const isInsurance = /asig|broker|rca|casco/i.test(domeniu);
+      const newClient = {
+        id: 'cli_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        username,
+        portalToken,
+        clientAccessCode: password,
+        numeFirma,
+        cui,
+        domeniu,
+        judet: localitate,
+        localitate,
+        adresa: localitate,
+        telefon,
+        email,
+        persoanaContact,
+        websiteUrl: '',
+        pachet: isInsurance ? 'Boost Lead-uri Asigurări & Birou Digital' : 'Cont Client & Birou Digital Atelier Web',
+        oneTimeValue: 0,
+        mrrValue: 0,
+        statusClient: 'Activ',
+        paymentState: 'PAID_ONBOARDING',
+        createdAt: now,
+        updatedAt: now,
+        checklist: {
+          contractSemnat: true, avansIncasat: true, materialePrimite: false, sitePublicat: false,
+          gdprAnpcVerificat: true, cyber10Activat: true, seoLocalSetat: false, automatizariTestate: false
+        },
+        renewals: { domainExpiry: 'Pregătit', sslExpiry: 'Activ', hostingExpiry: 'Activ' },
+        services: isInsurance ? [
+          { id: 'boost_leaduri_asigurari', name: 'Pagină Captare Lead-uri Asigurări & Reminder T-14z (/asigurari)', category: 'Asigurări', oneTime: 0, mrr: 0, status: 'Activ' },
+          { id: 'studio_apps_lab', name: 'Studio Creativ (Foto / Placement / Video) & Apps Lab', category: 'Marketing', oneTime: 0, mrr: 0, status: 'Activ' }
+        ] : [
+          { id: 'studio_apps_lab', name: 'Studio Creativ (Foto / Placement / Video) & Apps Lab', category: 'Marketing', oneTime: 0, mrr: 0, status: 'Activ' }
+        ],
+        clientMaterials: {},
+        deliveryTasks: [],
+        payments: [],
+        tickets: [],
+        activityLog: [{ at: now, text: `🆕 Cont nou creat online (${username}${cui ? ', CUI ' + cui : ', CUI va fi adăugat ulterior'}).` }],
+        notes: `Înregistrat self-service din /client (domeniu: ${domeniu})`
+      };
+      clients.unshift(newClient);
+      writeJsonSafe(CLIENTS_FILE, clients);
+      notifyWithRetry({ numeFirma: `🆕 CONT CLIENT NOU: ${numeFirma}`, persoanaContact: `${persoanaContact} (${domeniu})`, telefon });
+      scheduleGitHubBackup(`Cont client nou: ${numeFirma}`);
+
+      const tokCookie = crypto.createHmac('sha256', SESSION_SECRET).update(`cli:${newClient.id}:${portalToken}`).digest('hex').slice(0, 32);
+      const secureFlag = process.env.NODE_ENV === 'production' ? '; Secure' : '';
+      res.writeHead(200, {
+        ...security.getSecurityHeaders(req),
+        'Content-Type': 'application/json; charset=utf-8',
+        'Set-Cookie': `aw_client_session=${encodeURIComponent(portalToken + '.' + tokCookie)}; HttpOnly; Path=/; Max-Age=${Math.floor(SESSION_TTL_MS / 1000)}; SameSite=Lax${secureFlag}`
+      });
+      return res.end(JSON.stringify({ success: true, portalUrl: `/portal/${portalToken}`, username }));
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
+  // Mod Vizitator / Guest (/portal/guest — activ doar tab-ul Acasă, restul tab-urilor inactive)
+  if ((pathname === '/portal/guest' || pathname === '/portal/guest/') && req.method === 'GET') {
+    const guestClient = {
+      id: 'guest',
+      portalToken: 'guest',
+      numeFirma: 'Mod Vizitator (Guest)',
+      cui: '',
+      domeniu: 'Previzualizare Cont Client',
+      pachet: 'Previzualizare Acasă',
+      statusClient: 'Guest',
+      paymentState: 'PAID_ONBOARDING',
+      checklist: { contractSemnat: true, avansIncasat: true, materialePrimite: false, sitePublicat: false, gdprAnpcVerificat: true, cyber10Activat: true, seoLocalSetat: false, automatizariTestate: false },
+      renewals: { domainExpiry: 'Activ după creare cont', sslExpiry: 'Inclus', hostingExpiry: 'Inclus' },
+      services: []
+    };
+    const html = clientPortal && clientPortal.renderClientPortalPage
+      ? clientPortal.renderClientPortalPage(guestClient, salesEngine.SERVICE_CATALOG, {}, { isGuest: true })
+      : 'Portal Guest indisponibil';
+    res.writeHead(200, { ...security.getSecurityHeaders(req), 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+    return res.end(html);
+  }
+
   // Portal privat auto-servire client (/portal/<token>)
   if (pathname.startsWith('/portal/') && req.method === 'GET') {
     const rawTok = pathname.replace(/^\/portal\//, '').replace(/\/.*$/, '').trim();
@@ -856,11 +1242,17 @@ const server = http.createServer(async (req, res) => {
     const flags = opsCore ? opsCore.getFeatureFlags() : {};
     const sla = lifecycle ? lifecycle.evaluateClientSla(client) : null;
     const contracts = opsCore ? opsCore.listContractSnapshots(client.id) : [];
-    const html = growthWeapons.renderClientPortalHtml(client, salesEngine.SERVICE_CATALOG, {}, {
-      paymentGateEnabled: Boolean(flags.ENABLE_PORTAL_PAYMENT_GATE),
-      sla,
-      contracts
-    });
+    const html = clientPortal && clientPortal.renderClientPortalPage
+      ? clientPortal.renderClientPortalPage(client, salesEngine.SERVICE_CATALOG, {}, {
+        paymentGateEnabled: Boolean(flags.ENABLE_PORTAL_PAYMENT_GATE),
+        sla,
+        contracts
+      })
+      : growthWeapons.renderClientPortalHtml(client, salesEngine.SERVICE_CATALOG, {}, {
+        paymentGateEnabled: Boolean(flags.ENABLE_PORTAL_PAYMENT_GATE),
+        sla,
+        contracts
+      });
     res.writeHead(200, { ...security.getSecurityHeaders(req), 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
     return res.end(html);
   }
@@ -1249,6 +1641,162 @@ const server = http.createServer(async (req, res) => {
       if (!data) return sendJson(res, 404, { success: false, error: 'Firma nu a fost găsită în registrul oficial ANAF.' });
       if (!cached && opsCore) opsCore.setCachedAnaf(cuiRaw, data);
       return sendJson(res, 200, { success: true, company: data });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
+  // Self-Service Portal: Marketing — Editare Directă Site Client & Publicare Live (/sites/client-<slug>/)
+  if (pathname.match(/^\/api\/public\/portal\/[^/]+\/site-edit$/) && req.method === 'POST') {
+    try {
+      const token = opsCore ? opsCore.sanitizeToken(pathname.split('/')[4]) : pathname.split('/')[4];
+      const clients = readJsonSafe(CLIENTS_FILE, []);
+      const idx = clients.findIndex(x => x.portalToken && x.portalToken === token);
+      if (idx < 0) return sendJson(res, 404, { success: false, error: 'Portal invalid.' });
+      const c = clients[idx];
+      const body = await readBody(req);
+      const cfg = {
+        heroTitle: String(body.heroTitle || c.numeFirma || '').trim().slice(0, 140),
+        heroSubtitle: String(body.heroSubtitle || '').trim().slice(0, 360),
+        ctaText: String(body.ctaText || 'Contactează-ne').trim().slice(0, 60),
+        accentColor: /^#[0-9a-fA-F]{6}$/.test(String(body.accentColor || '')) ? body.accentColor : '#141414',
+        phone: String(body.phone || c.telefon || '').trim().slice(0, 40),
+        schedule: String(body.schedule || '').trim().slice(0, 100),
+        address: String(body.address || c.adresa || '').trim().slice(0, 160),
+        servicesText: String(body.servicesText || '').trim().slice(0, 3000),
+        updatedAt: new Date().toISOString()
+      };
+      c.clientSiteConfig = cfg;
+
+      // Publică automat pagina live editată în /sites/<slug>/index.html
+      const slug = 'client-' + (opsCore ? opsCore.sanitizeSlug(c.numeFirma) : String(c.id).replace(/[^a-z0-9-]/gi, '').toLowerCase());
+      const siteDir = path.join(SITES_DIR, slug);
+      if (!fs.existsSync(siteDir)) fs.mkdirSync(siteDir, { recursive: true });
+      const escH = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      const cardsHtml = cfg.servicesText.split(/\r?\n/).map(x => x.trim()).filter(Boolean).map(line => {
+        const parts = line.split(/\s+[—–-]\s+/);
+        return `<div class="srv"><strong>${escH(parts[0])}</strong><span>${escH(parts[1] || '')}</span></div>`;
+      }).join('');
+      const digits = cfg.phone.replace(/\D/g, '');
+      const waHref = digits.length >= 9 ? `https://wa.me/${digits.startsWith('0') ? '4' + digits : digits}` : '#contact';
+      const siteHtml = `<!DOCTYPE html><html lang="ro"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escH(cfg.heroTitle)} | ${escH(c.numeFirma)}</title><style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:Inter,system-ui,sans-serif;color:#141414;background:#faf9f7;line-height:1.6}header{background:#fff;border-bottom:1px solid #e4e4e7;padding:18px 24px;display:flex;justify-content:space-between;align-items:center;max-width:1040px;margin:0 auto}.hero{max-width:1040px;margin:0 auto;padding:56px 24px;background:#fff;border-bottom:1px solid #e4e4e7}.hero h1{font-size:36px;margin:8px 0 12px}.btn{display:inline-block;margin-top:18px;padding:12px 22px;background:${escH(cfg.accentColor)};color:#fff;text-decoration:none;font-weight:600}.sec{max-width:1040px;margin:0 auto;padding:36px 24px}.srv{background:#fff;border:1px solid #e4e4e7;padding:14px 18px;margin-top:10px;display:flex;justify-content:space-between;gap:12px}.srv span{font-weight:700;color:${escH(cfg.accentColor)}}footer{max-width:1040px;margin:20px auto 0;padding:24px;background:#141414;color:#d4d4d8;font-size:13px}</style></head><body><header><strong>${escH(c.numeFirma)}</strong><span>${escH(cfg.phone)}</span></header><section class="hero"><div style="font-size:12px;text-transform:uppercase;letter-spacing:.14em;color:${escH(cfg.accentColor)}">${escH(c.domeniu || 'Prezentare Oficială')}</div><h1>${escH(cfg.heroTitle)}</h1><p style="font-size:16px;color:#52525b;max-width:680px">${escH(cfg.heroSubtitle)}</p><a class="btn" href="${escH(waHref)}" target="_blank" rel="noopener">${escH(cfg.ctaText)} →</a></section><section class="sec"><h2>Servicii &amp; Tarife</h2>${cardsHtml}</section><footer id="contact"><strong>${escH(c.numeFirma)}</strong> · CUI ${escH(c.cui || '—')}<br>${escH(cfg.address)} · ${escH(cfg.schedule)} · Tel: ${escH(cfg.phone)}</footer></body></html>`;
+      fs.writeFileSync(path.join(siteDir, 'index.html'), siteHtml, 'utf8');
+
+      const liveSiteUrl = `/sites/${slug}/`;
+      c.demoUrl = liveSiteUrl;
+      c.activityLog = [{ at: cfg.updatedAt, text: `🌐 Clientul a editat și publicat site-ul direct din Portal (${liveSiteUrl}).` }, ...(c.activityLog || [])].slice(0, 50);
+      c.updatedAt = cfg.updatedAt;
+      writeJsonSafe(CLIENTS_FILE, clients);
+      scheduleGitHubBackup(`Editare site din portal: ${c.numeFirma}`);
+      return sendJson(res, 200, { success: true, liveSiteUrl, siteConfig: cfg });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
+  // Self-Service Portal: Contul Meu — Informații cont
+  if (pathname.match(/^\/api\/public\/portal\/[^/]+\/account\/profile$/) && req.method === 'POST') {
+    try {
+      const token = opsCore ? opsCore.sanitizeToken(pathname.split('/')[4]) : pathname.split('/')[4];
+      const clients = readJsonSafe(CLIENTS_FILE, []);
+      const idx = clients.findIndex(x => x.portalToken && x.portalToken === token);
+      if (idx < 0) return sendJson(res, 404, { success: false, error: 'Portal invalid.' });
+      const body = await readBody(req);
+      const c = clients[idx];
+      if (body.numeFirma && String(body.numeFirma).trim()) c.numeFirma = String(body.numeFirma).trim().slice(0, 120);
+      if (body.cui !== undefined) c.cui = String(body.cui || '').trim().slice(0, 32);
+      if (body.persoanaContact !== undefined) c.persoanaContact = String(body.persoanaContact || '').trim().slice(0, 100);
+      if (body.telefon !== undefined) c.telefon = String(body.telefon || '').trim().slice(0, 32);
+      if (body.domeniu !== undefined) c.domeniu = String(body.domeniu || '').trim().slice(0, 100);
+      if (body.adresa !== undefined) c.adresa = String(body.adresa || '').trim().slice(0, 180);
+      c.updatedAt = new Date().toISOString();
+      c.activityLog = [{ at: c.updatedAt, text: '👤 Clientul și-a actualizat informațiile de cont din Portal.' }, ...(c.activityLog || [])].slice(0, 50);
+      writeJsonSafe(CLIENTS_FILE, clients);
+      scheduleGitHubBackup(`Actualizare cont client: ${c.numeFirma}`);
+      return sendJson(res, 200, { success: true, client: { numeFirma: c.numeFirma, cui: c.cui, persoanaContact: c.persoanaContact, telefon: c.telefon, domeniu: c.domeniu, adresa: c.adresa } });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
+  // Self-Service Portal: Contul Meu — Asociază adresa de email
+  if (pathname.match(/^\/api\/public\/portal\/[^/]+\/account\/email$/) && req.method === 'POST') {
+    try {
+      const token = opsCore ? opsCore.sanitizeToken(pathname.split('/')[4]) : pathname.split('/')[4];
+      const clients = readJsonSafe(CLIENTS_FILE, []);
+      const idx = clients.findIndex(x => x.portalToken && x.portalToken === token);
+      if (idx < 0) return sendJson(res, 404, { success: false, error: 'Portal invalid.' });
+      const body = await readBody(req);
+      const email = String(body.email || '').trim().toLowerCase().slice(0, 120);
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return sendJson(res, 400, { success: false, error: 'Introduceți o adresă de email validă.' });
+      }
+      clients[idx].email = email;
+      clients[idx].updatedAt = new Date().toISOString();
+      clients[idx].activityLog = [{ at: clients[idx].updatedAt, text: `✉️ Clientul a asociat adresa de email: ${email}` }, ...(clients[idx].activityLog || [])].slice(0, 50);
+      writeJsonSafe(CLIENTS_FILE, clients);
+      scheduleGitHubBackup(`Asociere email client: ${clients[idx].numeFirma}`);
+      return sendJson(res, 200, { success: true, email });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
+  // Self-Service Portal: Contul Meu — Schimbă parola / codul de acces
+  if (pathname.match(/^\/api\/public\/portal\/[^/]+\/account\/password$/) && req.method === 'POST') {
+    try {
+      const token = opsCore ? opsCore.sanitizeToken(pathname.split('/')[4]) : pathname.split('/')[4];
+      const clients = readJsonSafe(CLIENTS_FILE, []);
+      const idx = clients.findIndex(x => x.portalToken && x.portalToken === token);
+      if (idx < 0) return sendJson(res, 404, { success: false, error: 'Portal invalid.' });
+      const body = await readBody(req);
+      const oldPassword = String(body.oldPassword || '').trim();
+      const newPassword = String(body.newPassword || '').trim();
+      const currentCode = String(clients[idx].clientAccessCode || '').trim();
+      if (!currentCode || oldPassword.toLowerCase() !== currentCode.toLowerCase()) {
+        return sendJson(res, 401, { success: false, error: 'Parola / codul actual este incorect.' });
+      }
+      if (newPassword.length < 6 || newPassword.length > 64) {
+        return sendJson(res, 400, { success: false, error: 'Parola nouă trebuie să aibă între 6 și 64 de caractere.' });
+      }
+      clients[idx].clientAccessCode = newPassword;
+      clients[idx].updatedAt = new Date().toISOString();
+      clients[idx].activityLog = [{ at: clients[idx].updatedAt, text: '🔑 Clientul și-a schimbat parola de acces din Portal.' }, ...(clients[idx].activityLog || [])].slice(0, 50);
+      writeJsonSafe(CLIENTS_FILE, clients);
+      scheduleGitHubBackup(`Schimbare parolă client: ${clients[idx].numeFirma}`);
+      return sendJson(res, 200, { success: true });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
+  // Self-Service Portal: Contul Meu — Șterge contul permanent (GDPR Art. 17)
+  if (pathname.match(/^\/api\/public\/portal\/[^/]+\/account\/delete$/) && req.method === 'POST') {
+    try {
+      const token = opsCore ? opsCore.sanitizeToken(pathname.split('/')[4]) : pathname.split('/')[4];
+      const clients = readJsonSafe(CLIENTS_FILE, []);
+      const idx = clients.findIndex(x => x.portalToken && x.portalToken === token);
+      if (idx < 0) return sendJson(res, 404, { success: false, error: 'Portal invalid.' });
+      const body = await readBody(req);
+      const pwd = String(body.password || '').trim();
+      const confirmWord = String(body.confirmWord || '').trim().toUpperCase();
+      const currentCode = String(clients[idx].clientAccessCode || '').trim();
+      if (confirmWord !== 'STERGE') {
+        return sendJson(res, 400, { success: false, error: 'Confirmare invalidă. Scrie exact STERGE.' });
+      }
+      if (!currentCode || pwd.toLowerCase() !== currentCode.toLowerCase()) {
+        return sendJson(res, 401, { success: false, error: 'Parola / codul actual este incorect.' });
+      }
+      const removed = clients[idx];
+      clients.splice(idx, 1);
+      writeJsonSafe(CLIENTS_FILE, clients);
+      scheduleGitHubBackup(`Ștergere cont client (GDPR): ${removed.numeFirma}`);
+      res.writeHead(200, {
+        ...security.getSecurityHeaders(req),
+        'Content-Type': 'application/json; charset=utf-8',
+        'Set-Cookie': 'aw_client_session=; HttpOnly; Path=/; Max-Age=0; SameSite=Lax'
+      });
+      return res.end(JSON.stringify({ success: true }));
     } catch (err) {
       return sendJson(res, 400, { success: false, error: err.message });
     }
@@ -2446,6 +2994,126 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  // ====== BOOST LEAD-URI & AUTOMATIZARE ASIGURĂRI (STUDIO) ======
+  if (pathname === '/api/insurance/leads' && req.method === 'GET') {
+    if (!insuranceBoost) return sendJson(res, 503, { success: false, error: 'Modulul insurance-boost lipsește.' });
+    const list = readJsonSafe(INSURANCE_LEADS_FILE, []);
+    const summary = insuranceBoost.summarizeInsuranceLeads(list);
+    const baseUrl = (process.env.PUBLIC_BASE_URL || process.env.RENDER_EXTERNAL_URL || `http://${req.headers.host || 'localhost:' + PORT}`).replace(/\/+$/, '');
+    const campaigns = insuranceBoost.buildInsuranceBoostCampaigns({
+      city: parsedUrl.searchParams.get('city') || 'Focșani',
+      county: parsedUrl.searchParams.get('county') || 'Vrancea',
+      landingUrl: `${baseUrl}/asigurari`
+    });
+    return sendJson(res, 200, {
+      success: true,
+      ...summary,
+      publicUrl: `${baseUrl}/asigurari`,
+      campaigns
+    });
+  }
+
+  if (pathname === '/api/insurance/leads' && req.method === 'POST') {
+    if (!insuranceBoost) return sendJson(res, 503, { success: false, error: 'Modulul insurance-boost lipsește.' });
+    try {
+      const body = await readBody(req);
+      const nume = String(body.nume || '').trim().slice(0, 100);
+      const telefon = String(body.telefon || '').trim().slice(0, 30);
+      if (!nume || !telefon) return sendJson(res, 400, { success: false, error: 'Numele și telefonul sunt obligatorii.' });
+      const expiryDate = String(body.expiryDate || '').trim();
+      const now = new Date().toISOString();
+      const entry = {
+        id: 'ins_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        policyType: String(body.policyType || 'RCA Auto').trim(),
+        nume,
+        telefon,
+        expiryDate,
+        reminderDate: insuranceBoost.computeReminderDate(expiryDate, 14),
+        plateOrAsset: String(body.plateOrAsset || '').trim(),
+        county: String(body.county || 'Vrancea').trim(),
+        notes: String(body.notes || '').trim(),
+        source: 'Manual Studio',
+        status: 'Activ Radar',
+        createdAt: now,
+        updatedAt: now
+      };
+      const list = readJsonSafe(INSURANCE_LEADS_FILE, []);
+      list.unshift(entry);
+      writeJsonSafe(INSURANCE_LEADS_FILE, list);
+      scheduleGitHubBackup(`Poliță asigurare adăugată: ${nume}`);
+      return sendJson(res, 200, { success: true, entry: insuranceBoost.enrichInsuranceLead(entry) });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
+  if (pathname.match(/^\/api\/insurance\/leads\/[^/]+\/renew$/) && req.method === 'POST') {
+    if (!insuranceBoost) return sendJson(res, 503, { success: false, error: 'Modulul insurance-boost lipsește.' });
+    const id = pathname.split('/')[4];
+    const list = readJsonSafe(INSURANCE_LEADS_FILE, []);
+    const idx = list.findIndex(x => x.id === id);
+    if (idx < 0) return sendJson(res, 404, { success: false, error: 'Înregistrare negăsită.' });
+    const newExpiry = insuranceBoost.addMonthsIso(list[idx].expiryDate, 12);
+    list[idx].expiryDate = newExpiry;
+    list[idx].reminderDate = insuranceBoost.computeReminderDate(newExpiry, 14);
+    list[idx].status = 'Reînnoit (+12 luni)';
+    list[idx].updatedAt = new Date().toISOString();
+    writeJsonSafe(INSURANCE_LEADS_FILE, list);
+    scheduleGitHubBackup(`Reînnoire poliță +12 luni: ${list[idx].nume}`);
+    return sendJson(res, 200, { success: true, entry: insuranceBoost.enrichInsuranceLead(list[idx]) });
+  }
+
+  if (pathname.match(/^\/api\/insurance\/leads\/[^/]+$/) && req.method === 'DELETE') {
+    const id = pathname.split('/')[4];
+    const list = readJsonSafe(INSURANCE_LEADS_FILE, []);
+    const next = list.filter(x => x.id !== id);
+    writeJsonSafe(INSURANCE_LEADS_FILE, next);
+    scheduleGitHubBackup(`Ștergere lead asigurări: ${id}`);
+    return sendJson(res, 200, { success: true });
+  }
+
+  if (pathname === '/api/insurance/n8n-workflow' && req.method === 'GET') {
+    if (!insuranceBoost) return sendJson(res, 503, { success: false, error: 'Modulul insurance-boost lipsește.' });
+    const baseUrl = (process.env.PUBLIC_BASE_URL || process.env.RENDER_EXTERNAL_URL || `http://${req.headers.host || 'localhost:' + PORT}`).replace(/\/+$/, '');
+    const wf = insuranceBoost.buildInsuranceN8nWorkflow({ baseUrl, cronSecret: CRON_SECRET || 'SETEAZA_CRON_SECRET_IN_RENDER' });
+    res.writeHead(200, {
+      ...security.getSecurityHeaders(req),
+      'Content-Type': 'application/json; charset=utf-8',
+      'Content-Disposition': 'attachment; filename="atelier-web-asigurari-n8n.json"'
+    });
+    return res.end(JSON.stringify(wf, null, 2));
+  }
+
+  if (pathname === '/api/insurance/search-fleets' && req.method === 'POST') {
+    try {
+      const body = await readBody(req);
+      const county = String(body.county || 'Vrancea').trim();
+      const city = String(body.city || '').trim();
+      const fleetNiche = String(body.fleetNiche || 'depozite_hale').trim();
+      const data = await prospector.searchNationalBusinesses({
+        county,
+        city,
+        niche: fleetNiche,
+        keyword: String(body.keyword || '').trim(),
+        onlyWithoutWebsite: false,
+        onlyWithPhone: Boolean(body.onlyWithPhone),
+        limit: Math.min(20, Math.max(5, Number(body.limit) || 15))
+      });
+      const enriched = (data.results || []).map(r => {
+        const waNum = insuranceBoost ? insuranceBoost.normalizeWaPhone(r.telefon) : '';
+        const msg = `Bună ziua! O întrebare scurtă pentru ${r.numeFirma}: la flota auto a firmei (autoutilitare / mașini de serviciu), aveți un sistem centralizat de alerte înainte de expirarea RCA / CASCO / ITP sau le țineți separat? Putem să vă pregătim gratuit calendarul de scadențe și oferte comparative înainte de fiecare reînnoire.`;
+        return {
+          ...r,
+          whatsappText: msg,
+          whatsappUrl: waNum.length >= 10 ? `https://wa.me/${waNum}?text=${encodeURIComponent(msg)}` : ''
+        };
+      });
+      return sendJson(res, 200, { success: true, queryLabel: data.queryLabel, totalFound: enriched.length, results: enriched });
+    } catch (err) {
+      return sendJson(res, 500, { success: false, error: err.message });
+    }
+  }
+
   // ====== CĂUTARE UNIVERSALĂ FIRMĂ PE NET -> INFO OFICIALE ANAF v9 + WEB ======
   if (pathname === '/api/company/search-official' && req.method === 'POST') {
     if (!companyLookup) return sendJson(res, 503, { success: false, error: 'Modulul company-lookup lipsește.' });
@@ -2845,7 +3513,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (!fs.existsSync(targetPublic)) {
     const allowedRootAssets = new Set([
-      'landing.html', 'styles.css', 'app.js', 'automations.js', 'suite-extras.js', 'sales-ops.js', 'governance.js', 'video-studio.js', 'unused-lab.js', 'generator.js', 'themes.js', 'sans-ai-map.js',
+      'landing.html', 'styles.css', 'app.js', 'automations.js', 'suite-extras.js', 'sales-ops.js', 'governance.js', 'video-studio.js', 'unused-lab.js', 'insurance-boost.js', 'client-portal.js', 'generator.js', 'themes.js', 'sans-ai-map.js',
       'sans-ai-regular.ttf', 'sans-ai-bold.ttf'
     ]);
     const baseName = path.basename(safePublic);

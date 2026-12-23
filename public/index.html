@@ -72,6 +72,10 @@
         <button type="button" class="module-btn" data-module="anaf" role="tab" aria-selected="false">
           <span>Verificare CUI ANAF</span>
         </button>
+        <button type="button" class="module-btn" data-module="insurance" role="tab" aria-selected="false">
+          <span>🛡️ Boost Asigurări</span>
+          <span class="mini-tag">BOOST</span>
+        </button>
       </nav>
 
       <!-- SUB-MENIU 02 / GESTIONARE -->
@@ -1380,6 +1384,137 @@
         </div>
 
         <!-- ============================================================ -->
+        <!-- BOOST LEAD-URI & AUTOMATIZARE ASIGURĂRI (RCA/CASCO/PAD/FLOTE) -->
+        <!-- ============================================================ -->
+        <div class="module-view" id="view-insurance">
+          <div class="full-workspace">
+            <div class="editorial-header">
+              <div>
+                <span class="micro-eyebrow">BOOST LEAD-URI ASIGURĂRI · REMINDERE AUTOMATE T-14Z &amp; FLOTE B2B</span>
+                <h1>🛡️ BOOST ASIGURĂRI — CAPTARE LEAD-URI &amp; REÎNNOIRI</h1>
+                <p class="header-sub">Sistem complet de pornire rapidă pentru asigurări (RCA, CASCO, PAD/Locuință, Flote Auto, Călătorie): pagină publică de captare <code>/asigurari</code> cu reminder gratuit de expirare, radar de scadențe cu WhatsApp 1-click, postări boost conforme ANPC/ASF, căutare flote B2B și workflow n8n.</p>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <a class="btn btn-primary btn-sm" href="/asigurari" target="_blank" rel="noopener">↗ Deschide Pagina /asigurari</a>
+                <button type="button" class="btn btn-secondary btn-sm" id="btnInsCopyPublicUrl">Copiază Link Captare</button>
+                <a class="btn btn-ghost btn-sm" href="/api/insurance/n8n-workflow">🤖 Descarcă Kit n8n JSON</a>
+              </div>
+            </div>
+
+            <div class="unused-kpi-row" style="margin-bottom:14px">
+              <div class="unused-kpi"><span>Total Lead-uri &amp; Polițe</span><strong id="insKpiTotal">0</strong><small>Captate automat + manual</small></div>
+              <div class="unused-kpi"><span>🔴 Expiră în &le;14 zile</span><strong id="insKpiDue14" style="color:#991b1b">0</strong><small>Prioritate maximă azi!</small></div>
+              <div class="unused-kpi"><span>🟠 Expiră în 15–30 zile</span><strong id="insKpiDue30" style="color:#92400e">0</strong><small>De trimis oferte comparative</small></div>
+              <div class="unused-kpi"><span>🟢 Reînnoiri 12 Luni / Noi</span><strong id="insKpiFuture" style="color:#166534">0</strong><small>Pipeline automat pe tot anul</small></div>
+            </div>
+
+            <div class="unused-tabs-bar" style="margin-bottom:12px">
+              <button type="button" class="device-btn active" data-ins-tab="radar">1. 📅 Radar Expirări &amp; Lead-uri</button>
+              <button type="button" class="device-btn" data-ins-tab="campaigns">2. 📣 Postări &amp; Reclame Boost</button>
+              <button type="button" class="device-btn" data-ins-tab="fleets">3. 🚛 Caută Flote Auto B2B</button>
+              <button type="button" class="device-btn" data-ins-tab="whitelabel">4. 🔗 Link White-Label &amp; Widget HTML</button>
+            </div>
+
+            <!-- TAB 1: RADAR EXPIRĂRI & LEAD-URI ASIGURĂRI -->
+            <div class="card-block" data-ins-panel="radar">
+              <div class="block-head" style="flex-wrap:wrap;gap:8px">
+                <div>
+                  <h3>Radar Scadențe Polițe (RCA · CASCO · PAD · ITP) &amp; Lead-uri Venite din /asigurari</h3>
+                  <span class="hint">Orice lead completat pe <code>/asigurari</code> intră aici + în Pipeline CRM cu follow-up automat la T-14 zile. Poți adăuga și clienții tăi existenți ca să nu pierzi nicio reînnoire!</span>
+                </div>
+                <button type="button" class="btn btn-secondary btn-sm" id="btnInsRefresh">↻ Actualizează</button>
+              </div>
+              <form id="insQuickAddForm" class="unused-form-grid" style="margin-bottom:14px;padding:12px;background:var(--soft);border:1px solid var(--hair)">
+                <div class="field"><label>Nume client / Firmă *</label><input type="text" id="insAddName" required placeholder="Ex: Popescu Ion / SC Trans SRL" /></div>
+                <div class="field"><label>Telefon WhatsApp *</label><input type="text" id="insAddPhone" required placeholder="07xx xxx xxx" /></div>
+                <div class="field"><label>Tip poliță</label>
+                  <select id="insAddType">
+                    <option value="RCA Auto">RCA Auto</option>
+                    <option value="CASCO">CASCO</option>
+                    <option value="Locuință (PAD + Fac.)">Locuință (PAD + Fac.)</option>
+                    <option value="Flotă Auto Firmă">Flotă Auto Firmă</option>
+                    <option value="Călătorie">Călătorie</option>
+                    <option value="Viață / Sănătate">Viață / Sănătate</option>
+                  </select>
+                </div>
+                <div class="field"><label>Data expirării poliței</label><input type="date" id="insAddExpiry" /></div>
+                <div class="field"><label>Nr. auto / Bun asigurat</label><input type="text" id="insAddAsset" placeholder="Ex: VN-12-ABC / 5 dube" /></div>
+                <div class="field"><label>Județ / Oraș</label><input type="text" id="insAddCounty" value="Vrancea" /></div>
+                <div class="field"><label>Note scurte</label><input type="text" id="insAddNotes" placeholder="Ex: B8, vrea 12 luni" /></div>
+                <div class="field" style="justify-content:flex-end"><button type="submit" class="btn btn-primary btn-sm">+ Adaugă în Radar</button></div>
+              </form>
+              <div id="insRadarList"><div class="hint">Se încarcă lead-urile și scadențele de asigurări...</div></div>
+            </div>
+
+            <!-- TAB 2: POSTĂRI & RECLAME BOOST -->
+            <div class="card-block hidden" data-ins-panel="campaigns">
+              <div class="block-head" style="flex-wrap:wrap;gap:8px">
+                <div>
+                  <h3>📣 Postări &amp; Reclame Boost Gata de Pus Azi (Facebook · TikTok · WhatsApp Status)</h3>
+                  <span class="hint">100% conforme ANPC/ASF (fără „cel mai ieftin garantat”) — folosesc cârligul real cu <strong>Reminder Gratuit Expirare RCA/ITP/PAD</strong> care aduce lead-uri zilnic.</span>
+                </div>
+              </div>
+              <div class="unused-form-grid" style="margin-bottom:12px">
+                <div class="field"><label>Oraș țintă</label><input type="text" id="insCampCity" value="Focșani" /></div>
+                <div class="field"><label>Județ țintă</label><input type="text" id="insCampCounty" value="Vrancea" /></div>
+                <div class="field" style="justify-content:flex-end"><button type="button" class="btn btn-primary btn-sm" id="btnInsRebuildCamps">Actualizează Textele →</button></div>
+              </div>
+              <div id="insCampaignsList" style="display:flex;flex-direction:column;gap:10px"></div>
+            </div>
+
+            <!-- TAB 3: CAUTĂ FLOTE AUTO B2B -->
+            <div class="card-block hidden" data-ins-panel="fleets">
+              <div class="block-head" style="flex-wrap:wrap;gap:8px">
+                <div>
+                  <h3>🚛 Caută Firme cu Flote Auto B2B (Transport · Distribuție · Service · Construcții)</h3>
+                  <span class="hint">O singură firmă cu 5–15 mașini aduce cât 20 de polițe individuale. Caută firme reale din orice județ și trimite mesaj natural pe WhatsApp (zero spam, zero aruncat prețuri).</span>
+                </div>
+              </div>
+              <div class="unused-form-grid">
+                <div class="field"><label>Județ</label><select id="insFleetCounty"></select></div>
+                <div class="field"><label>Oraș (opțional)</label><input type="text" id="insFleetCity" placeholder="Ex: Focșani, Buzău, Galați..." /></div>
+                <div class="field"><label>Tip firme cu flote</label>
+                  <select id="insFleetNiche">
+                    <option value="depozite_hale" selected>Distribuție, Depozite, Logistică &amp; Transport</option>
+                    <option value="constructii">Construcții, Instalații, Materiale &amp; Mobilă</option>
+                    <option value="auto">Service Auto, Tractări, Piese &amp; Showroom Auto</option>
+                  </select>
+                </div>
+                <div class="field" style="justify-content:flex-end">
+                  <label style="display:flex;align-items:center;gap:6px;margin-bottom:6px;cursor:pointer"><input type="checkbox" id="insFleetOnlyPhone" /> Doar cu telefon</label>
+                  <button type="button" class="btn btn-primary btn-sm" id="btnInsSearchFleets">🔎 Caută Flote B2B →</button>
+                </div>
+              </div>
+              <div id="insFleetResults" style="margin-top:12px"><div class="hint">Alege județul și apasă „Caută Flote B2B →”.</div></div>
+            </div>
+
+            <!-- TAB 4: GENERATOR LINK WHITE-LABEL & WIDGET HTML -->
+            <div class="card-block hidden" data-ins-panel="whitelabel">
+              <div class="block-head" style="flex-wrap:wrap;gap:8px">
+                <div>
+                  <h3>🔗 Generator Link Personalizat (/asigurari) &amp; Widget HTML pentru Site-uri</h3>
+                  <span class="hint">Creează instant un link personalizat pentru tine sau pentru un broker partener (cu numele și WhatsApp-ul lui pe pagină) — sau copiază formularul HTML pentru orice site.</span>
+                </div>
+              </div>
+              <div class="unused-form-grid">
+                <div class="field"><label>Nume Broker / Echipă afișat pe pagină</label><input type="text" id="insWlAgent" value="Atelier Web · Asigurări" /></div>
+                <div class="field"><label>Telefon WhatsApp (pt. butonul trimitere Talon)</label><input type="text" id="insWlTel" placeholder="07xx xxx xxx" /></div>
+                <div class="field"><label>Oraș / Zonă afișată</label><input type="text" id="insWlCity" value="Vrancea" /></div>
+                <div class="field" style="justify-content:flex-end"><button type="button" class="btn btn-primary btn-sm" id="btnInsCopyWl">Copiază Link Personalizat</button></div>
+              </div>
+              <div class="unused-subcard" style="margin-top:12px">
+                <div class="micro-eyebrow" style="margin-bottom:4px">LINK LIVE WHITE-LABEL</div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                  <input type="text" id="insWlUrlOut" readonly style="flex:1;min-width:240px;font-family:monospace;font-size:12.5px" />
+                  <a class="btn btn-secondary btn-sm" id="btnInsOpenWl" href="/asigurari" target="_blank" rel="noopener">Deschide ↗</a>
+                  <button type="button" class="btn btn-ghost btn-sm" id="btnInsCopyWidget">Copiază Widget HTML</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ============================================================ -->
         <!-- UNUSED / LAB — MINI-APLICAȚII SMART & INSTRUMENTE RECUPERATE -->
         <!-- ============================================================ -->
         <div class="module-view" id="view-unused">
@@ -2002,5 +2137,6 @@
   <script src="governance.js"></script>
   <script src="video-studio.js"></script>
   <script src="unused-lab.js"></script>
+  <script src="insurance-boost.js"></script>
 </body>
 </html>
